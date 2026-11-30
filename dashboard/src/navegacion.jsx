@@ -5,6 +5,7 @@ import Empleados from "./empleados/Empleados";
 import Planificacion from "./planificacion/Planificacion";
 import Imputacion from "./imputacion/Imputacion";
 import Estados from "./estados/Estados";
+import Facturas from "./facturas/Facturas";
 import PaginaPendiente from "./componentes/PaginaPendiente";
 import {
   IconoDashboard,
@@ -103,7 +104,7 @@ export const NAVEGACION = [
         etiqueta: "Facturas",
         modulo: "facturas",
         ruta: "/facturacion/facturas",
-        Componente: () => <PaginaPendiente titulo="Facturas" />,
+        Componente: Facturas,
       },
     ],
   },
