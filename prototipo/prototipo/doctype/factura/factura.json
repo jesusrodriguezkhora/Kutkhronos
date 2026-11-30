@@ -1,0 +1,157 @@
+{
+ "actions": [],
+ "allow_bulk_edit": 1,
+ "allow_rename": 1,
+ "autoname": "FAC-.#####",
+ "creation": "2026-11-30 10:36:33.836960",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "numero",
+  "fecha_emision",
+  "cliente",
+  "proyecto",
+  "concepto",
+  "base",
+  "iva_porcentaje",
+  "iva",
+  "total",
+  "estado",
+  "fecha_pago"
+ ],
+ "fields": [
+  {
+   "fieldname": "numero",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "N\u00famero",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "fecha_emision",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Fecha de emisi\u00f3n",
+   "reqd": 1
+  },
+  {
+   "fieldname": "cliente",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Cliente",
+   "reqd": 1
+  },
+  {
+   "fieldname": "proyecto",
+   "fieldtype": "Link",
+   "label": "Proyecto",
+   "options": "Proyecto"
+  },
+  {
+   "fieldname": "concepto",
+   "fieldtype": "Small Text",
+   "label": "Concepto",
+   "reqd": 1
+  },
+  {
+   "fieldname": "base",
+   "fieldtype": "Currency",
+   "label": "Base",
+   "reqd": 1
+  },
+  {
+   "default": "21",
+   "fieldname": "iva_porcentaje",
+   "fieldtype": "Percent",
+   "label": "IVA  (%)"
+  },
+  {
+   "fieldname": "iva",
+   "fieldtype": "Currency",
+   "label": "IVA",
+   "read_only": 1
+  },
+  {
+   "fieldname": "total",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total",
+   "read_only": 1
+  },
+  {
+   "default": "Enviada",
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Estado",
+   "options": "Enviada\nCobrada\nAnulada\nAbono",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fecha_pago",
+   "fieldtype": "Date",
+   "label": "Fecha de pago"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-30 10:44:21.832637",
+ "modified_by": "Administrator",
+ "module": "Prototipo",
+ "name": "Factura",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administracion",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CEO",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Coordinador",
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "fecha_emision",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}
