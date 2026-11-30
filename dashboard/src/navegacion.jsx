@@ -6,7 +6,7 @@ import Planificacion from "./planificacion/Planificacion";
 import Imputacion from "./imputacion/Imputacion";
 import Estados from "./estados/Estados";
 import Facturas from "./facturas/Facturas";
-import PaginaPendiente from "./componentes/PaginaPendiente";
+import Historico from "./historico/Historico";
 import {
   IconoDashboard,
   IconoFacturacion,
@@ -97,7 +97,7 @@ export const NAVEGACION = [
         etiqueta: "Histórico",
         modulo: "historico",
         ruta: "/facturacion/historico",
-        Componente: () => <PaginaPendiente titulo="Histórico de facturación" />,
+        Componente: Historico,
       },
       {
         clave: "facturas",
