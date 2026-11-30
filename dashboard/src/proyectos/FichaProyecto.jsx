@@ -330,7 +330,16 @@ export default function FichaProyecto({
 
   const subtitulo = esNuevo ? null : editando ? "Editando" : proyecto.tipo;
   const etiquetaCliente = esSubvencion ? "Donante" : "Cliente";
-  const puedeGuardar = !guardando && datos.tipo && !faltaMotivo && !anualNoCuadra;
+  // Campos obligatorios para guardar (mismo criterio que el servidor: Proyecto.validar_obligatorios).
+  // El importe puede ser 0, pero no puede quedar vacío.
+  const faltan = [
+    !datos.tipo && "tipo",
+    !datos.cliente && etiquetaCliente.toLowerCase(),
+    !datos.estado && "estado",
+    (datos.importe === "" || datos.importe == null) && "importe",
+    !(datos.descripcion ?? "").trim() && "descripción",
+  ].filter(Boolean);
+  const puedeGuardar = !guardando && faltan.length === 0 && !faltaMotivo && !anualNoCuadra;
 
   // --- Cuerpo en modo detalle ---
   const vistaDetalle = !esNuevo && (
@@ -405,7 +414,7 @@ export default function FichaProyecto({
       {/* Tipo: solo se elige al crear un proyecto suelto */}
       {esNuevo && !esBasado ? (
         <Selector
-          etiqueta="Tipo"
+          etiqueta="Tipo *"
           valor={datos.tipo}
           opciones={TIPOS_SUELTOS}
           onChange={cambiarTipo}
@@ -424,12 +433,13 @@ export default function FichaProyecto({
           onChange={(v) => cambiar("cliente", v)}
           clases={clases}
           etiqueta={etiquetaCliente}
+          obligatorio
           placeholder={`Selecciona un ${etiquetaCliente.toLowerCase()}`}
         />
       )}
 
       <Selector
-        etiqueta="Estado"
+        etiqueta="Estado *"
         valor={datos.estado}
         opciones={estadosPosibles}
         onChange={(v) => cambiar("estado", v)}
@@ -452,7 +462,7 @@ export default function FichaProyecto({
       )}
 
       <CampoImporte
-        etiqueta="Importe"
+        etiqueta="Importe *"
         valor={datos.importe}
         onChange={(v) => cambiar("importe", v)}
         clases={clases}
@@ -626,7 +636,7 @@ export default function FichaProyecto({
 
       <div className="sm:col-span-2">
         <AreaTexto
-          etiqueta="Descripción"
+          etiqueta="Descripción *"
           valor={datos.descripcion}
           onChange={(v) => cambiar("descripcion", v)}
           clases={clases}
@@ -634,6 +644,7 @@ export default function FichaProyecto({
       </div>
 
       <p className="text-xs text-salvia-950/50 sm:col-span-2">
+        {"Los campos marcados con * son obligatorios. "}
         {esNuevo && "El código se generará automáticamente al guardar. "}
         {exigeFee &&
           (esNuevo
@@ -701,6 +712,9 @@ export default function FichaProyecto({
             )}
 
             <div className="flex justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
+              {editando && faltan.length > 0 && (
+                <p className="mr-auto self-center text-xs text-salvia-950/60">Falta: {faltan.join(", ")}</p>
+              )}
               {editando ? (
                 <>
                   <button

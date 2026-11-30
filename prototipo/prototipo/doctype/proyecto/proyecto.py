@@ -135,6 +135,7 @@ class Proyecto(Document):
 
 	def validate(self):
 		self.normalizar()
+		self.validar_obligatorios()
 		self.calcular_duracion()
 		self.validar_fechas()
 		self.validar_importes_anuales()
@@ -185,6 +186,31 @@ class Proyecto(Document):
 			self.fecha_fin = add_months(getdate(self.fecha_inicio), a_meses(self.duracion, self.unidad_duracion))
 
 	# --- Fase 2: comprobar las reglas que dependen del usuario ---
+
+	def validar_obligatorios(self):
+		"""Tipo, cliente, estado, importe (0 vale) y descripción, al crear y al editar. La importación del
+		Excel no lo comprueba: las filas incompletas entran igual y se completan a mano después."""
+		if frappe.flags.importando_proyectos or frappe.flags.in_patch:
+			return
+
+		faltan = []
+		if not self.tipo:
+			faltan.append("el tipo")
+		if not self.cliente:
+			if self.acuerdo_marco:
+				faltan.append(f"el cliente (se hereda del acuerdo marco {self.acuerdo_marco}: complétalo allí)")
+			else:
+				faltan.append("el donante" if self.tipo == "Subvención" else "el cliente")
+		if not self.estado:
+			faltan.append("el estado")
+		if self.importe is None:
+			faltan.append("el importe")
+		if not (self.descripcion or "").strip():
+			faltan.append("la descripción")
+
+		if faltan:
+			lista = faltan[0] if len(faltan) == 1 else f"{', '.join(faltan[:-1])} y {faltan[-1]}"
+			frappe.throw(f"Para guardar el proyecto falta {lista}.")
 
 	def validar_fechas(self):
 		# La fecha de alta es solo cuándo se registró en Khronos: un proyecto importado puede haber

@@ -7,6 +7,7 @@ export default function BuscadorCliente({
   onChange,
   clases,
   etiqueta = "Cliente",
+  obligatorio = false,
   placeholder = "Todos",
 }) {
   const [texto, setTexto] = useState("");
@@ -67,7 +68,10 @@ export default function BuscadorCliente({
 
   return (
     <div>
-      <span className={clases.etiqueta}>{etiqueta}</span>
+      <span className={clases.etiqueta}>
+        {etiqueta}
+        {obligatorio && " *"}
+      </span>
       <div ref={contenedor} className="relative">
         <input
           type="text"
