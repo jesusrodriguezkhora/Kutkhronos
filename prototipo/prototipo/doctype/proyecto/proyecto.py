@@ -30,6 +30,10 @@ CAMPOS_HEREDADOS = ("cliente",)
 # Campos exclusivos de las subvenciones
 CAMPOS_SUBVENCION = ("lider_proyecto", "miembros_consorcio", "subtipo")
 
+# IVA del proyecto para Facturación › Histórico: 21 % de partida y 0 % en Canarias (no lleva impuesto)
+IVA_POR_DEFECTO = 21
+IVA_CANARIAS = 0
+
 # Para pasar a estos estados, los proyectos de estos tipos necesitan un fee estimate (Propuesta)
 # guardado con honorarios
 ESTADOS_CON_FEE = ("Aceptado",)
@@ -135,6 +139,7 @@ class Proyecto(Document):
 
 	def validate(self):
 		self.normalizar()
+		self.fijar_iva()
 		self.validar_obligatorios()
 		self.calcular_duracion()
 		self.validar_fechas()
@@ -167,6 +172,12 @@ class Proyecto(Document):
 		if self.tipo != "Subvención":
 			for campo in CAMPOS_SUBVENCION:
 				self.set(campo, None)
+
+	def fijar_iva(self):
+		"""IVA de partida al crear el proyecto, y otra vez si se marca o desmarca Canarias. Después se puede
+		cambiar a mano desde el Histórico."""
+		if self.is_new() or self.has_value_changed("canarias"):
+			self.iva_porcentaje = IVA_CANARIAS if cint(self.canarias) else IVA_POR_DEFECTO
 
 	def calcular_duracion(self):
 		"""Duración y fecha de fin, una calculada a partir de la otra. La fecha de fin manda: con inicio y

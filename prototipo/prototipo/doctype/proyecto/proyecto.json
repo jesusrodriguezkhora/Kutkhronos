@@ -22,6 +22,7 @@
   "unidad_duracion",
   "responsable",
   "canarias",
+  "iva_porcentaje",
   "motivo_rechazo",
   "facturacion",
   "horas_imputadas",
@@ -181,6 +182,12 @@
    "fieldtype": "Link",
    "label": "Subtipo",
    "options": "Subtipo Subvencion"
+  },
+  {
+   "description": "Se edita desde Facturaci\u00f3n \u203a Hist\u00f3rico.",
+   "fieldname": "iva_porcentaje",
+   "fieldtype": "Percent",
+   "label": "IVA (%)"
   }
  ],
  "grid_page_length": 50,
@@ -192,7 +199,7 @@
    "link_fieldname": "acuerdo_marco"
   }
  ],
- "modified": "2026-11-27 11:23:04.887982",
+ "modified": "2026-11-30 11:34:57.977699",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Proyecto",
