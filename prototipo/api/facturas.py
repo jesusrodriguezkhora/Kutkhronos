@@ -1,0 +1,156 @@
+import frappe
+from frappe.utils import cint, flt, get_fullname, getdate, nowdate
+
+from prototipo.prototipo.doctype.factura.factura import (
+	CAMPOS_DEL_ANIO,
+	CAMPOS_SIEMPRE_EDITABLES,
+	ESTADO_PROYECTO_FACTURABLE,
+	anio_editable,
+)
+from prototipo.roles import (
+	ROL_ADMINISTRACION,
+	ROL_CEO,
+	ROLES_GESTION,
+	exigir_rol,
+	tiene_rol,
+)
+
+# Ven las facturas todos los roles de gestión; las editan Administración y CEO
+ROLES_EDITAN_FACTURAS = (ROL_ADMINISTRACION, ROL_CEO)
+
+CAMPOS = [
+	"name",
+	"numero",
+	"fecha_emision",
+	"cliente",
+	"proyecto",
+	"concepto",
+	"base",
+	"iva_porcentaje",
+	"iva",
+	"total",
+	"estado",
+	"fecha_pago",
+	"modified",
+	"modified_by",
+]
+
+
+def limpiar(campo, valor):
+	"""Valor que llega de la SPA -> valor que se guarda (vacíos a None, importes a número)."""
+	if campo in ("base", "iva_porcentaje"):
+		return None if valor in (None, "") else flt(valor)
+	if isinstance(valor, str):
+		valor = valor.strip()
+	return valor or None
+
+
+@frappe.whitelist()
+def anios_facturas():
+	"""Años con facturas, más el año en curso (y el anterior durante enero, que aún se edita).
+	De más reciente a más antiguo."""
+	exigir_rol(*ROLES_GESTION)
+	anios = {
+		cint(a)
+		for a in frappe.db.sql_list(
+			"select distinct year(fecha_emision) from `tabFactura` where fecha_emision is not null"
+		)
+	}
+	hoy = getdate(nowdate())
+	anios.add(hoy.year)
+	if hoy.month == 1:
+		anios.add(hoy.year - 1)
+	return sorted(anios, reverse=True)
+
+
+@frappe.whitelist()
+def obtener_facturas(anio):
+	"""Facturas emitidas en un año, por fecha de emisión, y qué se puede editar de ellas:
+	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas
+	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)"""
+	exigir_rol(*ROLES_GESTION)
+	anio = cint(anio)
+
+	facturas = frappe.get_all(
+		"Factura",
+		filters={"fecha_emision": ["between", [f"{anio}-01-01", f"{anio}-12-31"]]},
+		fields=CAMPOS,
+		order_by="fecha_emision asc, numero asc",
+	)
+
+	# Descripción de cada proyecto, para mostrarla junto al código
+	codigos = list({f.proyecto for f in facturas if f.proyecto})
+	descripciones = dict(
+		frappe.get_all(
+			"Proyecto", filters={"name": ["in", codigos]}, fields=["name", "descripcion"], as_list=True
+		)
+	) if codigos else {}
+	for f in facturas:
+		f.proyecto_descripcion = descripciones.get(f.proyecto)
+		f.modificado_por = get_fullname(f.pop("modified_by"))
+		f.modificado = str(f.pop("modified"))
+
+	edita = tiene_rol(*ROLES_EDITAN_FACTURAS)
+	return {
+		"anio": anio,
+		"facturas": facturas,
+		"edita_todo": edita and anio_editable(anio),
+		"edita_estado": edita,
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_facturas(anio, facturas):
+	"""Guarda las facturas nuevas y las modificadas de la tabla de un año, todas o ninguna (si una falla,
+	no se guarda nada). Cada factura existente trae su "modificado" para detectar si otra persona la ha
+	cambiado mientras tanto. Devuelve la tabla del año ya guardada."""
+	exigir_rol(*ROLES_EDITAN_FACTURAS)
+	anio = cint(anio)
+	facturas = frappe.parse_json(facturas) or []
+	edita_todo = anio_editable(anio)
+
+	for fila in facturas:
+		numero = (fila.get("numero") or "").strip() or "sin número"
+
+		if fila.get("name"):
+			doc = frappe.get_doc("Factura", fila["name"])
+			if getdate(doc.fecha_emision).year != anio:
+				frappe.throw(f"La factura {doc.numero} no es de {anio}.")
+			if str(doc.modified) != str(fila.get("modificado") or ""):
+				frappe.throw(
+					f"{get_fullname(doc.modified_by)} ha modificado la factura {doc.numero} mientras "
+					"editabas. Recarga la tabla para ver sus cambios (perderás los tuyos sin guardar)."
+				)
+			campos = (*CAMPOS_DEL_ANIO, *CAMPOS_SIEMPRE_EDITABLES) if edita_todo else CAMPOS_SIEMPRE_EDITABLES
+		else:
+			if not edita_todo:
+				frappe.throw(f"No se pueden añadir facturas a {anio}: ese año ya no es editable.")
+			doc = frappe.new_doc("Factura")
+			campos = (*CAMPOS_DEL_ANIO, *CAMPOS_SIEMPRE_EDITABLES)
+
+		for campo in campos:
+			if campo in fila:
+				doc.set(campo, limpiar(campo, fila[campo]))
+
+		# La fecha de emisión decide el año: tiene que ser el de la tabla
+		if not doc.fecha_emision or getdate(doc.fecha_emision).year != anio:
+			frappe.throw(f"La fecha de emisión de la factura {numero} tiene que ser de {anio}.")
+
+		doc.save()
+
+	return obtener_facturas(anio)
+
+
+@frappe.whitelist()
+def proyectos_de_cliente(cliente):
+	"""Proyectos aceptados de un cliente (incluidos sus contratos basados), para el desplegable de
+	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos."""
+	exigir_rol(*ROLES_GESTION)
+	if not cliente:
+		return []
+	return frappe.get_all(
+		"Proyecto",
+		filters={"cliente": cliente, "estado": ESTADO_PROYECTO_FACTURABLE},
+		fields=["name", "descripcion", "tipo", "canarias"],
+		order_by="name desc",
+	)
