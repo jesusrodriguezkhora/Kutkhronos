@@ -54,13 +54,13 @@ export default function Filtros({ filtros, onCambiar, onLimpiar }) {
           onChange={(v) => onCambiar("responsable", v)}
         />
         <CampoImporte
-          etiqueta="Importe mín."
+          etiqueta="Importe mín. (sin IVA)"
           valor={filtros.importe_min}
           onChange={(v) => onCambiar("importe_min", v)}
           clases={clases}
         />
         <CampoImporte
-          etiqueta="Importe máx."
+          etiqueta="Importe máx. (sin IVA)"
           valor={filtros.importe_max}
           onChange={(v) => onCambiar("importe_max", v)}
           clases={clases}

@@ -113,7 +113,7 @@ export default function EstadoProyecto() {
                   {formatearFecha(p.fecha_inicio)} → {formatearFecha(p.fecha_fin)}
                 </span>
               )}
-              <span>Importe: {formatearImporte(p.importe)}</span>
+              <span>Importe sin IVA: {formatearImporte(p.importe)}</span>
             </p>
           </div>
 
@@ -129,7 +129,9 @@ export default function EstadoProyecto() {
             <Tarjeta
               titulo="Márgenes"
               subtitulo={
-                estado.margenes.real ? `Sobre los honorarios del fee: ${formatearImporte(estado.margenes.ingresos)}` : undefined
+                estado.margenes.real
+                  ? `Sobre los honorarios del fee (sin IVA): ${formatearImporte(estado.margenes.ingresos)}`
+                  : undefined
               }
               className="lg:col-span-2"
             >

@@ -212,7 +212,7 @@ export default function Propuesta({ proyecto, onCambiosPendientes }) {
     <>
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
         <CampoImporte
-          etiqueta="Honorarios"
+          etiqueta="Honorarios (sin IVA)"
           valor={valores.honorarios}
           onChange={(v) => cambiar("honorarios", v)}
           clases={clases}

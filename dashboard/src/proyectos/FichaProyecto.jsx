@@ -349,7 +349,7 @@ export default function FichaProyecto({
         {proyecto.cliente}
       </Dato>
       <Dato etiqueta="Estado">{proyecto.estado}</Dato>
-      <Dato etiqueta="Importe">{formatearImporte(proyecto.importe)}</Dato>
+      <Dato etiqueta="Importe (sin IVA)">{formatearImporte(proyecto.importe)}</Dato>
       <Dato etiqueta="Fecha de alta">{formatearFecha(proyecto.fecha_alta)}</Dato>
       <Dato etiqueta="Fecha de inicio">{formatearFecha(proyecto.fecha_inicio)}</Dato>
       <Dato etiqueta="Fecha de fin">{formatearFecha(proyecto.fecha_fin)}</Dato>
@@ -359,7 +359,7 @@ export default function FichaProyecto({
       <Dato etiqueta="Canarias">{proyecto.canarias ? "Sí (factura sin IVA)" : "No"}</Dato>
 
       {proyecto.importes_anuales?.length > 0 && (
-        <Dato etiqueta="Importe por año" ancho>
+        <Dato etiqueta="Importe por año (sin IVA)" ancho>
           {proyecto.importes_anuales
             .map((f, i) => `Año ${i + 1} (${f.anio}): ${formatearImporte(f.importe)}`)
             .join("\n")}
@@ -368,8 +368,8 @@ export default function FichaProyecto({
 
       {proyecto.tipo === "Acuerdo marco" && (
         <>
-          <Dato etiqueta="Importe consumido">{formatearImporte(proyecto.importe_consumido)}</Dato>
-          <Dato etiqueta="Importe disponible">{formatearImporte(proyecto.importe_disponible)}</Dato>
+          <Dato etiqueta="Importe consumido (sin IVA)">{formatearImporte(proyecto.importe_consumido)}</Dato>
+          <Dato etiqueta="Importe disponible (sin IVA)">{formatearImporte(proyecto.importe_disponible)}</Dato>
         </>
       )}
 
@@ -462,7 +462,7 @@ export default function FichaProyecto({
       )}
 
       <CampoImporte
-        etiqueta="Importe *"
+        etiqueta="Importe (sin IVA) *"
         valor={datos.importe}
         onChange={(v) => cambiar("importe", v)}
         clases={clases}
@@ -539,7 +539,7 @@ export default function FichaProyecto({
       {anios.length > 0 && (
         <div className="space-y-3 rounded-lg border border-salvia-900/10 p-4 sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={clases.etiqueta}>Importe por año</span>
+            <span className={clases.etiqueta}>Importe por año (sin IVA)</span>
             <span className={`text-xs tabular-nums ${anualNoCuadra ? "text-red-700" : "text-salvia-950/50"}`}>
               Suma {formatearImporte(sumaAnual)} de {formatearImporte(Number(datos.importe) || 0)}
             </span>

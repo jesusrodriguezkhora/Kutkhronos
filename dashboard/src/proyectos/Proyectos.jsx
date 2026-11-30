@@ -201,7 +201,9 @@ export default function Proyectos() {
             <span>Cliente</span>
             <span>Descripción</span>
             <span>Tipo</span>
-            <span className="text-right">{anioFiltro ? `Importe ${anioFiltro}` : "Importe"}</span>
+            <span className="text-right">
+              {anioFiltro ? `Importe ${anioFiltro}` : "Importe"}
+            </span>
             <span>Estado</span>
             <span />
           </div>
@@ -243,7 +245,7 @@ export default function Proyectos() {
               <span />
               <span className="col-span-4">
                 Total {anioFiltro ?? ""}
-                <span className="ml-2 text-xs font-normal text-salvia-950/60">aceptados</span>
+                <span className="ml-2 text-xs font-normal text-salvia-950/60">aceptados · sin IVA</span>
               </span>
               <span className="text-right tabular-nums">{formatearImporte(totalVisible(proyectos, anioFiltro))}</span>
               <span />
