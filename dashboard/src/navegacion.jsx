@@ -7,7 +7,9 @@ import Imputacion from "./imputacion/Imputacion";
 import Estados from "./estados/Estados";
 import Facturas from "./facturas/Facturas";
 import Historico from "./historico/Historico";
+import CargaArchivos from "./carga/CargaArchivos";
 import {
+  IconoCarga,
   IconoDashboard,
   IconoFacturacion,
   IconoPlanificacion,
@@ -133,6 +135,15 @@ export const NAVEGACION = [
         Componente: Planificacion,
       },
     ],
+  },
+  {
+    clave: "carga",
+    etiqueta: "Carga",
+    icono: IconoCarga,
+    modulo: "carga_archivos",
+    // "/carga" es la dirección antigua de Carga de horas (redirige a /planificacion/carga)
+    ruta: "/carga-archivos",
+    Componente: CargaArchivos,
   },
 ];
 

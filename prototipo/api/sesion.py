@@ -4,6 +4,7 @@ from frappe.utils import get_fullname
 from prototipo.roles import (
 	ROL_EMPLEADO,
 	ROLES_APP,
+	ROLES_CARGA_ARCHIVOS,
 	ROLES_DATOS_LABORALES,
 	ROLES_GESTION,
 	dashboard_del_usuario,
@@ -38,6 +39,9 @@ def mi_perfil():
 	if imputa_horas or es_gestion:
 		# Carga: empleados y coordinadores imputan sus horas; la gestión entra también para supervisar
 		modulos.append("imputacion")
+	if tiene_rol(*ROLES_CARGA_ARCHIVOS):
+		# Carga: subida de archivos (solo CEO y Administración, ver prototipo.api.carga)
+		modulos.append("carga_archivos")
 
 	return {
 		"usuario": frappe.session.user,

@@ -18,6 +18,9 @@ ROLES_DIRECCION = (ROL_CEO, ROL_ADMINISTRACION, "System Manager")
 # Un coordinador solo gestiona cuentas de empleado.
 ROLES_SOLO_DIRECCION = (ROL_COORDINADOR, *ROLES_DIRECCION)
 
+# Roles que suben archivos desde la página Carga de la SPA
+ROLES_CARGA_ARCHIVOS = (ROL_CEO, ROL_ADMINISTRACION)
+
 # Roles que ven y editan los datos laborales (posición, salario, horas, coste por hora)
 ROLES_DATOS_LABORALES = ROLES_DIRECCION
 
