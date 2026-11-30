@@ -91,7 +91,7 @@ export default function EstadoProyecto() {
 
   return (
     <section className="space-y-6">
-      <Link to="/estados" className="text-sm font-medium text-salvia-950/60 hover:text-salvia-950">
+      <Link to="/proyectos/estado" className="text-sm font-medium text-salvia-950/60 hover:text-salvia-950">
         ← Volver al buscador
       </Link>
 
