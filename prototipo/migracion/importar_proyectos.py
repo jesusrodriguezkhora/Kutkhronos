@@ -27,7 +27,7 @@ import frappe
 from frappe.utils import getdate, nowdate, strip_html
 from openpyxl import load_workbook
 
-from prototipo.api.clientes import normalizar
+from prototipo.api.clientes import nombre_cliente, normalizar
 from prototipo.api.responsables import responsables_posibles
 
 # --- Configuración -----------------------------------------------------------
@@ -251,7 +251,7 @@ def obtener_cliente(nombre, clientes, nuevos):
 	clave = normalizar(nombre)
 	if clave not in clientes:
 		cliente = frappe.get_doc(
-			{"doctype": "Customer", "customer_name": nombre, "customer_type": "Company"}
+			{"doctype": "Customer", "customer_name": nombre_cliente(nombre), "customer_type": "Company"}
 		).insert(ignore_permissions=True)
 		clientes[clave] = cliente.name
 		nuevos.append(clave)

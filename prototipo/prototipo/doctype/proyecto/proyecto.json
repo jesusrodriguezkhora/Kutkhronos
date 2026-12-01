@@ -27,6 +27,7 @@
   "facturacion",
   "horas_imputadas",
   "descripcion",
+  "comentarios",
   "lider_proyecto",
   "miembros_consorcio",
   "horas_planificadas"
@@ -60,7 +61,7 @@
    "fieldname": "importe",
    "fieldtype": "Currency",
    "in_list_view": 1,
-   "label": "Importe"
+   "label": "Importe total (sin IVA)"
   },
   {
    "depends_on": "eval:doc.tipo==\"Acuerdo marco\"",
@@ -120,6 +121,11 @@
    "label": "Descripci\u00f3n"
   },
   {
+   "fieldname": "comentarios",
+   "fieldtype": "Small Text",
+   "label": "Comentarios"
+  },
+  {
    "default": "0",
    "fieldname": "horas_planificadas",
    "fieldtype": "Float",
@@ -141,9 +147,8 @@
   },
   {
    "fieldname": "facturacion",
-   "fieldtype": "Data",
-   "label": "Facturaci\u00f3n",
-   "length": 140
+   "fieldtype": "Small Text",
+   "label": "Facturaci\u00f3n"
   },
   {
    "default": "0",
@@ -199,7 +204,7 @@
    "link_fieldname": "acuerdo_marco"
   }
  ],
- "modified": "2026-11-30 11:34:57.977699",
+ "modified": "2026-12-01 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Proyecto",

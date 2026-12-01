@@ -24,8 +24,14 @@ def comprobar_duplicado(nombre, excepto=None):
 			frappe.throw(f"Ya existe un cliente con ese nombre: {c.customer_name}.")
 
 
+def nombre_cliente(nombre):
+	"""Nombre de cliente tal como se guarda: en mayúsculas y sin espacios repetidos
+	("Ayuntamiento  de Algeciras" -> "AYUNTAMIENTO DE ALGECIRAS")."""
+	return " ".join((nombre or "").split()).upper()
+
+
 def limpiar_datos(nombre, descripcion):
-	nombre = (nombre or "").strip()
+	nombre = nombre_cliente(nombre)
 	descripcion = (descripcion or "").strip() or None
 	if not nombre:
 		frappe.throw("El nombre es obligatorio.")

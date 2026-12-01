@@ -24,6 +24,7 @@ function valoresIniciales(proyecto, acuerdoMarco) {
     importes_anuales: (proyecto?.importes_anuales ?? []).map((f) => ({ anio: f.anio, importe: f.importe })),
     estado: proyecto?.estado ?? "Oportunidad",
     descripcion: proyecto?.descripcion ?? "",
+    comentarios: proyecto?.comentarios ?? "",
     fecha_inicio: proyecto?.fecha_inicio ?? "",
     fecha_fin: proyecto?.fecha_fin ?? "",
     duracion: proyecto?.duracion ?? "",
@@ -158,6 +159,9 @@ export default function FichaProyecto({
   const esNuevo = !proyecto;
   const esNuevoBasado = esNuevo && !!acuerdoMarco;
   const esBasado = esNuevoBasado || !!proyecto?.acuerdo_marco;
+  // Un acuerdo marco con contratos basados no puede dejar de serlo (mismo criterio que proyecto.py)
+  const numBasados = proyecto?.contratos_basados?.length ?? 0;
+  const tipoBloqueado = esBasado || numBasados > 0;
 
   const [editando, setEditando] = useState(esNuevo || editarAlAbrir);
   const [datos, setDatos] = useState(() => valoresIniciales(proyecto, acuerdoMarco));
@@ -287,6 +291,7 @@ export default function FichaProyecto({
       importe: datos.importe === "" ? 0 : Number(datos.importe),
       estado: datos.estado,
       descripcion: datos.descripcion || null,
+      comentarios: datos.comentarios.trim() || null,
       fecha_inicio: datos.fecha_inicio || null,
       fecha_fin: datos.fecha_fin || null,
       duracion: datos.duracion === "" || datos.duracion == null ? null : Number(datos.duracion),
@@ -297,9 +302,10 @@ export default function FichaProyecto({
       canarias: datos.canarias ? 1 : 0,
       motivo_rechazo: esRechazado ? datos.motivo_rechazo.trim() || null : null,
     };
-    // El cliente de un contrato basado lo fija el servidor (herencia del acuerdo)
+    // El cliente y el tipo de un contrato basado los fija el servidor (herencia del acuerdo)
     if (!esBasado) {
       valores.cliente = datos.cliente || null;
+      valores.tipo = datos.tipo;
     }
     if (esSubvencion) {
       valores.subtipo = datos.subtipo || null;
@@ -349,14 +355,14 @@ export default function FichaProyecto({
         {proyecto.cliente}
       </Dato>
       <Dato etiqueta="Estado">{proyecto.estado}</Dato>
-      <Dato etiqueta="Importe (sin IVA)">{formatearImporte(proyecto.importe)}</Dato>
+      <Dato etiqueta="Importe total (sin IVA)">{formatearImporte(proyecto.importe)}</Dato>
       <Dato etiqueta="Fecha de alta">{formatearFecha(proyecto.fecha_alta)}</Dato>
       <Dato etiqueta="Fecha de inicio">{formatearFecha(proyecto.fecha_inicio)}</Dato>
       <Dato etiqueta="Fecha de fin">{formatearFecha(proyecto.fecha_fin)}</Dato>
       <Dato etiqueta="Duración">{textoDuracion(proyecto.duracion, proyecto.unidad_duracion)}</Dato>
       <Dato etiqueta="Responsable">{proyecto.responsable_nombre || proyecto.responsable}</Dato>
-      <Dato etiqueta="Facturación">{proyecto.facturacion}</Dato>
       <Dato etiqueta="Canarias">{proyecto.canarias ? "Sí (factura sin IVA)" : "No"}</Dato>
+      <Dato etiqueta="Facturación" ancho>{proyecto.facturacion}</Dato>
 
       {proyecto.importes_anuales?.length > 0 && (
         <Dato etiqueta="Importe por año (sin IVA)" ancho>
@@ -405,23 +411,34 @@ export default function FichaProyecto({
       <Dato etiqueta="" ancho>
         {proyecto.descripcion}
       </Dato>
+
+      <TituloSeccion>Comentarios</TituloSeccion>
+      <Dato etiqueta="" ancho>
+        {proyecto.comentarios}
+      </Dato>
     </dl>
   );
 
   // --- Cuerpo en modo edición ---
   const vistaEdicion = (
     <div className="grid gap-5 overflow-y-auto p-6 sm:grid-cols-2">
-      {/* Tipo: solo se elige al crear un proyecto suelto */}
-      {esNuevo && !esBasado ? (
-        <Selector
-          etiqueta="Tipo *"
-          valor={datos.tipo}
-          opciones={TIPOS_SUELTOS}
-          onChange={cambiarTipo}
-          vacio="Selecciona un tipo"
-        />
-      ) : (
+      {/* Tipo: se elige al crear y se puede cambiar después, salvo en los contratos basados y en los
+          acuerdos marco que ya tienen contratos basados */}
+      {tipoBloqueado ? (
         <CampoLectura etiqueta="Tipo" valor={datos.tipo} />
+      ) : (
+        <div>
+          <Selector
+            etiqueta="Tipo *"
+            valor={datos.tipo}
+            opciones={TIPOS_SUELTOS}
+            onChange={cambiarTipo}
+            vacio={esNuevo ? "Selecciona un tipo" : undefined}
+          />
+          {!esNuevo && datos.tipo !== proyecto.tipo && (
+            <p className="mt-1 text-xs text-salvia-950/60">El código del proyecto no cambia.</p>
+          )}
+        </div>
       )}
 
       {/* Cliente: heredado en los contratos basados */}
@@ -462,7 +479,7 @@ export default function FichaProyecto({
       )}
 
       <CampoImporte
-        etiqueta="Importe (sin IVA) *"
+        etiqueta="Importe total (sin IVA) *"
         valor={datos.importe}
         onChange={(v) => cambiar("importe", v)}
         clases={clases}
@@ -578,18 +595,6 @@ export default function FichaProyecto({
         onChange={(v) => cambiar("responsable", v)}
       />
 
-      <label className="block">
-        <span className={clases.etiqueta}>Facturación</span>
-        <input
-          type="text"
-          className={clases.campo}
-          maxLength={140}
-          placeholder="Cada cuánto se factura (p. ej., mensual)"
-          value={datos.facturacion}
-          onChange={(e) => cambiar("facturacion", e.target.value)}
-        />
-      </label>
-
       <label className="flex items-center gap-2 self-end pb-2 text-sm text-salvia-950">
         <input
           type="checkbox"
@@ -600,6 +605,17 @@ export default function FichaProyecto({
         Canarias
         <span className="text-salvia-950/50">(factura sin IVA)</span>
       </label>
+
+      <div className="sm:col-span-2">
+        <AreaTexto
+          etiqueta="Facturación"
+          valor={datos.facturacion}
+          onChange={(v) => cambiar("facturacion", v)}
+          clases={clases}
+          filas={2}
+          placeholder="Cómo se factura (p. ej., mensual; no se factura, reconocimiento mensual lineal)"
+        />
+      </div>
 
       {esSubvencion && (
         <>
@@ -640,6 +656,17 @@ export default function FichaProyecto({
           valor={datos.descripcion}
           onChange={(v) => cambiar("descripcion", v)}
           clases={clases}
+        />
+      </div>
+
+      <div className="sm:col-span-2">
+        <AreaTexto
+          etiqueta="Comentarios"
+          valor={datos.comentarios}
+          onChange={(v) => cambiar("comentarios", v)}
+          clases={clases}
+          filas={2}
+          placeholder="Opcional"
         />
       </div>
 

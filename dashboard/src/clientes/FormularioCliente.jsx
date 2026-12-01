@@ -32,10 +32,13 @@ export default function FormularioCliente({ cliente, clientes, onCerrar, onGuard
     () => clientesParecidos(nombre, clientes, { excepto: cliente?.name }),
     [nombre, clientes, cliente]
   );
-  // El servidor rechaza los nombres repetidos; aquí se avisa antes de enviar
-  const repetido = parecidos.find(
-    (c) => normalizar(c.customer_name).trim() === normalizar(datos.nombre).trim()
+  // El servidor rechaza los nombres repetidos; aquí se avisa antes de enviar. Se busca en todos los
+  // clientes (no solo en los parecidos: "Ayuntamiento" a secas no tiene palabras que comparar).
+  const clave = (texto) => normalizar(texto).split(/\s+/).filter(Boolean).join(" ");
+  const repetido = clientes.find(
+    (c) => c.name !== cliente?.name && clave(c.customer_name) === clave(datos.nombre)
   );
+  const avisos = repetido ? [repetido] : parecidos;
 
   const hayCambios = JSON.stringify(datos) !== JSON.stringify(inicial);
   const puedeGuardar = !loading && hayCambios && datos.nombre.trim() && !repetido;
@@ -53,7 +56,7 @@ export default function FormularioCliente({ cliente, clientes, onCerrar, onGuard
     try {
       await call({
         ...(editando && { cliente: cliente.name }),
-        nombre: datos.nombre,
+        nombre: datos.nombre.toUpperCase(),
         descripcion: datos.descripcion,
       });
       onGuardado();
@@ -76,8 +79,9 @@ export default function FormularioCliente({ cliente, clientes, onCerrar, onGuard
               <span className={clases.etiqueta}>
                 Nombre<span className="text-salvia-950"> *</span>
               </span>
+              {/* Los clientes se guardan en mayúsculas (también lo hace el servidor) */}
               <input
-                className={clases.campo}
+                className={`${clases.campo} uppercase`}
                 autoFocus
                 autoComplete="off"
                 value={datos.nombre}
@@ -85,7 +89,7 @@ export default function FormularioCliente({ cliente, clientes, onCerrar, onGuard
               />
             </label>
 
-            {parecidos.length > 0 && (
+            {avisos.length > 0 && (
               <div className="mt-2 rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm">
                 <p className="font-semibold">
                   {repetido
@@ -93,7 +97,7 @@ export default function FormularioCliente({ cliente, clientes, onCerrar, onGuard
                     : "Ya hay clientes parecidos. Comprueba que no sea uno de ellos:"}
                 </p>
                 <ul className="mt-1 space-y-0.5">
-                  {parecidos.map((c) => (
+                  {avisos.map((c) => (
                     <li key={c.name} className="text-salvia-950/80">
                       {c.customer_name}
                       {c.customer_details && (

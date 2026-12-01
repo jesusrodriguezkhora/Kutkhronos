@@ -141,6 +141,7 @@ class Proyecto(Document):
 		self.normalizar()
 		self.fijar_iva()
 		self.validar_obligatorios()
+		self.validar_cambio_tipo()
 		self.calcular_duracion()
 		self.validar_fechas()
 		self.validar_importes_anuales()
@@ -172,6 +173,11 @@ class Proyecto(Document):
 		if self.tipo != "Subvención":
 			for campo in CAMPOS_SUBVENCION:
 				self.set(campo, None)
+
+		# Consumido y disponible solo tienen sentido en un acuerdo marco (p. ej., si deja de serlo)
+		if self.tipo != "Acuerdo marco":
+			self.importe_consumido = 0
+			self.importe_disponible = 0
 
 	def fijar_iva(self):
 		"""IVA de partida al crear el proyecto, y otra vez si se marca o desmarca Canarias. Después se puede
@@ -222,6 +228,21 @@ class Proyecto(Document):
 		if faltan:
 			lista = faltan[0] if len(faltan) == 1 else f"{', '.join(faltan[:-1])} y {faltan[-1]}"
 			frappe.throw(f"Para guardar el proyecto falta {lista}.")
+
+	def validar_cambio_tipo(self):
+		"""El tipo de un proyecto suelto se puede cambiar (p. ej., de licitación a contrato menor). El
+		código no cambia: conserva el prefijo con el que se creó. Un contrato basado no cambia de tipo
+		(lo fija normalizar) y un acuerdo marco con contratos basados tampoco puede dejar de serlo."""
+		if self.is_new() or not self.has_value_changed("tipo"):
+			return
+		anterior = self.get_doc_before_save().tipo
+		if anterior == "Acuerdo marco":
+			basados = frappe.db.count("Proyecto", {"acuerdo_marco": self.name})
+			if basados:
+				frappe.throw(
+					f"No se puede cambiar el tipo de un acuerdo marco con {basados} "
+					f"{'contrato basado' if basados == 1 else 'contratos basados'}. Elimínalos antes."
+				)
 
 	def validar_fechas(self):
 		# La fecha de alta es solo cuándo se registró en Khronos: un proyecto importado puede haber

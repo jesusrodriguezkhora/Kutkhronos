@@ -16,6 +16,7 @@ CAMPOS = [
 	"importe_disponible",
 	"acuerdo_marco",
 	"descripcion",
+	"comentarios",
 	"fecha_inicio",
 	"fecha_fin",
 	"responsable",
