@@ -3,6 +3,8 @@
 
 export const ESTADOS_FACTURA = ["Enviada", "Cobrada", "Anulada", "Abono"];
 export const ESTADO_COBRADA = "Cobrada";
+// Facturación real: las vigentes (mismo valor que ESTADOS_FACTURACION_REAL del DocType Factura)
+export const ESTADOS_FACTURACION_REAL = ["Enviada", ESTADO_COBRADA];
 export const IVA_POR_DEFECTO = 21;
 
 // Campos que se guardan de cada factura (iva y total los calcula el servidor)
@@ -45,6 +47,9 @@ export function importes(fila) {
   const iva = redondear((base * porcentaje) / 100);
   return { iva, total: redondear(base + iva) };
 }
+
+// Suma de las bases (sin IVA) de unas filas; las que no tienen una base válida no suman
+export const sumarBases = (filas) => redondear(filas.reduce((suma, f) => suma + (aNumero(f.base) ?? 0), 0));
 
 let contador = 0;
 

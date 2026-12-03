@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import cint, flt, get_fullname, getdate, nowdate
 
+from prototipo.api.panel import ingresos_previstos
 from prototipo.api.proyectos import importes_del_anio
 from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
 	ESTADO_FACTURABLE,
@@ -71,7 +72,9 @@ def anios_historico():
 def obtener_historico(anio):
 	"""Filas del histórico de un año, ordenadas por cliente y código:
 	- proyectos aceptados (no acuerdos marco) con importe asignado ese año
-	- y cualquier proyecto con algo facturado ese año, aunque no tenga importe o ya no esté aceptado"""
+	- y cualquier proyecto con algo facturado ese año, aunque no tenga importe o ya no esté aceptado
+	Y `previsto`: el importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
+	suma de lo facturado."""
 	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anio = cint(anio)
 
@@ -112,7 +115,12 @@ def obtener_historico(anio):
 	filas.sort(key=lambda f: ((f["cliente"] or "").lower(), f["proyecto"]))
 
 	edita = tiene_rol(*ROLES_EDITAN_HISTORICO)
-	return {"anio": anio, "filas": filas, "editable": edita and anio_editable(anio)}
+	return {
+		"anio": anio,
+		"filas": filas,
+		"editable": edita and anio_editable(anio),
+		"previsto": ingresos_previstos(anio),
+	}
 
 
 @frappe.whitelist(methods=["POST"])

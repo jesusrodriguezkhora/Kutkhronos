@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
+import AvisoPipeline from "../componentes/AvisoPipeline";
 import { aNumero, formatearEuros } from "../facturas/calculo";
 import { formatearPorcentajeValor } from "../lib/formato";
 import {
@@ -239,8 +240,19 @@ export default function TablaHistorico({ info, busqueda, onGuardado, onCambiosPe
         : `El histórico de ${anio} se puede editar hasta el 31 de enero de ${anio + 1}.`;
   }
 
+  // Para el aviso del pipeline: lo facturado en todo el año (sin la búsqueda), con lo escrito sin guardar
+  const facturadoAnio = totalesTabla(filas).anual.facturado;
+
   return (
     <div className="space-y-4">
+      <AvisoPipeline
+        anio={anio}
+        previsto={info.previsto}
+        facturado={facturadoAnio}
+        que={`Facturado en el histórico de ${anio}`}
+        sinGuardar={hayCambios}
+      />
+
       <div className="max-h-[70vh] overflow-auto rounded-xl border border-salvia-900/10 bg-white">
         <table className="min-w-full border-collapse text-sm">
           <thead>

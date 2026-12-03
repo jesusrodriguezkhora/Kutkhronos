@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import cint, flt, get_fullname, getdate, nowdate
 
+from prototipo.api.panel import ingresos_previstos
 from prototipo.prototipo.doctype.factura.factura import (
 	CAMPOS_DEL_ANIO,
 	CAMPOS_SIEMPRE_EDITABLES,
@@ -67,7 +68,9 @@ def anios_facturas():
 def obtener_facturas(anio):
 	"""Facturas emitidas en un año, por fecha de emisión, y qué se puede editar de ellas:
 	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas
-	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)"""
+	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)
+	- previsto: importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
+	  facturación real (base de las facturas enviadas o cobradas)"""
 	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anio = cint(anio)
 
@@ -96,6 +99,7 @@ def obtener_facturas(anio):
 		"facturas": facturas,
 		"edita_todo": edita and anio_editable(anio),
 		"edita_estado": edita,
+		"previsto": ingresos_previstos(anio),
 	}
 
 

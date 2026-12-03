@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
+import AvisoPipeline from "../componentes/AvisoPipeline";
 import CampoFecha from "../componentes/CampoFecha";
 import { useDebounced } from "../hooks/useDebounced";
 import { ESTILOS } from "../lib/estilos";
@@ -7,6 +8,7 @@ import { formatearFecha } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
 import {
   ESTADOS_FACTURA,
+  ESTADOS_FACTURACION_REAL,
   IVA_POR_DEFECTO,
   aNumero,
   aTexto,
@@ -19,6 +21,7 @@ import {
   numerosRepetidos,
   paraGuardar,
   problemaDe,
+  sumarBases,
 } from "./calculo";
 
 // Mismo estilo que la tabla de Planificación: cabecera salvia-900 fija arriba al hacer scroll
@@ -278,9 +281,20 @@ export default function TablaFacturas({ info, busqueda, onGuardado, onCambiosPen
 
   const visibles = filas.filter((f) => coincide(f, busqueda));
   const editable = editaTodo || editaEstado;
+  // Para el aviso del pipeline: facturación real del año (base de las enviadas y cobradas), sin la
+  // búsqueda y con lo escrito sin guardar
+  const facturadoAnio = sumarBases(filas.filter((f) => ESTADOS_FACTURACION_REAL.includes(f.estado)));
 
   return (
     <div className="space-y-4">
+      <AvisoPipeline
+        anio={anio}
+        previsto={info.previsto}
+        facturado={facturadoAnio}
+        que="Facturas enviadas y cobradas"
+        sinGuardar={hayCambios}
+      />
+
       <datalist id={LISTA_CLIENTES}>
         {clientes.map((c) => (
           <option key={c.name} value={c.name} />

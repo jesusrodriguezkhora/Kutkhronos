@@ -43,6 +43,24 @@ def repartir_por_anio(proyectos):
 		)
 
 
+def proyectos_principales():
+	"""Proyectos principales (no contratos basados) con su `por_anio`. El importe de los contratos
+	basados ya está dentro del de su acuerdo marco: sumar los dos lo contaría dos veces."""
+	principales = frappe.get_list(
+		"Proyecto", filters=[["acuerdo_marco", "is", "not set"]], fields=CAMPOS, limit_page_length=0
+	)
+	repartir_por_anio(principales)
+	return principales
+
+
+def ingresos_previstos(anio, principales=None):
+	"""Importe previsto de ingresos de un año según el pipeline: lo que tienen ese año los proyectos
+	aceptados (ESTADOS_GANADOS). Es el «importe de este año» del panel de CEO y Administración."""
+	if principales is None:
+		principales = proyectos_principales()
+	return flt(sum(p.por_anio.get(cint(anio), 0) for p in principales if p.estado in ESTADOS_GANADOS), 2)
+
+
 def objetivo_del_anio(anio):
 	valor = frappe.db.get_value("Objetivo Anual", {"anio": anio}, "importe")
 	return flt(valor) if valor is not None else None
@@ -79,17 +97,14 @@ def obtener_panel(anio=None):
 	actual = getdate(nowdate()).year
 	anio = cint(anio) or actual
 
-	principales = frappe.get_list(
-		"Proyecto", filters=[["acuerdo_marco", "is", "not set"]], fields=CAMPOS, limit_page_length=0
-	)
-	repartir_por_anio(principales)
+	principales = proyectos_principales()
 
 	vivos = [p for p in principales if p.estado in ESTADOS_VIVOS]
 	ganados = [p for p in principales if p.estado in ESTADOS_GANADOS]
 
 	# --- Cartera viva ---
 	objetivo = objetivo_del_anio(actual)
-	importe_actual = sum(p.por_anio.get(actual, 0) for p in ganados)
+	importe_actual = ingresos_previstos(actual, principales)
 
 	# --- Pipeline del año ---
 	columnas = {c: {"estado": c, "num": 0, "importe": 0} for c in PIPELINE}
