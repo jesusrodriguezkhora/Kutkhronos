@@ -1,7 +1,7 @@
 """Datos de los dashboards de la SPA que no son el del CEO (ese es prototipo.api.panel).
 
 Cada endpoint devuelve solo datos del usuario de la sesión: no hay forma de pedir los de otra persona.
-`kpis` es un diccionario {clave: valor}: para añadir un KPI basta con calcularlo aquí y declararlo en la
+Para añadir un KPI basta con calcularlo aquí y declararlo en la
 lista KPIS del dashboard correspondiente de la SPA (dashboard/src/dashboard/)."""
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
@@ -25,22 +25,19 @@ CAMPOS_PROYECTO = [
 	"cliente",
 	"acuerdo_marco",
 	"comentarios",
+	"facturacion",
 	"importe",
+	"iva_porcentaje",
 	"fecha_alta",
 ]
 
-# KPIs que el modelo de datos no permite calcular, con el motivo (la SPA lo muestra en su tarjeta).
-# Proyecto no guarda la fecha en que se aceptó (ni el historial de cambios de su estado), así que no se
-# puede saber cuántos proyectos se aceptaron en un año: no se aproxima con otra fecha para no dar por
-# buena una cifra que no lo es.
-KPIS_NO_DISPONIBLES = {
-	"aceptados_en_anio": "Los proyectos no registran su fecha de aceptación",
-}
+# Clave de los KPIs de todos los años juntos (el resto de claves son años)
+TODOS = "todos"
 
 
 def facturacion_real_por_anio(proyectos):
 	"""{proyecto: {año: base}} de las facturas reales (ESTADOS_FACTURACION_REAL) de unos proyectos,
-	según su fecha de emisión. Una sola consulta para las tarjetas y el KPI del año."""
+	según su fecha de emisión. Una sola consulta para las tarjetas y los KPIs."""
 	resultado = {}
 	if not proyectos:
 		return resultado
@@ -55,22 +52,58 @@ def facturacion_real_por_anio(proyectos):
 	return resultado
 
 
+def sumar_por_anio(*diccionarios):
+	"""Suma año a año varios {año: importe}."""
+	total = {}
+	for d in diccionarios:
+		for anio, importe in d.items():
+			total[anio] = total.get(anio, 0) + importe
+	return total
+
+
+def kpis_coordinacion(proyectos, facturacion, anio=None):
+	"""KPIs de un año (anio=None: de todos los años juntos). Un proyecto es de un año si tiene importe
+	ese año (su tabla Importe por año o, sin ella, el año de alta: mismo criterio que el Pipeline y el
+	panel del CEO).
+
+	- aceptados: proyectos aceptados de ese año.
+	- facturacion_prevista: lo que se espera facturar ese año de los aceptados, con IVA (importe del
+	  año × (1 + IVA del proyecto)).
+	- facturacion_real: base (sin IVA) de las facturas reales emitidas ese año de sus proyectos
+	  aceptados. Cada factura cuenta una vez, en su propio proyecto.
+	- en_propuesta / en_oportunidad: proyectos de ese año en ese estado."""
+
+	def es_del_anio(p):
+		return anio is None or anio in p.anios
+
+	def del_anio(por_anio):
+		return por_anio.get(anio, 0) if anio is not None else sum(por_anio.values())
+
+	aceptados = [p for p in proyectos if p.estado == ESTADO_ACEPTADO]
+	return {
+		"aceptados": sum(1 for p in aceptados if es_del_anio(p)),
+		"facturacion_prevista": flt(
+			sum(del_anio(p.por_anio) * (1 + flt(p.iva_porcentaje) / 100) for p in aceptados)
+		),
+		"facturacion_real": flt(sum(del_anio(facturacion.get(p.name, {})) for p in aceptados)),
+		"en_propuesta": sum(1 for p in proyectos if p.estado == ESTADO_PROPUESTA and es_del_anio(p)),
+		"en_oportunidad": sum(1 for p in proyectos if p.estado == ESTADO_OPORTUNIDAD and es_del_anio(p)),
+	}
+
+
 @frappe.whitelist()
 def obtener_dashboard_coordinacion():
 	"""Dashboard de coordinación: los proyectos de los que el usuario de la sesión es responsable, con
 	sus KPIs.
 
-	KPIs (el año en curso es el de la fecha del servidor):
-	- aceptados_en_anio: no disponible (ver KPIS_NO_DISPONIBLES).
-	- aceptados_del_anio: proyectos aceptados con importe asignado al año en curso, se aceptaran cuando
-	  se aceptaran (mismo criterio que el panel del CEO: su tabla Importe por año o, sin ella, el año de
-	  alta).
-	- facturacion_real_anio: base de las facturas reales emitidas este año de sus proyectos aceptados.
-	- en_propuesta / en_oportunidad: proyectos en ese estado ahora mismo.
-
-	Cada proyecto lleva `anios` (los de su importe, para el filtro de año de la SPA) y
-	`facturacion_real` (todas sus facturas reales; en un acuerdo marco, también las de sus contratos
-	basados, que es donde se factura)."""
+	- anio: el año en curso (fecha del servidor), el que la SPA selecciona al entrar.
+	- anios: años del selector (los de sus proyectos y facturas, más el actual), de más reciente a más
+	  antiguo.
+	- kpis: {año: KPIs de ese año, "todos": KPIs de todos los años} (ver kpis_coordinacion). Van todos
+	  calculados para que el selector de año los cambie sin volver a llamar al servidor.
+	- proyectos: cada uno con `anios` (los de su importe, para el filtro) y `facturacion_real` ({año:
+	  base} de sus facturas reales; en un acuerdo marco, también las de sus contratos basados, que es
+	  donde se factura)."""
 	exigir_rol(ROL_COORDINADOR)
 	anio_actual = getdate(nowdate()).year
 
@@ -82,6 +115,8 @@ def obtener_dashboard_coordinacion():
 		limit_page_length=0,
 	)
 	repartir_por_anio(proyectos)
+	for p in proyectos:
+		p.anios = sorted((a for a, importe in p.por_anio.items() if importe), reverse=True)
 
 	# Contratos basados de sus acuerdos marco, para la facturación real de cada acuerdo
 	acuerdos = [p.name for p in proyectos if p.tipo == TIPO_ACUERDO_MARCO]
@@ -95,31 +130,28 @@ def obtener_dashboard_coordinacion():
 	facturacion = facturacion_real_por_anio(
 		list({p.name for p in proyectos} | {b for lista in basados_de.values() for b in lista})
 	)
-	total_facturado = {nombre: sum(anios.values()) for nombre, anios in facturacion.items()}
 
-	aceptados = [p for p in proyectos if p.estado == ESTADO_ACEPTADO]
+	anios = {anio_actual}
+	for p in proyectos:
+		anios.update(p.anios)
+	for por_anio in facturacion.values():
+		anios.update(por_anio)
+	anios = sorted(anios, reverse=True)
+
+	kpis = {str(a): kpis_coordinacion(proyectos, facturacion, a) for a in anios}
+	kpis[TODOS] = kpis_coordinacion(proyectos, facturacion)
 
 	for p in proyectos:
-		p["anios"] = sorted((a for a, importe in p.pop("por_anio").items() if importe), reverse=True)
-		p["facturacion_real"] = flt(
-			total_facturado.get(p.name, 0) + sum(total_facturado.get(b, 0) for b in basados_de.get(p.name, []))
-		)
-		p.pop("importe", None)
-		p.pop("fecha_alta", None)
+		p["facturacion_real"] = {
+			str(a): flt(importe)
+			for a, importe in sumar_por_anio(
+				facturacion.get(p.name, {}), *(facturacion.get(b, {}) for b in basados_de.get(p.name, []))
+			).items()
+		}
+		for campo in ("por_anio", "importe", "iva_porcentaje", "fecha_alta"):
+			p.pop(campo, None)
 
-	return {
-		"anio": anio_actual,
-		"kpis": {
-			"aceptados_en_anio": None,
-			"aceptados_del_anio": sum(1 for p in aceptados if anio_actual in p["anios"]),
-			# Cada factura cuenta una vez: la de su propio proyecto (no la suma del acuerdo marco)
-			"facturacion_real_anio": flt(sum(facturacion.get(p.name, {}).get(anio_actual, 0) for p in aceptados)),
-			"en_propuesta": sum(1 for p in proyectos if p.estado == ESTADO_PROPUESTA),
-			"en_oportunidad": sum(1 for p in proyectos if p.estado == ESTADO_OPORTUNIDAD),
-		},
-		"kpis_no_disponibles": KPIS_NO_DISPONIBLES,
-		"proyectos": proyectos,
-	}
+	return {"anio": anio_actual, "anios": anios, "kpis": kpis, "proyectos": proyectos}
 
 
 @frappe.whitelist()

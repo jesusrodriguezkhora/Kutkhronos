@@ -2,10 +2,10 @@ import { useId, useState } from "react";
 import { IconoChevronAbajo } from "./Iconos";
 
 // Desplegable de un proyecto. La cabecera muestra, en este orden, el código, la descripción, el
-// cliente y, si se pasa `importe` ({ etiqueta, valor } con el valor ya formateado), un importe a la
-// derecha. El cuerpo (children) es libre: ahí van el detalle, los indicadores y las acciones de cada
+// cliente, si se pasa `nota` ({ etiqueta, texto }), una línea de texto libre debajo, y si se pasa
+// `importe` ({ etiqueta, valor } con el valor ya formateado), un importe a la derecha. El cuerpo (children) es libre: ahí van el detalle, los indicadores y las acciones de cada
 // proyecto. Sin children muestra un texto por defecto.
-export default function AcordeonProyecto({ proyecto, importe, abiertoInicial = false, children }) {
+export default function AcordeonProyecto({ proyecto, importe, nota, abiertoInicial = false, children }) {
   const [abierto, setAbierto] = useState(abiertoInicial);
   const idCuerpo = useId();
 
@@ -28,6 +28,12 @@ export default function AcordeonProyecto({ proyecto, importe, abiertoInicial = f
                 {proyecto.descripcion || "Sin descripción"}
               </span>
               <span className="block truncate text-xs text-salvia-950/50">{proyecto.cliente || "Sin cliente"}</span>
+              {nota?.texto && (
+                <span className="mt-1 line-clamp-2 whitespace-pre-line break-words text-xs text-salvia-950/70" title={nota.texto}>
+                  <span className="font-semibold text-salvia-950/50">{nota.etiqueta}: </span>
+                  {nota.texto}
+                </span>
+              )}
             </span>
             {importe && (
               <span className="shrink-0 sm:text-right">

@@ -1,9 +1,10 @@
 // Formato de los valores numéricos de toda la aplicación (formato español: "1.234,56").
 //
-// Importes, horas, sumas y porcentajes se muestran siempre con al menos MIN_DECIMALES decimales y,
+// Importes, horas y sumas se muestran siempre con al menos MIN_DECIMALES decimales y,
 // si el valor tiene más, se conservan hasta MAX_DECIMALES: no se pierde precisión al mostrarlo.
 // El tope solo evita enseñar los restos de la aritmética de coma flotante (0,1 + 0,2 =
-// 0,30000000000000004 se ve "0,30"). Los recuentos (nº de proyectos, de elementos…) van como enteros.
+// 0,30000000000000004 se ve "0,30"). Los porcentajes, con dos decimales truncados (ver más abajo).
+// Los recuentos (nº de proyectos, de elementos…) van como enteros.
 export const MIN_DECIMALES = 2;
 export const MAX_DECIMALES = 6;
 
@@ -50,13 +51,27 @@ export function formatearHoras(valor) {
   return valor ? numeros.format(Number(valor)) : "";
 }
 
-// Porcentaje ya calculado: 12.345 -> "12,345 %"
-export function formatearPorcentajeValor(valor) {
-  if (esVacio(valor)) return VACIO;
-  return `${numeros.format(Number(valor))} %`;
+// Los porcentajes llevan siempre dos decimales, truncados (no redondeados): 90,324224 -> "90,32 %"
+const DECIMALES_PORCENTAJE = 2;
+const porcentajes = new Intl.NumberFormat("es-ES", {
+  minimumFractionDigits: DECIMALES_PORCENTAJE,
+  maximumFractionDigits: DECIMALES_PORCENTAJE,
+  useGrouping: "always",
+});
+
+function truncar(valor, decimales) {
+  const factor = 10 ** decimales;
+  // toFixed(6) quita los restos de coma flotante antes de truncar (0,29 × 100 = 28,999999999999996)
+  return Math.trunc(Number((valor * factor).toFixed(6))) / factor;
 }
 
-// Porcentaje de una parte sobre un total: (1, 3) -> "33,333333 %"
+// Porcentaje ya calculado: 12.3456 -> "12,34 %"
+export function formatearPorcentajeValor(valor) {
+  if (esVacio(valor)) return VACIO;
+  return `${porcentajes.format(truncar(Number(valor), DECIMALES_PORCENTAJE))} %`;
+}
+
+// Porcentaje de una parte sobre un total: (1, 3) -> "33,33 %"
 export function formatearPorcentaje(parte, total) {
   if (!total) return VACIO;
   return formatearPorcentajeValor((parte / total) * 100);
