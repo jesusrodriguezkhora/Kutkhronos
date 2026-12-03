@@ -1,43 +1,47 @@
 // Formato de los valores numéricos de toda la aplicación (formato español: "1.234,56").
 //
-// Importes, horas y sumas se muestran siempre con al menos MIN_DECIMALES decimales y,
-// si el valor tiene más, se conservan hasta MAX_DECIMALES: no se pierde precisión al mostrarlo.
-// El tope solo evita enseñar los restos de la aritmética de coma flotante (0,1 + 0,2 =
-// 0,30000000000000004 se ve "0,30"). Los porcentajes, con dos decimales truncados (ver más abajo).
-// Los recuentos (nº de proyectos, de elementos…) van como enteros.
-export const MIN_DECIMALES = 2;
-export const MAX_DECIMALES = 6;
+// Importes, horas, sumas y porcentajes se muestran siempre con DECIMALES decimales, truncados (no
+// redondeados): 1234,5 -> "1.234,50"; 90,324224 -> "90,32". Solo cambia lo que se ve: los cálculos
+// se hacen con el valor completo. Los recuentos (nº de proyectos, de elementos…) van como enteros.
+export const DECIMALES = 2;
 
 const VACIO = "—";
 
 const esVacio = (valor) => valor === null || valor === undefined || valor === "" || Number.isNaN(Number(valor));
 
+// Trunca a DECIMALES. toFixed(6) quita antes los restos de coma flotante, para no perder un céntimo
+// que sí está (0,29 × 100 = 28,999999999999996 debe quedar 29, no 28)
+function truncar(valor) {
+  const factor = 10 ** DECIMALES;
+  return Math.trunc(Number((Number(valor) * factor).toFixed(6))) / factor || 0; // || 0: sin "-0,00"
+}
+
 const numeros = new Intl.NumberFormat("es-ES", {
-  minimumFractionDigits: MIN_DECIMALES,
-  maximumFractionDigits: MAX_DECIMALES,
+  minimumFractionDigits: DECIMALES,
+  maximumFractionDigits: DECIMALES,
   useGrouping: "always", // también en 4 cifras: "1.234,00" (es-ES no agrupa 4 cifras por defecto)
 });
 
 const euros = new Intl.NumberFormat("es-ES", {
   style: "currency",
   currency: "EUR",
-  minimumFractionDigits: MIN_DECIMALES,
-  maximumFractionDigits: MAX_DECIMALES,
+  minimumFractionDigits: DECIMALES,
+  maximumFractionDigits: DECIMALES,
   useGrouping: "always",
 });
 
 const enteros = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 0, useGrouping: "always" });
 
-// Número con decimales: 1234.5 -> "1.234,50". Sin valor: "—".
+// Número con decimales: 1234.567 -> "1.234,56". Sin valor: "—".
 export function formatearNumero(valor) {
   if (esVacio(valor)) return VACIO;
-  return numeros.format(Number(valor));
+  return numeros.format(truncar(valor));
 }
 
-// Importe en euros: 1234.5 -> "1.234,50 €"
+// Importe en euros: 1234.567 -> "1.234,56 €"
 export function formatearImporte(valor) {
   if (esVacio(valor)) return VACIO;
-  return euros.format(Number(valor));
+  return euros.format(truncar(valor));
 }
 
 // Recuentos (proyectos, elementos…): 1234 -> "1.234"
@@ -48,27 +52,13 @@ export function formatearEntero(valor) {
 
 // Horas: 7.5 -> "7,50". 0 o vacío -> "" (las celdas sin horas se dejan en blanco)
 export function formatearHoras(valor) {
-  return valor ? numeros.format(Number(valor)) : "";
+  return valor ? formatearNumero(valor) : "";
 }
 
-// Los porcentajes llevan siempre dos decimales, truncados (no redondeados): 90,324224 -> "90,32 %"
-const DECIMALES_PORCENTAJE = 2;
-const porcentajes = new Intl.NumberFormat("es-ES", {
-  minimumFractionDigits: DECIMALES_PORCENTAJE,
-  maximumFractionDigits: DECIMALES_PORCENTAJE,
-  useGrouping: "always",
-});
-
-function truncar(valor, decimales) {
-  const factor = 10 ** decimales;
-  // toFixed(6) quita los restos de coma flotante antes de truncar (0,29 × 100 = 28,999999999999996)
-  return Math.trunc(Number((valor * factor).toFixed(6))) / factor;
-}
-
-// Porcentaje ya calculado: 12.3456 -> "12,34 %"
+// Porcentaje ya calculado: 90.324224 -> "90,32 %"
 export function formatearPorcentajeValor(valor) {
   if (esVacio(valor)) return VACIO;
-  return `${porcentajes.format(truncar(Number(valor), DECIMALES_PORCENTAJE))} %`;
+  return `${formatearNumero(valor)} %`;
 }
 
 // Porcentaje de una parte sobre un total: (1, 3) -> "33,33 %"
