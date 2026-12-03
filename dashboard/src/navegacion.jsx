@@ -8,6 +8,7 @@ import Estados from "./estados/Estados";
 import Facturas from "./facturas/Facturas";
 import Historico from "./historico/Historico";
 import CargaArchivos from "./carga/CargaArchivos";
+import Vacaciones from "./vacaciones/Vacaciones";
 import {
   IconoCarga,
   IconoDashboard,
@@ -133,6 +134,14 @@ export const NAVEGACION = [
         // La antigua página Planificación estaba en /planificacion (ahora, la ruta de la categoría)
         antiguas: ["/planificacion"],
         Componente: Planificacion,
+      },
+      {
+        clave: "vacaciones",
+        etiqueta: "Vacaciones",
+        modulo: "vacaciones",
+        ruta: "/planificacion/vacaciones",
+        Componente: Vacaciones,
+        movil: true,
       },
     ],
   },

@@ -10,7 +10,7 @@ from prototipo.prototipo.doctype.factura.factura import (
 from prototipo.roles import (
 	ROL_ADMINISTRACION,
 	ROL_CEO,
-	ROLES_GESTION,
+	ROLES_CEO_ADMINISTRACION,
 	exigir_rol,
 	tiene_rol,
 )
@@ -49,7 +49,7 @@ def limpiar(campo, valor):
 def anios_facturas():
 	"""Años con facturas, más el año en curso (y el anterior durante enero, que aún se edita).
 	De más reciente a más antiguo."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anios = {
 		cint(a)
 		for a in frappe.db.sql_list(
@@ -68,7 +68,7 @@ def obtener_facturas(anio):
 	"""Facturas emitidas en un año, por fecha de emisión, y qué se puede editar de ellas:
 	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas
 	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)"""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anio = cint(anio)
 
 	facturas = frappe.get_all(
@@ -145,7 +145,7 @@ def guardar_facturas(anio, facturas):
 def proyectos_de_cliente(cliente):
 	"""Proyectos aceptados de un cliente (incluidos sus contratos basados), para el desplegable de
 	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	if not cliente:
 		return []
 	return frappe.get_all(

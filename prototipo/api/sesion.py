@@ -4,7 +4,9 @@ from frappe.utils import get_fullname
 from prototipo.roles import (
 	ROL_EMPLEADO,
 	ROLES_APP,
+	ROLES_APRUEBAN_VACACIONES,
 	ROLES_CARGA_ARCHIVOS,
+	ROLES_CEO_ADMINISTRACION,
 	ROLES_DATOS_LABORALES,
 	ROLES_GESTION,
 	dashboard_del_usuario,
@@ -17,28 +19,38 @@ from prototipo.roles import (
 def mi_perfil():
 	"""Datos del usuario de la sesión y los módulos de la SPA a los que tiene acceso."""
 	es_gestion = tiene_rol(*ROLES_GESTION)
+	# CEO y Administración; Coordinación solo tiene Pipeline, Clientes y Planificación
+	es_direccion = tiene_rol(*ROLES_CEO_ADMINISTRACION)
 	imputa_horas = tiene_rol(ROL_EMPLEADO)
 
 	roles = [r for r in frappe.get_roles() if r in ROLES_APP]
 
-	# El orden del menú y la página de entrada los decide NAVEGACION en la SPA (src/navegacion.jsx)
+	# El orden del menú y la página de entrada los decide NAVEGACION en la SPA (src/navegacion.jsx).
+	# Las APIs de cada módulo comprueban los mismos roles.
 	modulos = []
 	if roles:
 		# Todos los perfiles tienen dashboard; cuál ve cada uno lo indica "dashboard"
 		modulos.append("dashboard")
 	if es_gestion:
 		modulos += [
-			"proyectos",  # Proyectos > Pipeline
+			"proyectos",  # Proyectos > Pipeline (crear y editar proyectos)
+			"clientes",  # Recursos > Clientes
+			"planificacion",  # Planificación > Planificación de horas
+		]
+	if es_direccion:
+		modulos += [
 			"estado_proyectos",  # Proyectos > Estado
 			"empleados",  # Recursos > Empleados
-			"clientes",  # Recursos > Clientes
 			"historico",  # Facturación > Histórico
 			"facturas",  # Facturación > Facturas
-			"planificacion",  # Planificación > Planificación de horas
 		]
 	if imputa_horas or es_gestion:
 		# Carga: empleados y coordinadores imputan sus horas; la gestión entra también para supervisar
 		modulos.append("imputacion")
+	if roles:
+		# Planificación > Vacaciones: todos ven las de todos; quien está en la plantilla las pide y
+		# CEO y Administración las aceptan o rechazan (ver prototipo.api.vacaciones)
+		modulos.append("vacaciones")
 	if tiene_rol(*ROLES_CARGA_ARCHIVOS):
 		# Carga: subida de archivos (solo CEO y Administración, ver prototipo.api.carga)
 		modulos.append("carga_archivos")
@@ -55,7 +67,9 @@ def mi_perfil():
 		# Si ve el botón Supervisión en Carga (mismos roles que prototipo.api.supervision)
 		"supervisa": es_gestion,
 		# Roles que puede dar al crear o editar cuentas en la página Empleados
-		"roles_asignables": roles_asignables() if es_gestion else [],
+		"roles_asignables": roles_asignables() if es_direccion else [],
 		# Si ve y edita posición, salario, horas y coste por hora en la página Empleados
-		"ve_datos_laborales": es_gestion and tiene_rol(*ROLES_DATOS_LABORALES),
+		"ve_datos_laborales": es_direccion and tiene_rol(*ROLES_DATOS_LABORALES),
+		# Si acepta o rechaza solicitudes de vacaciones
+		"aprueba_vacaciones": tiene_rol(*ROLES_APRUEBAN_VACACIONES),
 	}

@@ -6,7 +6,7 @@ from prototipo.roles import (
 	ROLES_ASIGNABLES,
 	ROLES_DATOS_LABORALES,
 	ROLES_DIRECCION,
-	ROLES_GESTION,
+	ROLES_CEO_ADMINISTRACION,
 	ROLES_SOLO_DIRECCION,
 	exigir_rol,
 	rol_principal,
@@ -107,8 +107,8 @@ def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales):
 
 @frappe.whitelist()
 def listar_empleados():
-	"""Todas las cuentas con algún rol de la aplicación. Solo para los roles de gestión."""
-	exigir_rol(*ROLES_GESTION)
+	"""Todas las cuentas con algún rol de la aplicación. Solo para CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 
 	roles = roles_por_usuario(*ROLES_APP, *ROLES_DIRECCION)
 	cuentas = [u for u, r in roles.items() if r & set(ROLES_APP) and u not in USUARIOS_SISTEMA]
@@ -151,9 +151,9 @@ def crear_empleado(
 	salario_anual=None,
 	horas_semanales=None,
 ):
-	"""Crea una cuenta con el rol elegido. Solo para los roles de gestión.
+	"""Crea una cuenta con el rol elegido. Solo para CEO y Administración.
 	Los datos laborales son opcionales y solo los pueden enviar los roles de ROLES_DATOS_LABORALES."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 
 	nombre, apellidos, telefono = limpiar_datos(nombre, apellidos, telefono, rol)
 	email = (email or "").strip().lower()
@@ -198,8 +198,8 @@ def modificar_empleado(
 	horas_semanales=None,
 ):
 	"""Modifica los datos, el rol, el estado y, opcionalmente, la contraseña y los datos laborales
-	de una cuenta. Solo para los roles de gestión."""
-	exigir_rol(*ROLES_GESTION)
+	de una cuenta. Solo para CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	comprobar_gestionable(usuario)
 
 	doc = frappe.get_doc("User", usuario)
@@ -225,8 +225,8 @@ def modificar_empleado(
 
 @frappe.whitelist(methods=["POST"])
 def eliminar_empleado(usuario):
-	"""Borra de la base de datos una cuenta. Solo para los roles de gestión."""
-	exigir_rol(*ROLES_GESTION)
+	"""Borra de la base de datos una cuenta. Solo para CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	comprobar_gestionable(usuario)
 
 	try:

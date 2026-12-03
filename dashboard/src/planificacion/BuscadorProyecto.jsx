@@ -3,12 +3,14 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import { useDebounced } from "../hooks/useDebounced";
 import { ESTILOS } from "../lib/estilos";
 
-// Botón "+ Añadir proyecto" que se convierte en un buscador de proyectos planificables
-// (aceptados, sin acuerdos marco). `excluir` son los que ya están en la tabla.
+// Botón "+ Añadir proyecto" que se convierte en un buscador de proyectos: los planificables (aceptados,
+// sin acuerdos marco) o, en la carga de horas, también las propuestas (las marca). `excluir` son los que
+// ya están en la tabla; `sinResultados`, el texto cuando no hay ninguno.
 export default function BuscadorProyecto({
   excluir,
   onElegir,
   metodo = "prototipo.api.planificacion.buscar_proyectos",
+  sinResultados = "Sin proyectos aceptados que coincidan",
 }) {
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
@@ -86,7 +88,7 @@ export default function BuscadorProyecto({
       >
         {isLoading && <li className="px-3 py-2 text-sm text-white/50">Buscando…</li>}
         {!isLoading && resultados.length === 0 && (
-          <li className="px-3 py-2 text-sm text-white/50">Sin proyectos aceptados que coincidan</li>
+          <li className="px-3 py-2 text-sm text-white/50">{sinResultados}</li>
         )}
         {resultados.map((p, i) => (
           <li
@@ -101,6 +103,11 @@ export default function BuscadorProyecto({
             className={`cursor-pointer px-3 py-2 text-sm ${i === activo ? "bg-white text-salvia-950" : "text-white"}`}
           >
             <span className="font-mono font-semibold">{p.name}</span>
+            {p.estado === "Propuesta" && (
+              <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-[0.65rem] font-semibold uppercase text-amber-900">
+                Propuesta
+              </span>
+            )}
             <span className="block truncate text-xs opacity-60">
               {p.cliente ? `${p.cliente} · ` : ""}
               {p.descripcion || "—"}

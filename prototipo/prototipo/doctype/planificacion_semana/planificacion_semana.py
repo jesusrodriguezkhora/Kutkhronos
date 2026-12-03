@@ -24,6 +24,11 @@ CONCEPTOS_SEMANALES = ("Comercial", "Interno", "Formación")
 # Todas las filas fijas, en el orden en que salen en la tabla (debajo de los proyectos)
 CONCEPTOS = (*CONCEPTOS_SEMANALES, CONCEPTO_VACACIONES)
 
+# Flag con el que prototipo.vacaciones guarda las vacaciones de una solicitud aceptada (por CEO o
+# Administración): se guardan aunque la semana esté cerrada o la persona supere su máximo (lo ajusta
+# después quien planifica), pero con las mismas reglas de día y jornada completa.
+FLAG_VACACIONES_ACEPTADAS = "vacaciones_aceptadas"
+
 # Estados en los que un proyecto se puede añadir a la planificación (los acuerdos marco nunca:
 # se planifican sus contratos basados)
 ESTADOS_PLANIFICABLES = ("Aceptado",)
@@ -69,7 +74,8 @@ class PlanificacionSemana(Document):
 	def validate(self):
 		if getdate(self.semana).weekday() != 0:
 			frappe.throw("La semana de una planificación debe empezar en lunes.")
-		if es_pasada(self.semana) and not frappe.flags.in_patch:
+		desde_solicitud = frappe.flags.get(FLAG_VACACIONES_ACEPTADAS)
+		if es_pasada(self.semana) and not (frappe.flags.in_patch or desde_solicitud):
 			frappe.throw("Las semanas pasadas no se pueden modificar.")
 
 		self.normalizar()
@@ -81,8 +87,9 @@ class PlanificacionSemana(Document):
 		cambiadas = {k for k in set(antes) | set(ahora) if antes.get(k) != ahora.get(k)}
 
 		self.validar_proyectos_nuevos()
-		self.validar_vacaciones(cambiadas, ahora)
-		self.validar_maximos(cambiadas, ahora)
+		self.validar_vacaciones(cambiadas, ahora, desde_solicitud)
+		if not desde_solicitud:
+			self.validar_maximos(cambiadas, ahora)
 
 	# --- Fase 1: dejar los datos en forma ---
 
@@ -183,13 +190,14 @@ class PlanificacionSemana(Document):
 					f"planificar proyectos {' o '.join(e.lower() for e in ESTADOS_PLANIFICABLES)}."
 				)
 
-	def validar_vacaciones(self, cambiadas, ahora):
-		"""Solo Administración cambia las vacaciones, y cada día de vacaciones vale la jornada diaria
-		completa (horas semanales / 5)."""
+	def validar_vacaciones(self, cambiadas, ahora, desde_solicitud=False):
+		"""Solo Administración cambia las vacaciones en la planificación (las de una solicitud aceptada
+		llegan con desde_solicitud), y cada día de vacaciones vale la jornada diaria completa (horas
+		semanales / 5)."""
 		dias_afectados = {(e, f) for c, _, e, f in cambiadas if c == CONCEPTO_VACACIONES}
 		if not dias_afectados:
 			return
-		if not tiene_rol(ROL_ADMINISTRACION):
+		if not (desde_solicitud or tiene_rol(ROL_ADMINISTRACION)):
 			frappe.throw("Solo Administración puede modificar las vacaciones.")
 
 		equipo = {e["usuario"]: e for e in plantilla()}

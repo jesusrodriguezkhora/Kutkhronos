@@ -14,6 +14,7 @@ from prototipo.api.planificacion import (
 from prototipo.imputacion.reglas import (
 	CONCEPTO_PROYECTO,
 	CONCEPTOS_IMPUTABLES,
+	ESTADOS_IMPUTABLES,
 	cierre,
 	dias_editables,
 	esta_cerrada,
@@ -166,7 +167,7 @@ def sin_tildes(texto):
 @frappe.whitelist()
 def buscar_proyectos(texto=None):
 	"""Buscador de "Añadir proyecto" de la carga de horas: primero Formación, Comercial e Interno (si
-	coinciden con el texto) y después los mismos proyectos que en planificación."""
+	coinciden con el texto) y después los proyectos aceptados y en propuesta (sin acuerdos marco)."""
 	exigir_rol(ROL_EMPLEADO)
 	buscado = sin_tildes((texto or "").strip())
 	conceptos = [
@@ -174,4 +175,4 @@ def buscar_proyectos(texto=None):
 		for c in CONCEPTOS_IMPUTABLES
 		if buscado in sin_tildes(c)
 	]
-	return conceptos + consultar_proyectos(texto)
+	return conceptos + consultar_proyectos(texto, ESTADOS_IMPUTABLES)

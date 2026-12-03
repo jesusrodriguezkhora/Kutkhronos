@@ -32,9 +32,10 @@ export function RejillaKPI({ columnas = 4, children }) {
 
 // Rejilla de KPIs a partir de su declaración: [{ clave, etiqueta, icono, detalle, formato }].
 // `kpis` es el diccionario {clave: valor} del backend; `noDisponibles` ({clave: motivo}), los que el
-// backend no puede calcular: se ven con "—" y el motivo. Para añadir un KPI a un dashboard basta con
+// backend no puede calcular: se ven con "—" y el motivo. `detalles` ({clave: texto}) sustituye el
+// detalle declarado cuando depende de los datos. Para añadir un KPI a un dashboard basta con
 // calcularlo en el backend y añadirlo a su lista.
-export function RejillaKPIs({ declaracion, kpis, noDisponibles = {}, cargando, columnas }) {
+export function RejillaKPIs({ declaracion, kpis, noDisponibles = {}, detalles = {}, cargando, columnas }) {
   return (
     <RejillaKPI columnas={columnas ?? Math.min(Math.max(declaracion.length, 3), 5)}>
       {declaracion.map((k) => {
@@ -45,7 +46,9 @@ export function RejillaKPIs({ declaracion, kpis, noDisponibles = {}, cargando, c
             key={k.clave}
             etiqueta={k.etiqueta}
             icono={k.icono}
-            detalle={motivo ? `No disponible: ${motivo.charAt(0).toLowerCase()}${motivo.slice(1)}.` : k.detalle}
+            detalle={
+              motivo ? `No disponible: ${motivo.charAt(0).toLowerCase()}${motivo.slice(1)}.` : (detalles[k.clave] ?? k.detalle)
+            }
             cargando={cargando}
             valor={motivo || valor === null || valor === undefined ? "—" : k.formato(valor)}
           />

@@ -12,7 +12,8 @@
   "fecha",
   "horas",
   "posicion",
-  "coste_hora"
+  "coste_hora",
+  "estado_proyecto"
  ],
  "fields": [
   {
@@ -56,13 +57,20 @@
    "fieldtype": "Currency",
    "label": "Coste/hora",
    "read_only": 1
+  },
+  {
+   "description": "Estado que ten\u00eda el proyecto cuando se imputaron estas horas por primera vez (cuenta las propuestas en las que ha trabajado cada persona)",
+   "fieldname": "estado_proyecto",
+   "fieldtype": "Data",
+   "label": "Estado del proyecto al imputar",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-11-03 10:13:45.019914",
+ "modified": "2026-12-03 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Linea Imputacion",

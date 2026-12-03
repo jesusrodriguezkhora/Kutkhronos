@@ -248,9 +248,10 @@ def copiar_semana_anterior(lunes):
 	}
 
 
-def consultar_proyectos(texto=None):
-	"""Proyectos planificables (aceptados, sin acuerdos marco) que coinciden con el texto en
-	código, descripción o cliente. Máximo 20. La usan los buscadores de planificación e imputación."""
+def consultar_proyectos(texto=None, estados=ESTADOS_PLANIFICABLES):
+	"""Proyectos en alguno de los `estados` (por defecto, los planificables: aceptados), sin acuerdos
+	marco, que coinciden con el texto en código, descripción o cliente. Máximo 20. La usan los
+	buscadores de planificación e imputación."""
 	o_filtros = None
 	texto = (texto or "").strip()
 	if texto:
@@ -258,7 +259,7 @@ def consultar_proyectos(texto=None):
 		o_filtros = [["name", "like", patron], ["descripcion", "like", patron], ["cliente", "like", patron]]
 	return frappe.get_all(
 		"Proyecto",
-		filters=FILTRO_PLANIFICABLES,
+		filters={**FILTRO_PLANIFICABLES, "estado": ["in", estados]},
 		or_filters=o_filtros,
 		fields=["name", "descripcion", "cliente", "estado"],
 		order_by="name asc",

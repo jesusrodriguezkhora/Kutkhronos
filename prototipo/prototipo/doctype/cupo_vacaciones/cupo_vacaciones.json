@@ -1,0 +1,101 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-03 10:00:00.000000",
+ "description": "D\u00edas de vacaciones de una persona en un a\u00f1o, cuando no son los 23 de siempre. Sin registro, la persona tiene 23.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "empleado",
+  "anio",
+  "dias",
+  "dias_atrasados"
+ ],
+ "fields": [
+  {
+   "fieldname": "empleado",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Empleado",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "anio",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "A\u00f1o",
+   "reqd": 1
+  },
+  {
+   "default": "23",
+   "description": "D\u00edas laborables de vacaciones de ese a\u00f1o",
+   "fieldname": "dias",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "D\u00edas del a\u00f1o",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "description": "D\u00edas del a\u00f1o anterior que se suman a mano a los que le sobraron. Como ellos, solo se pueden gastar en enero. En 2027, primer a\u00f1o del c\u00f3mputo, son los \u00fanicos atrasados.",
+   "fieldname": "dias_atrasados",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "D\u00edas atrasados a\u00f1adidos"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prototipo",
+ "name": "Cupo Vacaciones",
+ "naming_rule": "By script",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administracion",
+   "share": 1,
+   "create": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CEO",
+   "share": 1,
+   "create": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "anio",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

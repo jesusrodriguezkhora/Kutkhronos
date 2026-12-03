@@ -7,7 +7,7 @@ from prototipo.imputacion.reglas import (
 	CONCEPTO_PROYECTO,
 	MAXIMO_DIARIO,
 	dias_editables,
-	es_planificable,
+	es_imputable,
 	planificado_de,
 )
 from prototipo.planificacion.semanas import dias_de_semana
@@ -138,24 +138,37 @@ class ImputacionSemana(Document):
 
 		# Coste congelado: cada celda guarda la posición de la persona y el coste/hora medio de esa
 		# posición del momento en que se cargó por primera vez. Si después cambian, no se recalcula.
+		# Igual con el estado del proyecto: así una propuesta sigue contando como tal aunque después
+		# se acepte o se rechace (KPI "propuestas" del dashboard de los empleados).
 		antes = self.get_doc_before_save()
-		congelado = {clave(l): (l.posicion, flt(l.coste_hora)) for l in (antes.lineas if antes else [])}
+		congelado = {
+			clave(l): (l.posicion, flt(l.coste_hora), l.estado_proyecto) for l in (antes.lineas if antes else [])
+		}
 		actual = coste_actual(self.empleado)
+		proyectos = [p for c, p, _ in valores if c == CONCEPTO_PROYECTO]
+		estados = dict(
+			frappe.get_all("Proyecto", filters={"name": ["in", proyectos or [""]]}, fields=["name", "estado"], as_list=True)
+		)
 
-		self.set(
-			"lineas",
-			[
+		lineas = []
+		for (c, p, f), h in sorted(valores.items(), key=lambda x: (x[0][2], x[0][0], x[0][1] or "")):
+			# Las líneas anteriores al campo estado_proyecto no lo tienen (entonces solo se imputaba a
+			# proyectos aceptados): se quedan sin él
+			posicion, coste_hora, estado_proyecto = congelado.get(
+				(c, p, f), (*actual, estados.get(p) if c == CONCEPTO_PROYECTO else None)
+			)
+			lineas.append(
 				{
 					"concepto": c,
 					"proyecto": p,
 					"fecha": f,
 					"horas": h,
-					"posicion": congelado.get((c, p, f), actual)[0],
-					"coste_hora": congelado.get((c, p, f), actual)[1],
+					"posicion": posicion,
+					"coste_hora": coste_hora,
+					"estado_proyecto": estado_proyecto,
 				}
-				for (c, p, f), h in sorted(valores.items(), key=lambda x: (x[0][2], x[0][0], x[0][1] or ""))
-			],
-		)
+			)
+		self.set("lineas", lineas)
 		self.set("teletrabajo", [{"fecha": f} for f in sorted(teletrabajo)])
 
 	# --- Fase 2: reglas (solo sobre lo que cambia) ---
@@ -171,14 +184,14 @@ class ImputacionSemana(Document):
 
 	def validar_proyectos(self, cambiadas, ahora):
 		"""Los proyectos con horas nuevas o cambiadas: los planificados para esta persona esta semana o
-		cualquier proyecto aceptado que no sea acuerdo marco."""
+		cualquier proyecto aceptado o en propuesta que no sea acuerdo marco."""
 		planificados = planificado_de(self.empleado, self.semana)["proyectos"]
 		proyectos = {p for c, p, f in cambiadas if c == CONCEPTO_PROYECTO and ahora.get((c, p, f))}
 		for proyecto in sorted(proyectos):
-			if proyecto not in planificados and not es_planificable(proyecto):
+			if proyecto not in planificados and not es_imputable(proyecto):
 				frappe.throw(
 					f"No se pueden imputar horas a {proyecto}: no está planificado para ti esta semana "
-					"y no está aceptado."
+					"y no está aceptado ni en propuesta."
 				)
 
 	def validar_maximo_diario(self, dias_cambiados, ahora):

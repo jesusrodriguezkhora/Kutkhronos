@@ -15,6 +15,11 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 # Filas fijas de la imputación (salen siempre). Las vacaciones no se imputan: se leen de la planificación.
 CONCEPTOS_IMPUTABLES = CONCEPTOS_SEMANALES
 
+# Estados de los proyectos a los que se pueden imputar horas sin tenerlos planificados: los aceptados y
+# las propuestas (las horas de preparar una propuesta se imputan a su proyecto, aunque luego no salga)
+ESTADO_PROPUESTA = "Propuesta"
+ESTADOS_IMPUTABLES = (*ESTADOS_PLANIFICABLES, ESTADO_PROPUESTA)
+
 # Máximo de horas en un día, sumando todas las filas
 MAXIMO_DIARIO = 24
 
@@ -64,7 +69,7 @@ def dias_editables(empleado, semana):
 	return {d for d in dias_de_semana(semana) if d <= hoy and d not in bloqueados}
 
 
-def es_planificable(proyecto):
-	"""Proyecto aceptado que no es acuerdo marco (lo que ofrece "Añadir proyecto")."""
+def es_imputable(proyecto):
+	"""Proyecto aceptado o en propuesta que no es acuerdo marco (lo que ofrece "Añadir proyecto")."""
 	datos = frappe.db.get_value("Proyecto", proyecto, ["tipo", "estado"], as_dict=True)
-	return bool(datos) and datos.tipo != "Acuerdo marco" and datos.estado in ESTADOS_PLANIFICABLES
+	return bool(datos) and datos.tipo != "Acuerdo marco" and datos.estado in ESTADOS_IMPUTABLES

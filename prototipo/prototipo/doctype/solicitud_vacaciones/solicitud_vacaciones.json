@@ -1,0 +1,152 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "VAC-.#####",
+ "creation": "2026-12-03 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "empleado",
+  "nombre_empleado",
+  "estado",
+  "column_break_fechas",
+  "fecha_inicio",
+  "fecha_fin",
+  "dias",
+  "section_break_revision",
+  "revisado_por",
+  "fecha_revision",
+  "motivo_rechazo"
+ ],
+ "fields": [
+  {
+   "fieldname": "empleado",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Empleado",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "empleado.full_name",
+   "fieldname": "nombre_empleado",
+   "fieldtype": "Data",
+   "label": "Nombre",
+   "read_only": 1
+  },
+  {
+   "default": "Pendiente",
+   "fieldname": "estado",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Estado",
+   "options": "Pendiente\nAceptada\nRechazada",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_fechas",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "fecha_inicio",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Desde",
+   "reqd": 1
+  },
+  {
+   "fieldname": "fecha_fin",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Hasta",
+   "reqd": 1
+  },
+  {
+   "description": "D\u00edas laborables del periodo (sin fines de semana ni festivos)",
+   "fieldname": "dias",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "D\u00edas",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_revision",
+   "fieldtype": "Section Break",
+   "label": "Revisi\u00f3n"
+  },
+  {
+   "fieldname": "revisado_por",
+   "fieldtype": "Link",
+   "label": "Revisada por",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "fecha_revision",
+   "fieldtype": "Datetime",
+   "label": "Fecha de revisi\u00f3n",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.estado==\"Rechazada\"",
+   "fieldname": "motivo_rechazo",
+   "fieldtype": "Small Text",
+   "label": "Motivo del rechazo"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prototipo",
+ "name": "Solicitud Vacaciones",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Administracion",
+   "share": 1,
+   "create": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "CEO",
+   "share": 1,
+   "create": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "show_title_field_in_link": 0,
+ "sort_field": "fecha_inicio",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "nombre_empleado",
+ "track_changes": 1
+}

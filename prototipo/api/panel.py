@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
-from prototipo.roles import ROLES_DIRECCION, ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_DIRECCION, exigir_rol, tiene_rol
 
 # Cartera viva: proyectos aceptados
 ESTADOS_VIVOS = ("Aceptado",)
@@ -65,7 +65,7 @@ def reparto(proyectos, anio, clave, vacio):
 
 @frappe.whitelist()
 def obtener_panel(anio=None):
-	"""Datos del panel. Solo para los roles de gestión.
+	"""Datos del panel. Solo para CEO y Administración.
 
 	- Cartera viva (siempre del año actual): objetivo del año, importe total de los proyectos aceptados
 	  (sin límite de año), importe de este año de lo aceptado (vivo o cerrado) y % sobre el objetivo.
@@ -74,7 +74,7 @@ def obtener_panel(anio=None):
 
 	Los importes suman los proyectos principales, como las filas de la página Proyectos: el importe de
 	los contratos basados ya está dentro del de su acuerdo marco, y sumar los dos lo contaría dos veces."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 
 	actual = getdate(nowdate()).year
 	anio = cint(anio) or actual

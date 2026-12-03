@@ -234,6 +234,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
       {semana.editable && (
         <BuscadorProyecto
           metodo="prototipo.api.imputacion.buscar_proyectos"
+          sinResultados="Sin proyectos aceptados o en propuesta que coincidan"
           excluir={filas.map((f) => f.clave)}
           onElegir={anadirProyecto}
         />

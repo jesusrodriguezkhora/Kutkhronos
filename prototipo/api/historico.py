@@ -11,7 +11,7 @@ from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
 from prototipo.roles import (
 	ROL_ADMINISTRACION,
 	ROL_CEO,
-	ROLES_GESTION,
+	ROLES_CEO_ADMINISTRACION,
 	exigir_rol,
 	tiene_rol,
 )
@@ -60,7 +60,7 @@ def facturado_del_anio(anio):
 @frappe.whitelist()
 def anios_historico():
 	"""Años con importes asignados o con algo facturado, más el actual. De más reciente a más antiguo."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anios = set(frappe.get_all("Importe Anual", filters={"parenttype": "Proyecto"}, pluck="anio", distinct=True))
 	anios |= set(frappe.get_all("Facturacion Anual", pluck="anio", distinct=True))
 	anios.add(getdate(nowdate()).year)
@@ -72,7 +72,7 @@ def obtener_historico(anio):
 	"""Filas del histórico de un año, ordenadas por cliente y código:
 	- proyectos aceptados (no acuerdos marco) con importe asignado ese año
 	- y cualquier proyecto con algo facturado ese año, aunque no tenga importe o ya no esté aceptado"""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
 	anio = cint(anio)
 
 	asignado = importes_del_anio(anio)

@@ -6,6 +6,7 @@ lista KPIS del dashboard correspondiente de la SPA (dashboard/src/dashboard/).""
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo import vacaciones
 from prototipo.api.panel import repartir_por_anio
 from prototipo.prototipo.doctype.factura.factura import ESTADOS_FACTURACION_REAL
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import CONCEPTO_PROYECTO
@@ -154,24 +155,56 @@ def obtener_dashboard_coordinacion():
 	return {"anio": anio_actual, "anios": anios, "kpis": kpis, "proyectos": proyectos}
 
 
+# Líneas de imputación de horas a proyectos de una persona (base de los KPIs del dashboard general)
+LINEAS_DE_PROYECTO = """
+	from `tabLinea Imputacion` l
+	inner join `tabImputacion Semana` s on s.name = l.parent
+	where l.parenttype = 'Imputacion Semana'
+		and s.empleado = %(empleado)s
+		and l.concepto = %(concepto)s
+		and ifnull(l.proyecto, '') != ''
+		and l.horas > 0"""
+
+
 @frappe.whitelist()
 def obtener_dashboard_general():
-	"""Dashboard de los empleados: KPIs de lo que ha hecho el usuario de la sesión.
+	"""Dashboard de los empleados: lo que ha hecho el usuario de la sesión.
 
-	- proyectos_trabajados: proyectos distintos en los que ha imputado horas alguna vez (todo su
-	  histórico), según sus registros de imputación, no los proyectos que tenga asignados."""
+	- kpis.proyectos_trabajados: proyectos distintos en los que ha imputado horas alguna vez (todo su
+	  histórico), según sus registros de imputación, no los proyectos que tenga asignados.
+	- kpis.propuestas: de esos, en cuántos imputó horas mientras estaban en Propuesta (el estado se
+	  guarda en cada línea al imputar, así que cuenta aunque después la propuesta no saliera).
+	- kpis.vacaciones_restantes: días de vacaciones que le quedan; el detalle, en `vacaciones` (ver
+	  prototipo.vacaciones.saldos). None si no está en la plantilla.
+	- proyectos: los proyectos en los que ha imputado horas, con su descripción y sus fechas de inicio
+	  y de fin, del más reciente al más antiguo."""
 	exigir_rol(ROL_EMPLEADO)
+	parametros = {"empleado": frappe.session.user, "concepto": CONCEPTO_PROYECTO, "propuesta": ESTADO_PROPUESTA}
 
-	proyectos_trabajados = frappe.db.sql(
-		"""select count(distinct l.proyecto)
-		from `tabLinea Imputacion` l
-		inner join `tabImputacion Semana` s on s.name = l.parent
-		where l.parenttype = 'Imputacion Semana'
-			and s.empleado = %(empleado)s
-			and l.concepto = %(concepto)s
-			and ifnull(l.proyecto, '') != ''
-			and l.horas > 0""",
-		{"empleado": frappe.session.user, "concepto": CONCEPTO_PROYECTO},
+	trabajados = [
+		fila[0] for fila in frappe.db.sql(f"select distinct l.proyecto {LINEAS_DE_PROYECTO}", parametros)
+	]
+	propuestas = frappe.db.sql(
+		f"select count(distinct l.proyecto) {LINEAS_DE_PROYECTO} and l.estado_proyecto = %(propuesta)s",
+		parametros,
 	)[0][0]
 
-	return {"kpis": {"proyectos_trabajados": cint(proyectos_trabajados)}}
+	proyectos = frappe.get_all(
+		"Proyecto",
+		filters={"name": ["in", trabajados or [""]]},
+		fields=["name", "descripcion", "fecha_inicio", "fecha_fin"],
+	)
+	# Primero los que empezaron más tarde; los que no tienen fecha de inicio, al final
+	proyectos.sort(key=lambda p: (p.fecha_inicio is not None, p.fecha_inicio or "", p.name), reverse=True)
+
+	saldo = vacaciones.saldo(frappe.session.user) if vacaciones.miembro_de_plantilla(frappe.session.user) else None
+
+	return {
+		"kpis": {
+			"proyectos_trabajados": len(trabajados),
+			"propuestas": cint(propuestas),
+			"vacaciones_restantes": saldo["disponibles"] if saldo else None,
+		},
+		"vacaciones": saldo,
+		"proyectos": proyectos,
+	}
