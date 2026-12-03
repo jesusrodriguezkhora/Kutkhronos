@@ -175,7 +175,7 @@ def obtener_dashboard_general():
 	- kpis.propuestas: de esos, en cuántos imputó horas mientras estaban en Propuesta (el estado se
 	  guarda en cada línea al imputar, así que cuenta aunque después la propuesta no saliera).
 	- kpis.vacaciones_restantes: días de vacaciones que le quedan; el detalle, en `vacaciones` (ver
-	  prototipo.vacaciones.saldos). None si no está en la plantilla.
+	  prototipo.vacaciones.saldos).
 	- proyectos: los proyectos en los que ha imputado horas, con su descripción y sus fechas de inicio
 	  y de fin, del más reciente al más antiguo."""
 	exigir_rol(ROL_EMPLEADO)
@@ -197,7 +197,7 @@ def obtener_dashboard_general():
 	# Primero los que empezaron más tarde; los que no tienen fecha de inicio, al final
 	proyectos.sort(key=lambda p: (p.fecha_inicio is not None, p.fecha_inicio or "", p.name), reverse=True)
 
-	saldo = vacaciones.saldo(frappe.session.user) if vacaciones.miembro_de_plantilla(frappe.session.user) else None
+	saldo = vacaciones.saldo(frappe.session.user) if vacaciones.persona(frappe.session.user) else None
 
 	return {
 		"kpis": {

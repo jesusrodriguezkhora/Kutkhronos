@@ -11,7 +11,8 @@
   "posicion",
   "salario_anual",
   "horas_semanales",
-  "coste_hora"
+  "coste_hora",
+  "dias_vacaciones"
  ],
  "fields": [
   {
@@ -50,11 +51,19 @@
    "in_list_view": 1,
    "label": "Coste por hora",
    "read_only": 1
+  },
+  {
+   "default": "23",
+   "description": "D\u00edas laborables de vacaciones al a\u00f1o. Para un a\u00f1o concreto se pueden cambiar con un Cupo Vacaciones.",
+   "fieldname": "dias_vacaciones",
+   "fieldtype": "Int",
+   "label": "D\u00edas de vacaciones al a\u00f1o",
+   "non_negative": 1
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-11-25 12:14:06.407872",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Datos Laborales",

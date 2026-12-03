@@ -14,8 +14,9 @@ ROLES_GESTION = (ROL_COORDINADOR, ROL_CEO, ROL_ADMINISTRACION)
 # Facturación y el panel del CEO. Coordinación solo tiene Pipeline, Clientes y Planificación.
 ROLES_CEO_ADMINISTRACION = (ROL_CEO, ROL_ADMINISTRACION)
 
-# Quién acepta o rechaza las solicitudes de vacaciones
-ROLES_APRUEBAN_VACACIONES = ROLES_CEO_ADMINISTRACION
+# Quién acepta o rechaza las solicitudes de vacaciones y puede ponérselas directamente a otros
+# (nunca las suyas: esas las tiene que aceptar otra persona)
+ROLES_APRUEBAN_VACACIONES = (ROL_COORDINADOR, *ROLES_CEO_ADMINISTRACION)
 
 # Roles de dirección: sus cuentas solo las pueden modificar o borrar otros usuarios de dirección.
 # System Manager es el rol de administrador de Frappe (el usuario Administrator siempre lo tiene).

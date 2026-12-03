@@ -88,7 +88,7 @@ export function CamposLaborales({ datos, onCambiar }) {
       <div className="border-t border-salvia-900/10 pt-4 sm:col-span-2">
         <h3 className="text-sm font-bold">Datos laborales</h3>
         <p className="mt-1 text-xs text-salvia-950/50">
-          Opcionales. Solo los ven CEO y Administración.
+          Opcionales (los días de vacaciones son 23 si no se cambian). Solo los ven CEO y Administración.
         </p>
       </div>
 
@@ -128,6 +128,20 @@ export function CamposLaborales({ datos, onCambiar }) {
         value={datos.horas_semanales}
         onChange={(e) => onCambiar("horas_semanales", e.target.value)}
       />
+
+      <Campo
+        etiqueta="Días de vacaciones al año"
+        type="number"
+        min="0"
+        max="366"
+        step="1"
+        inputMode="numeric"
+        value={datos.dias_vacaciones}
+        onChange={(e) => onCambiar("dias_vacaciones", e.target.value)}
+      />
+      <p className="self-end pb-2 text-xs text-salvia-950/50">
+        Días laborables. Lo habitual son 23; lo que sobre de un año se puede gastar hasta el 31 de enero del siguiente.
+      </p>
 
       <div className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm sm:col-span-2">
         <span className="font-semibold">Coste por hora: </span>

@@ -36,7 +36,7 @@ function textoSaldo(saldo) {
 }
 
 // Ventana de una solicitud pendiente.
-// - modo "aprobar" (CEO y Administración): aceptar o rechazar con un motivo obligatorio.
+// - modo "aprobar" (coordinación, CEO y Administración, nunca las propias): aceptar o rechazar con un motivo obligatorio.
 // - modo "anular" (quien la pidió): retirarla.
 // `onHecho(avisos)`: tras la acción, con los avisos del servidor (semanas por encima del máximo, correo
 // que no se ha podido enviar…).

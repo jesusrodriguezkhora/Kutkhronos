@@ -49,7 +49,7 @@ def mi_perfil():
 		modulos.append("imputacion")
 	if roles:
 		# Planificación > Vacaciones: todos ven las de todos; quien está en la plantilla las pide y
-		# CEO y Administración las aceptan o rechazan (ver prototipo.api.vacaciones)
+		# coordinación, CEO y Administración las aceptan o rechazan (ver prototipo.api.vacaciones)
 		modulos.append("vacaciones")
 	if tiene_rol(*ROLES_CARGA_ARCHIVOS):
 		# Carga: subida de archivos (solo CEO y Administración, ver prototipo.api.carga)

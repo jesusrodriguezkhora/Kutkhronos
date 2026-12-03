@@ -16,7 +16,7 @@ function Estado({ estado }) {
 const BOTON =
   "rounded-lg border border-salvia-900/20 px-3 py-1.5 text-sm font-medium text-salvia-950 hover:border-salvia-900 hover:bg-salvia";
 
-// Solicitudes pendientes de toda la plantilla, para CEO y Administración
+// Solicitudes pendientes de los demás, para quien aprueba (coordinación, CEO y Administración)
 export function SolicitudesPendientes({ solicitudes, onRevisar }) {
   if (!solicitudes.length) {
     return <p className="text-sm text-salvia-950/50">No hay solicitudes pendientes de revisar.</p>;

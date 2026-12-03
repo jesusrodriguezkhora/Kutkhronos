@@ -1,12 +1,12 @@
-"""Planificación > Vacaciones: calendario de las vacaciones de toda la plantilla y sus solicitudes.
+"""Planificación > Vacaciones: calendario de las vacaciones de todo el equipo y sus solicitudes.
 
 - Todos los roles de la aplicación ven las vacaciones de todos (aceptadas y pendientes).
-- Quien está en la plantilla (empleados y coordinación con horas semanales) pide las suyas y puede
-  retirar sus solicitudes pendientes.
-- CEO y Administración (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan con un motivo; quien las
-  pidió recibe un correo en los dos casos.
+- Los empleados y la coordinación piden las suyas y pueden retirar sus solicitudes pendientes.
+- Coordinación, CEO y Administración (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan con un
+  motivo, y pueden ponérselas directamente a otros (nunca a sí mismos). La persona recibe un correo en
+  todos los casos.
 
-Las reglas (saldo, atrasados, días libres) están en prototipo.vacaciones."""
+Las reglas (días de cada uno, atrasados, días libres) están en prototipo.vacaciones."""
 import calendar
 from datetime import date
 
@@ -15,11 +15,14 @@ from frappe.utils import cint, get_fullname, today
 
 from prototipo import vacaciones
 from prototipo.planificacion.festivos import festivos_detalle
-from prototipo.planificacion.semanas import plantilla
 from prototipo.roles import ROLES_APP, ROLES_APRUEBAN_VACACIONES, exigir_rol, tiene_rol
 
 # Inicial de cada día de la semana (0 = lunes), para la cabecera del calendario
 INICIALES_DIA = ("L", "M", "X", "J", "V", "S", "D")
+
+# Meses que se cargan de una vez en el calendario (la SPA pide más al desplazarse) y máximo permitido
+MESES_CALENDARIO = 4
+MAXIMO_MESES_CALENDARIO = 24
 
 # Solicitudes propias que se devuelven, de la más reciente a la más antigua
 MAXIMO_MIS_SOLICITUDES = 30
@@ -31,49 +34,65 @@ def aprueba():
 	return tiene_rol(*ROLES_APRUEBAN_VACACIONES)
 
 
+def meses_desde(anio, mes, cuantos):
+	"""[(año, mes)] de `cuantos` meses seguidos desde anio/mes."""
+	resultado = []
+	for i in range(cuantos):
+		indice = anio * 12 + mes - 1 + i
+		resultado.append((indice // 12, indice % 12 + 1))
+	return resultado
+
+
 @frappe.whitelist()
-def obtener_calendario(anio, mes):
-	"""Calendario de un mes: un día por columna y una fila por persona de la plantilla (la persona de la
+def obtener_calendario(anio, mes, meses=MESES_CALENDARIO):
+	"""Calendario de `meses` meses desde anio/mes: un día por columna y una fila por persona (la de la
 	sesión, primero), con sus vacaciones aceptadas y pendientes.
 
+	- meses: [{anio, mes, dias (cuántos)}], para la fila de los meses de la cabecera.
 	- dias: [{fecha, dia, inicial, fin_de_semana, festivo (descripción o None)}]
-	- personas: [{usuario, nombre, en_plantilla, saldo (solo para quien aprueba)}]
+	- personas: [{usuario, nombre, activa, saldo (solo para quien aprueba)}]
 	- celdas: {usuario: {fecha: {"estado": "aceptada"} | {"estado": "pendiente", "solicitud": nombre}}}
 	- festivos: fechas festivas del año anterior al siguiente, para contar los días laborables de un
 	  periodo que se elige en varios meses."""
 	exigir_rol(*ROLES_APP)
-	anio, mes = cint(anio), cint(mes)
+	anio, mes, cuantos = cint(anio), cint(mes), min(max(cint(meses), 1), MAXIMO_MESES_CALENDARIO)
 	if not 1 <= mes <= 12 or not 2000 <= anio <= 2100:
 		frappe.throw("Mes no válido.")
 
+	lista_meses = meses_desde(anio, mes, cuantos)
 	primero = date(anio, mes, 1)
-	ultimo = date(anio, mes, calendar.monthrange(anio, mes)[1])
+	ultimo_anio, ultimo_mes = lista_meses[-1]
+	ultimo = date(ultimo_anio, ultimo_mes, calendar.monthrange(ultimo_anio, ultimo_mes)[1])
+
 	festivos = {f["fecha"]: f["descripcion"] for f in festivos_detalle(primero, ultimo)}
-	dias = [
-		{
-			"fecha": d,
-			"dia": d.day,
-			"inicial": INICIALES_DIA[d.weekday()],
-			"fin_de_semana": d.weekday() >= 5,
-			"festivo": festivos.get(d),
-		}
-		for d in (date(anio, mes, n) for n in range(1, ultimo.day + 1))
-	]
+	dias = []
+	for a, m in lista_meses:
+		for n in range(1, calendar.monthrange(a, m)[1] + 1):
+			d = date(a, m, n)
+			dias.append(
+				{
+					"fecha": d,
+					"dia": n,
+					"inicial": INICIALES_DIA[d.weekday()],
+					"fin_de_semana": d.weekday() >= 5,
+					"festivo": festivos.get(d),
+				}
+			)
 
 	aceptadas = vacaciones.vacaciones_aceptadas(inicio=primero, fin=ultimo)
 	pendientes = vacaciones.dias_pendientes(vacaciones.solicitudes_pendientes(inicio=primero, fin=ultimo))
 
-	# La plantilla y, al final, quien tenga vacaciones ese mes aunque ya no esté en ella
-	personas = [{"usuario": e["usuario"], "nombre": e["nombre"], "en_plantilla": True} for e in plantilla()]
-	en_plantilla = {p["usuario"] for p in personas}
-	for usuario in sorted((set(aceptadas) | set(pendientes)) - en_plantilla, key=lambda u: get_fullname(u).lower()):
-		personas.append({"usuario": usuario, "nombre": get_fullname(usuario), "en_plantilla": False})
+	# Todo el equipo y, al final, quien tenga vacaciones esos meses aunque ya no esté activo
+	personas = [{"usuario": p["usuario"], "nombre": p["nombre"], "activa": True} for p in vacaciones.personas()]
+	activas = {p["usuario"] for p in personas}
+	for usuario in sorted((set(aceptadas) | set(pendientes)) - activas, key=lambda u: get_fullname(u).lower()):
+		personas.append({"usuario": usuario, "nombre": get_fullname(usuario), "activa": False})
 	# La persona de la sesión, la primera, para que se encuentre enseguida
 	yo = frappe.session.user
 	personas.sort(key=lambda p: p["usuario"] != yo)
 
 	if aprueba():
-		de_cada_uno = vacaciones.saldos(en_plantilla)
+		de_cada_uno = vacaciones.saldos(activas)
 		for p in personas:
 			p["saldo"] = de_cada_uno.get(p["usuario"])
 
@@ -86,19 +105,20 @@ def obtener_calendario(anio, mes):
 			if f < primero or f > ultimo:
 				continue
 			# Si un día está aceptado y además pedido (p. ej., Administración lo ha puesto a mano después),
-			# manda la planificación
+			# mandan las aceptadas
 			celdas.setdefault(usuario, {}).setdefault(str(f), {"estado": "pendiente", "solicitud": solicitud})
 
 	return {
 		"anio": anio,
 		"mes": mes,
+		"meses": [{"anio": a, "mes": m, "dias": calendar.monthrange(a, m)[1]} for a, m in lista_meses],
 		"hoy": today(),
 		"dias": dias,
 		"personas": personas,
 		"celdas": celdas,
-		"festivos": [f["fecha"] for f in festivos_detalle(date(anio - 1, 1, 1), date(anio + 1, 12, 31))],
+		"festivos": [f["fecha"] for f in festivos_detalle(date(anio - 1, 1, 1), date(ultimo_anio + 1, 12, 31))],
 		"yo": yo,
-		"puede_solicitar": yo in en_plantilla,
+		"puede_solicitar": yo in activas,
 		"aprueba": aprueba(),
 		"anio_inicio": vacaciones.ANIO_INICIO,
 	}
@@ -107,13 +127,16 @@ def obtener_calendario(anio, mes):
 @frappe.whitelist()
 def obtener_solicitudes():
 	"""Lo que acompaña al calendario:
-	- saldo: el de la persona de la sesión, si está en la plantilla (ver prototipo.vacaciones.saldos).
+	- puede_solicitar / saldo: si la persona de la sesión tiene vacaciones y su saldo (ver
+	  prototipo.vacaciones.saldos).
 	- mias: sus solicitudes, de la más reciente a la más antigua.
-	- pendientes: para CEO y Administración, todas las solicitudes pendientes (con el saldo de cada
-	  persona para decidir)."""
+	- pendientes: para quien aprueba, las solicitudes pendientes de los demás (con el saldo de cada
+	  persona para decidir; las suyas las revisa otra persona).
+	- personas: para quien aprueba, a quién le puede poner vacaciones (a todos menos a sí mismo)."""
 	exigir_rol(*ROLES_APP)
 	yo = frappe.session.user
-	en_plantilla = vacaciones.miembro_de_plantilla(yo) is not None
+	equipo = vacaciones.personas()
+	puede_solicitar = any(p["usuario"] == yo for p in equipo)
 
 	mias = frappe.get_all(
 		"Solicitud Vacaciones",
@@ -127,18 +150,21 @@ def obtener_solicitudes():
 
 	pendientes = []
 	if aprueba():
-		pendientes = vacaciones.solicitudes_pendientes()
+		pendientes = [s for s in vacaciones.solicitudes_pendientes() if s.empleado != yo]
 		de_cada_uno = vacaciones.saldos({s.empleado for s in pendientes})
 		for s in pendientes:
 			s["nombre"] = get_fullname(s.empleado)
 			s["saldo"] = de_cada_uno.get(s.empleado)
 
 	return {
-		"en_plantilla": en_plantilla,
+		"puede_solicitar": puede_solicitar,
 		"aprueba": aprueba(),
-		"saldo": vacaciones.saldo(yo) if en_plantilla else None,
+		"saldo": vacaciones.saldo(yo) if puede_solicitar else None,
 		"mias": mias,
 		"pendientes": pendientes,
+		"personas": [{"usuario": p["usuario"], "nombre": p["nombre"]} for p in equipo if p["usuario"] != yo]
+		if aprueba()
+		else [],
 		"anio_inicio": vacaciones.ANIO_INICIO,
 	}
 
@@ -153,6 +179,13 @@ def solicitar(fecha_inicio, fecha_fin):
 
 
 @frappe.whitelist(methods=["POST"])
+def asignar(empleado, fecha_inicio, fecha_fin):
+	"""Quien aprueba pone vacaciones directamente a otra persona (quedan aceptadas)."""
+	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
+	return vacaciones.asignar_vacaciones(empleado, fecha_inicio, fecha_fin)
+
+
+@frappe.whitelist(methods=["POST"])
 def anular(solicitud):
 	"""Retira una solicitud propia que aún está pendiente."""
 	exigir_rol(*ROLES_APP)
@@ -162,14 +195,13 @@ def anular(solicitud):
 
 @frappe.whitelist(methods=["POST"])
 def aceptar(solicitud):
-	"""Acepta una solicitud pendiente (CEO y Administración): sus días pasan a la planificación y se
-	avisa por correo a quien la pidió."""
+	"""Acepta una solicitud pendiente de otra persona; se le avisa por correo."""
 	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
 	return vacaciones.aceptar_solicitud(solicitud)
 
 
 @frappe.whitelist(methods=["POST"])
 def rechazar(solicitud, motivo):
-	"""Rechaza una solicitud pendiente con un motivo (CEO y Administración), que se envía por correo."""
+	"""Rechaza una solicitud pendiente de otra persona con un motivo, que se le envía por correo."""
 	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
 	return vacaciones.rechazar_solicitud(solicitud, motivo)

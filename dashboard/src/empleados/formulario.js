@@ -24,11 +24,15 @@ export function calcularCosteHora(salarioAnual, horasSemanales) {
   return Number(salarioAnual) / horasAnio;
 }
 
+// Días de vacaciones al año si no se indican otros (mismo valor que prototipo.vacaciones.CUPO_ANUAL)
+export const DIAS_VACACIONES_POR_DEFECTO = 23;
+
 // Valores de los datos laborales para el formulario ("" en vez de null en los campos vacíos)
 export function laboralesIniciales(empleado) {
   return {
     posicion: empleado?.posicion ?? "",
     salario_anual: empleado?.salario_anual ? String(empleado.salario_anual) : "",
     horas_semanales: empleado?.horas_semanales ? String(empleado.horas_semanales) : "",
+    dias_vacaciones: String(empleado?.dias_vacaciones ?? DIAS_VACACIONES_POR_DEFECTO),
   };
 }

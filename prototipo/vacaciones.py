@@ -1,12 +1,20 @@
-"""Vacaciones: cupo anual, días atrasados, solicitudes y su paso a la planificación.
+"""Vacaciones: días de cada persona, atrasados, solicitudes y su paso a la planificación.
 
-- Desde ANIO_INICIO, cada persona de la plantilla tiene CUPO_ANUAL días laborables de vacaciones al
-  año. Si alguien tiene otros, se indican en un Cupo Vacaciones de ese año (desde el Desk).
+- Tienen vacaciones todas las cuentas activas de empleado o de coordinación (personas()).
+- El saldo se cuenta desde ANIO_INICIO: cada persona tiene al año los días de vacaciones de sus datos laborales (los que se
+  ponen al darla de alta en Recursos > Empleados; CUPO_ANUAL si no tiene). Para un año concreto se
+  pueden cambiar con un Cupo Vacaciones (desde el Desk).
 - Lo que sobra de un año se puede gastar hasta el 31 de enero del siguiente. Los días de enero gastan
   primero esos atrasados y después los del año nuevo.
 - Las vacaciones aceptadas son las de la planificación (fila Vacaciones de Planificacion Semana): las
-  de las solicitudes que aceptan CEO o Administración y las que Administración pone a mano allí. Así la
-  carga de horas y los máximos de la planificación siguen funcionando igual que siempre.
+  de las solicitudes aceptadas y las que Administración pone a mano allí. Así la carga de horas y los
+  máximos de la planificación siguen funcionando igual que siempre. Quien no tiene horas semanales no
+  sale en la planificación: sus vacaciones aceptadas son las de sus solicitudes (en_planificacion = 0).
+- Las vacaciones de antes de ANIO_INICIO se pueden pedir y poner (p. ej., para probar en diciembre de
+  2026), pero no gastan días.
+- Cada persona pide las suyas (quedan pendientes) y coordinación, CEO y Administración
+  (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan. También pueden ponérselas directamente a
+  cualquiera (asignar_vacaciones). Nadie acepta, rechaza ni se pone sus propias vacaciones.
 - Una solicitud pendiente reserva sus días: no se pueden volver a pedir y cuentan para el saldo al
   pedir otras.
 - Solo cuentan los días laborables: ni fines de semana ni festivos (los de prototipo.planificacion.festivos).
@@ -15,13 +23,13 @@ from collections import Counter
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import escape_html, get_fullname, getdate, now_datetime, today
+from frappe.utils import cint, escape_html, flt, get_fullname, getdate, now_datetime, today
 
 from prototipo.correo import enviar_correo
 from prototipo.hooks import app_title
 from prototipo.planificacion.festivos import festivos_entre, nombre_lista
+from prototipo.planificacion.semanas import ROLES_PLANTILLA, horas_maximas, jornada_diaria, lunes_de
 from prototipo.planificacion.semanas import dias_laborables as laborables_de_semana
-from prototipo.planificacion.semanas import horas_maximas, jornada_diaria, lunes_de, plantilla
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_VACACIONES,
 	FLAG_VACACIONES_ACEPTADAS,
@@ -83,10 +91,60 @@ def lista_dias(fechas):
 	return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} y {textos[-1]}"
 
 
+def texto_dias(n):
+	return f"{n} día{'s' if n != 1 else ''} laborable{'s' if n != 1 else ''}"
+
+
+# --- Personas -----------------------------------------------------------------
+
+def personas():
+	"""Quién tiene vacaciones: las cuentas activas de empleado o de coordinación, ordenadas por nombre.
+	[{usuario, nombre, horas_semanales (None si no tiene), dias_vacaciones}]"""
+	usuarios = frappe.get_all(
+		"Has Role",
+		filters={"role": ["in", ROLES_PLANTILLA], "parenttype": "User"},
+		pluck="parent",
+		distinct=True,
+	)
+	if not usuarios:
+		return []
+	activos = [
+		u
+		for u in frappe.get_all("User", filters={"name": ["in", usuarios], "enabled": 1}, fields=["name", "full_name"])
+		if u.name not in ("Administrator", "Guest")
+	]
+	laborales = {
+		d.usuario: d
+		for d in frappe.get_all(
+			"Datos Laborales",
+			filters={"usuario": ["in", [u.name for u in activos] or [""]]},
+			fields=["usuario", "horas_semanales", "dias_vacaciones"],
+		)
+	}
+	resultado = []
+	for u in activos:
+		d = laborales.get(u.name)
+		resultado.append(
+			{
+				"usuario": u.name,
+				"nombre": u.full_name or u.name,
+				"horas_semanales": (flt(d.horas_semanales) or None) if d else None,
+				"dias_vacaciones": cint(d.dias_vacaciones) if d and d.dias_vacaciones is not None else CUPO_ANUAL,
+			}
+		)
+	return sorted(resultado, key=lambda p: p["nombre"].lower())
+
+
+def persona(empleado):
+	"""La persona, si tiene vacaciones (ver personas()); si no, None."""
+	return next((p for p in personas() if p["usuario"] == empleado), None)
+
+
 # --- Lectura ------------------------------------------------------------------
 
 def vacaciones_aceptadas(empleados=None, inicio=None, fin=None):
-	"""{empleado: {fecha, ...}} de las vacaciones de la planificación, opcionalmente entre dos fechas."""
+	"""{empleado: {fecha, ...}} de las vacaciones aceptadas, opcionalmente entre dos fechas: las de la
+	planificación y las de las solicitudes aceptadas que no se pasaron a ella (gente sin horas semanales)."""
 	filtros = {"parenttype": "Planificacion Semana", "concepto": CONCEPTO_VACACIONES, "horas": [">", 0]}
 	if empleados is not None:
 		filtros["empleado"] = ["in", list(empleados) or [""]]
@@ -95,12 +153,18 @@ def vacaciones_aceptadas(empleados=None, inicio=None, fin=None):
 	resultado = {}
 	for a in frappe.get_all("Asignacion Planificacion", filters=filtros, fields=["empleado", "fecha"]):
 		resultado.setdefault(a.empleado, set()).add(getdate(a.fecha))
+
+	fuera = solicitudes(ESTADO_ACEPTADA, empleados, inicio, fin, {"en_planificacion": 0})
+	for empleado, por_dia in dias_de_solicitudes(fuera).items():
+		for d in por_dia:
+			if not (inicio and fin) or getdate(inicio) <= d <= getdate(fin):
+				resultado.setdefault(empleado, set()).add(d)
 	return resultado
 
 
-def solicitudes_pendientes(empleados=None, inicio=None, fin=None):
-	"""Solicitudes pendientes, opcionalmente solo las que tocan algún día entre dos fechas."""
-	filtros = {"estado": ESTADO_PENDIENTE}
+def solicitudes(estado, empleados=None, inicio=None, fin=None, otros_filtros=None):
+	"""Solicitudes en un estado, opcionalmente solo las que tocan algún día entre dos fechas."""
+	filtros = {"estado": estado, **(otros_filtros or {})}
 	if empleados is not None:
 		filtros["empleado"] = ["in", list(empleados) or [""]]
 	if inicio and fin:
@@ -114,45 +178,56 @@ def solicitudes_pendientes(empleados=None, inicio=None, fin=None):
 	)
 
 
-def dias_pendientes(solicitudes):
-	"""{empleado: {fecha: solicitud}} de los días laborables de unas solicitudes pendientes."""
-	if not solicitudes:
+def solicitudes_pendientes(empleados=None, inicio=None, fin=None):
+	return solicitudes(ESTADO_PENDIENTE, empleados, inicio, fin)
+
+
+def dias_de_solicitudes(lista):
+	"""{empleado: {fecha: solicitud}} de los días laborables de unas solicitudes."""
+	if not lista:
 		return {}
-	festivos = festivos_entre(min(s.fecha_inicio for s in solicitudes), max(s.fecha_fin for s in solicitudes))
+	festivos = festivos_entre(min(s.fecha_inicio for s in lista), max(s.fecha_fin for s in lista))
 	resultado = {}
-	for s in solicitudes:
+	for s in lista:
 		for d in dias_laborables(s.fecha_inicio, s.fecha_fin, festivos):
 			resultado.setdefault(s.empleado, {})[d] = s.name
 	return resultado
 
 
+# Días de las solicitudes pendientes (mismo formato)
+dias_pendientes = dias_de_solicitudes
+
+
 def cupos_de(empleados):
-	"""{empleado: {año: (días del año, días atrasados añadidos)}} de los Cupo Vacaciones."""
-	resultado = {}
+	"""{empleado: (días al año, {año: (días del año, días atrasados añadidos)})}: los días de sus datos
+	laborales y los de sus Cupo Vacaciones, que mandan en su año."""
+	base = {p["usuario"]: p["dias_vacaciones"] for p in personas()}
+	por_anio = {}
 	for c in frappe.get_all(
 		"Cupo Vacaciones",
 		filters={"empleado": ["in", list(empleados) or [""]]},
 		fields=["empleado", "anio", "dias", "dias_atrasados"],
 	):
-		resultado.setdefault(c.empleado, {})[int(c.anio)] = (int(c.dias or 0), int(c.dias_atrasados or 0))
-	return resultado
+		por_anio.setdefault(c.empleado, {})[int(c.anio)] = (int(c.dias or 0), int(c.dias_atrasados or 0))
+	return {e: (base.get(e, CUPO_ANUAL), por_anio.get(e, {})) for e in empleados}
 
 
 # --- Saldo --------------------------------------------------------------------
 
-def saldo_por_anio(fechas, cupos, hasta):
+def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL):
 	"""Saldo de cada año desde ANIO_INICIO hasta `hasta`, gastando `fechas` (días de vacaciones):
 	{año: {cupo, usados, restantes, atrasados, atrasados_usados, atrasados_restantes}}.
 
+	- cupos: {año: (días del año, atrasados añadidos)}; los años sin cupo tienen `base` días.
 	- atrasados: días que sobraron del año anterior (más los añadidos a mano), gastables en enero.
 	- usados / restantes: días del cupo del año gastados y los que quedan (puede ser negativo si
-	  Administración ha puesto más vacaciones de la cuenta)."""
+	  se han puesto más vacaciones de la cuenta)."""
 	por_anio = Counter(f.year for f in fechas)
 	en_enero = Counter(f.year for f in fechas if f.month <= MES_ATRASADOS)
 	resultado = {}
 	sobrantes = 0
 	for anio in range(ANIO_INICIO, hasta + 1):
-		cupo, anadidos = cupos.get(anio, (CUPO_ANUAL, 0))
+		cupo, anadidos = cupos.get(anio, (base, 0))
 		atrasados = sobrantes + anadidos
 		de_atrasados = min(en_enero[anio], atrasados)
 		usados = por_anio[anio] - de_atrasados
@@ -193,7 +268,8 @@ def saldos(empleados, hoy=None):
 
 	resultado = {}
 	for e in empleados:
-		del_anio = saldo_por_anio(aceptadas.get(e, set()), cupos.get(e, {}), anio)[anio]
+		base, por_anio = cupos[e]
+		del_anio = saldo_por_anio(aceptadas.get(e, set()), por_anio, anio, base)[anio]
 		en_enero = hoy.year == anio and hoy.month <= MES_ATRASADOS
 		atrasados = del_anio["atrasados_restantes"] if en_enero else 0
 		resultado[e] = {
@@ -215,66 +291,69 @@ def saldo(empleado, hoy=None):
 
 # --- Solicitar ----------------------------------------------------------------
 
-def miembro_de_plantilla(empleado):
-	"""{usuario, nombre, horas_semanales} de la persona, si está en la plantilla (la que planifica)."""
-	return next((e for e in plantilla() if e["usuario"] == empleado), None)
-
-
-def comprobar_periodo(inicio, fin):
+def comprobar_periodo(inicio, fin, por_direccion=False):
 	if fin < inicio:
 		frappe.throw("La fecha de fin no puede ser anterior a la de inicio.")
-	if inicio < getdate(today()):
+	# Quien aprueba puede apuntar vacaciones ya pasadas (p. ej., las que se olvidaron)
+	if inicio < getdate(today()) and not por_direccion:
 		frappe.throw("No se pueden pedir vacaciones de días que ya han pasado.")
-	if inicio.year < ANIO_INICIO:
-		frappe.throw(
-			f"Las vacaciones se piden aquí a partir del 1 de enero de {ANIO_INICIO}. Las de antes las sigue "
-			"poniendo Administración en la planificación."
-		)
 	if (fin - inicio).days + 1 > MAXIMO_DIAS_NATURALES:
-		frappe.throw(f"Una solicitud no puede abarcar más de {MAXIMO_DIAS_NATURALES} días naturales.")
+		frappe.throw(f"Unas vacaciones no pueden abarcar más de {MAXIMO_DIAS_NATURALES} días naturales.")
 	sin_calendario = [a for a in range(inicio.year, fin.year + 1) if not frappe.db.exists("Holiday List", nombre_lista(a))]
 	if sin_calendario:
 		frappe.throw(
 			f"Todavía no está el calendario de festivos de {', '.join(map(str, sin_calendario))}: no se pueden "
-			"pedir vacaciones de ese año hasta que se publique."
+			"poner vacaciones de ese año hasta que se publique."
 		)
 
 
-def crear_solicitud(empleado, fecha_inicio, fecha_fin):
-	"""Crea una solicitud pendiente de `empleado` si los días están libres y le quedan suficientes."""
-	if not miembro_de_plantilla(empleado):
+def crear_solicitud(empleado, fecha_inicio, fecha_fin, por_direccion=False):
+	"""Crea una solicitud pendiente de `empleado` si los días están libres y le quedan suficientes.
+	por_direccion: la crea quien aprueba para ponérsela directamente (asignar_vacaciones): se
+	permiten días pasados y no se comprueba el saldo (asignar_vacaciones avisa si se queda sin días)."""
+	quien = persona(empleado)
+	if not quien:
 		frappe.throw(
-			"No estás en la plantilla (cuenta de empleado o coordinación con horas semanales): no puedes pedir "
-			"vacaciones. Habla con Administración."
+			"Solo tienen vacaciones las cuentas activas de empleado o de coordinación."
+			if por_direccion
+			else "Tu cuenta no es de empleado ni de coordinación: no puedes pedir vacaciones."
 		)
 	inicio, fin = getdate(fecha_inicio), getdate(fecha_fin)
-	comprobar_periodo(inicio, fin)
+	comprobar_periodo(inicio, fin, por_direccion)
 
 	dias = dias_laborables(inicio, fin)
 	if not dias:
 		frappe.throw("En esas fechas no hay ningún día laborable: todos son fin de semana o festivo.")
 
+	sujeto = f"{quien['nombre']} ya tiene" if por_direccion else "Ya tienes"
 	aceptadas = vacaciones_aceptadas([empleado]).get(empleado, set())
 	ya = aceptadas & set(dias)
 	if ya:
-		frappe.throw(f"Ya tienes vacaciones el {lista_dias(ya)}.")
+		frappe.throw(f"{sujeto} vacaciones el {lista_dias(ya)}.")
 	pedidas = dias_pendientes(solicitudes_pendientes([empleado])).get(empleado, {})
 	ya = set(pedidas) & set(dias)
 	if ya:
+		if por_direccion:
+			frappe.throw(
+				f"{quien['nombre']} ya ha pedido el {lista_dias(ya)}: acepta o rechaza esa solicitud."
+			)
 		frappe.throw(f"Ya has pedido el {lista_dias(ya)} y está pendiente de aceptar.")
 
-	# Saldo contando lo aceptado, lo pendiente y lo nuevo: no puede quedar en negativo ningún año que
-	# toque la solicitud
-	usados = [d for d in aceptadas | set(pedidas) | set(dias) if d.year >= ANIO_INICIO]
-	cuenta = saldo_por_anio(usados, cupos_de([empleado]).get(empleado, {}), fin.year)
-	for anio in sorted({d.year for d in dias}):
-		if cuenta[anio]["restantes"] < 0:
-			pedidos = sum(1 for d in dias if d.year == anio)
-			quedan = cuenta[anio]["restantes"] + pedidos
-			frappe.throw(
-				f"No te quedan días suficientes de {anio}: pides {pedidos} y te quedan {max(quedan, 0)} "
-				"(contando las solicitudes pendientes)."
-			)
+	if not por_direccion:
+		# Saldo contando lo aceptado, lo pendiente y lo nuevo: no puede quedar en negativo ningún año que
+		# toque la solicitud
+		usados = [d for d in aceptadas | set(pedidas) | set(dias) if d.year >= ANIO_INICIO]
+		base, por_anio = cupos_de([empleado])[empleado]
+		cuenta = saldo_por_anio(usados, por_anio, fin.year, base)
+		# Los años de antes de ANIO_INICIO no tienen saldo: sus días no gastan
+		for anio in sorted({d.year for d in dias if d.year >= ANIO_INICIO}):
+			if cuenta[anio]["restantes"] < 0:
+				pedidos = sum(1 for d in dias if d.year == anio)
+				quedan = cuenta[anio]["restantes"] + pedidos
+				frappe.throw(
+					f"No te quedan días suficientes de {anio}: pides {pedidos} y te quedan {max(quedan, 0)} "
+					"(contando las solicitudes pendientes)."
+				)
 
 	doc = frappe.get_doc(
 		{
@@ -309,7 +388,7 @@ def anular_solicitud(nombre, empleado):
 	frappe.delete_doc("Solicitud Vacaciones", doc.name, ignore_permissions=True)
 
 
-# --- Aceptar y rechazar -------------------------------------------------------
+# --- Aceptar, rechazar y asignar ----------------------------------------------
 
 def planificacion_de(lunes):
 	nombre = frappe.db.get_value("Planificacion Semana", {"semana": lunes})
@@ -320,11 +399,11 @@ def planificacion_de(lunes):
 	return doc
 
 
-def pasar_a_planificacion(miembro, dias):
+def pasar_a_planificacion(quien, dias):
 	"""Añade los días de vacaciones a la planificación de sus semanas, con la jornada completa de la
 	persona. Devuelve avisos de las semanas en que, con ellas, supera su máximo de horas."""
-	jornada = jornada_diaria(miembro["horas_semanales"])
-	empleado = miembro["usuario"]
+	jornada = jornada_diaria(quien["horas_semanales"])
+	empleado = quien["usuario"]
 	por_semana = {}
 	for d in dias:
 		por_semana.setdefault(lunes_de(d), []).append(d)
@@ -341,42 +420,51 @@ def pasar_a_planificacion(miembro, dias):
 			frappe.flags[FLAG_VACACIONES_ACEPTADAS] = False
 
 		total = sum(a.horas for a in doc.asignaciones if a.empleado == empleado)
-		maximo = horas_maximas(miembro["horas_semanales"], laborables_de_semana(lunes))
+		maximo = horas_maximas(quien["horas_semanales"], laborables_de_semana(lunes))
 		if total > maximo + 1e-9:
 			avisos.append(
-				f"La semana del {fecha_texto(lunes, False)}, {miembro['nombre']} queda con {total:g} h "
+				f"La semana del {fecha_texto(lunes, False)}, {quien['nombre']} queda con {total:g} h "
 				f"planificadas y su máximo es {maximo:g} h: revisa su planificación."
 			)
 	return avisos
 
 
-def aceptar_solicitud(nombre):
-	"""Acepta una solicitud pendiente: sus días pasan a la planificación y se avisa por correo.
+def comprobar_no_es_propia(empleado):
+	"""Nadie acepta, rechaza ni se pone sus propias vacaciones: las pide y las acepta otra persona."""
+	if empleado == frappe.session.user:
+		frappe.throw("Tus vacaciones las tiene que aceptar otra persona: pídelas y espera a que las revisen.")
+
+
+def aceptar_solicitud(nombre, asignada=False):
+	"""Acepta una solicitud pendiente: sus días pasan a la planificación (si la persona tiene horas
+	semanales) y se le avisa por correo. asignada: la ha puesto directamente quien aprueba.
 	Devuelve {"avisos": [...]}: semanas que superan el máximo y si no se ha podido enviar el correo."""
 	doc = solicitud_pendiente(nombre)
-	miembro = miembro_de_plantilla(doc.empleado)
-	if not miembro:
-		frappe.throw(
-			f"{get_fullname(doc.empleado)} ya no está en la plantilla (cuenta activa con horas semanales): sus "
-			"vacaciones no se pueden pasar a la planificación."
-		)
+	comprobar_no_es_propia(doc.empleado)
+	quien = persona(doc.empleado)
+	if not quien:
+		frappe.throw(f"{get_fullname(doc.empleado)} ya no tiene una cuenta activa de empleado o de coordinación.")
 
 	# Los días se recalculan por si ha cambiado el calendario de festivos o Administración ha puesto
 	# alguno de ellos a mano en la planificación
 	ya = vacaciones_aceptadas([doc.empleado], doc.fecha_inicio, doc.fecha_fin).get(doc.empleado, set())
 	dias = [d for d in dias_laborables(doc.fecha_inicio, doc.fecha_fin) if d not in ya]
-	avisos = pasar_a_planificacion(miembro, dias) if dias else []
+	avisos = []
+	en_planificacion = bool(quien["horas_semanales"])
+	if en_planificacion and dias:
+		avisos += pasar_a_planificacion(quien, dias)
 
 	doc.update(
 		{
 			"estado": ESTADO_ACEPTADA,
 			"dias": len(dias) + len(ya),
+			"en_planificacion": 1 if en_planificacion else 0,
 			"revisado_por": frappe.session.user,
 			"fecha_revision": now_datetime(),
 		}
 	)
 	doc.save(ignore_permissions=True)
-	if not avisar_por_correo(doc):
+	if not avisar_por_correo(doc, asignada):
 		avisos.append(f"No se ha podido enviar el correo a {doc.empleado}: avísale tú.")
 	return {"avisos": avisos}
 
@@ -390,6 +478,7 @@ def rechazar_solicitud(nombre, motivo):
 		frappe.throw(f"El motivo no puede superar los {LONGITUD_MAXIMA_MOTIVO} caracteres.")
 
 	doc = solicitud_pendiente(nombre)
+	comprobar_no_es_propia(doc.empleado)
 	doc.update(
 		{
 			"estado": ESTADO_RECHAZADA,
@@ -405,6 +494,22 @@ def rechazar_solicitud(nombre, motivo):
 	return {"avisos": avisos}
 
 
+def asignar_vacaciones(empleado, fecha_inicio, fecha_fin):
+	"""Quien aprueba pone vacaciones directamente a otra persona: quedan aceptadas y se le avisa por
+	correo. Si con ellas se queda sin días, se avisa (pero se ponen igual: lo decide quien asigna)."""
+	comprobar_no_es_propia(empleado)
+	doc = crear_solicitud(empleado, fecha_inicio, fecha_fin, por_direccion=True)
+	resultado = aceptar_solicitud(doc.name, asignada=True)
+	s = saldo(empleado)
+	if s["disponibles"] < 0 and getdate(fecha_fin).year >= ANIO_INICIO:
+		resultado["avisos"].insert(
+			0,
+			f"Con estas vacaciones, {get_fullname(empleado)} tiene {-s['disponibles']} días más de los que le "
+			f"corresponden en {s['anio']}.",
+		)
+	return resultado
+
+
 # --- Correo -------------------------------------------------------------------
 
 def plantilla_correo(nombre, cuerpo):
@@ -418,17 +523,18 @@ def plantilla_correo(nombre, cuerpo):
 	"""
 
 
-def avisar_por_correo(doc):
-	"""Correo a quien pidió las vacaciones con la decisión (y el motivo, si se rechazan). False si falla:
-	la decisión ya está guardada y no se deshace por no poder enviar el correo."""
+def avisar_por_correo(doc, asignada=False):
+	"""Correo a la persona con la decisión (y el motivo, si se rechazan). False si falla: la decisión ya
+	está guardada y no se deshace por no poder enviar el correo."""
 	periodo = periodo_texto(doc.fecha_inicio, doc.fecha_fin)
 	revisor = escape_html(get_fullname(doc.revisado_por))
-	dias = f"{doc.dias} día{'s' if doc.dias != 1 else ''} laborable{'s' if doc.dias != 1 else ''}"
+	dias = texto_dias(doc.dias)
 	if doc.estado == ESTADO_ACEPTADA:
-		asunto = f"{app_title}: vacaciones aceptadas"
+		asunto = f"{app_title}: vacaciones {'asignadas' if asignada else 'aceptadas'}"
+		accion = "te ha puesto vacaciones" if asignada else "ha <strong>aceptado</strong> tus vacaciones"
 		cuerpo = (
-			f"<p>{revisor} ha <strong>aceptado</strong> tus vacaciones {periodo} ({dias}).</p>"
-			"<p>Ya aparecen en el calendario de vacaciones y en tu planificación.</p>"
+			f"<p>{revisor} {accion} {periodo} ({dias}).</p>"
+			"<p>Ya aparecen en el calendario de vacaciones.</p>"
 		)
 	else:
 		asunto = f"{app_title}: vacaciones rechazadas"

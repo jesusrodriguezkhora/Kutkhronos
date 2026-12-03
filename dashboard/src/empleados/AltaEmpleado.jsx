@@ -61,6 +61,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
           posicion: datos.posicion,
           salario_anual: datos.salario_anual,
           horas_semanales: datos.horas_semanales,
+          dias_vacaciones: datos.dias_vacaciones,
         }),
       });
       setCreado({ email: datos.email.trim().toLowerCase(), password: datos.password });

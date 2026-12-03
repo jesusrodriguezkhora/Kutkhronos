@@ -30,7 +30,10 @@ USUARIOS_SISTEMA = ("Administrator", "Guest")
 # Datos de cada cuenta que solo ven y editan los roles de ROLES_DATOS_LABORALES.
 # Están en un DocType aparte (no en User) para que nadie más pueda leerlos, ni siquiera el propio empleado.
 DOCTYPE_LABORAL = "Datos Laborales"
-CAMPOS_LABORALES = ["posicion", "salario_anual", "horas_semanales", "coste_hora"]
+CAMPOS_LABORALES = ["posicion", "salario_anual", "horas_semanales", "coste_hora", "dias_vacaciones"]
+
+# Días de vacaciones al año si no se indican otros (mismo valor que prototipo.vacaciones.CUPO_ANUAL)
+DIAS_VACACIONES_POR_DEFECTO = 23
 
 
 def roles_por_usuario(*roles):
@@ -77,31 +80,36 @@ def limpiar_datos(nombre, apellidos, telefono, rol, rol_actual=None):
 	return nombre, apellidos, telefono
 
 
-def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales):
-	"""Crea o actualiza los datos laborales de una cuenta. Los tres a None significa que no se
-	enviaron (la SPA solo los envía a quien puede verlos), y entonces no se tocan."""
-	if posicion is None and salario_anual is None and horas_semanales is None:
+def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones=None):
+	"""Crea o actualiza los datos laborales de una cuenta. Todos a None significa que no se enviaron
+	(la SPA solo los envía a quien puede verlos), y entonces no se tocan. Sin días de vacaciones, los
+	de siempre (DIAS_VACACIONES_POR_DEFECTO)."""
+	if posicion is None and salario_anual is None and horas_semanales is None and dias_vacaciones is None:
 		return
 	exigir_rol(*ROLES_DATOS_LABORALES)
 
 	posicion = (posicion or "").strip() or None
 	salario_anual = flt(salario_anual) or None
 	horas_semanales = flt(horas_semanales) or None
+	dias_vacaciones = DIAS_VACACIONES_POR_DEFECTO if dias_vacaciones in (None, "") else cint(dias_vacaciones)
 	if salario_anual is not None and salario_anual < 0:
 		frappe.throw("El salario no puede ser negativo.")
 	if horas_semanales is not None and not 0 < horas_semanales <= 168:
 		frappe.throw("Las horas semanales deben estar entre 0 y 168.")
+	if not 0 <= dias_vacaciones <= 366:
+		frappe.throw("Los días de vacaciones al año deben estar entre 0 y 366.")
 
 	if frappe.db.exists(DOCTYPE_LABORAL, usuario):
 		doc = frappe.get_doc(DOCTYPE_LABORAL, usuario)
-	elif not (posicion or salario_anual or horas_semanales):
-		return  # Todo vacío y sin registro previo: no hace falta crearlo
+	elif not (posicion or salario_anual or horas_semanales) and dias_vacaciones == DIAS_VACACIONES_POR_DEFECTO:
+		return  # Todo vacío (o por defecto) y sin registro previo: no hace falta crearlo
 	else:
 		doc = frappe.new_doc(DOCTYPE_LABORAL)
 		doc.usuario = usuario
 	doc.posicion = posicion
 	doc.salario_anual = salario_anual
 	doc.horas_semanales = horas_semanales
+	doc.dias_vacaciones = dias_vacaciones
 	doc.save(ignore_permissions=True)
 
 
@@ -150,6 +158,7 @@ def crear_empleado(
 	posicion=None,
 	salario_anual=None,
 	horas_semanales=None,
+	dias_vacaciones=None,
 ):
 	"""Crea una cuenta con el rol elegido. Solo para CEO y Administración.
 	Los datos laborales son opcionales y solo los pueden enviar los roles de ROLES_DATOS_LABORALES."""
@@ -179,7 +188,7 @@ def crear_empleado(
 		}
 	)
 	usuario.insert(ignore_permissions=True)
-	guardar_datos_laborales(usuario.name, posicion, salario_anual, horas_semanales)
+	guardar_datos_laborales(usuario.name, posicion, salario_anual, horas_semanales, dias_vacaciones)
 
 	return {"name": usuario.name}
 
@@ -196,6 +205,7 @@ def modificar_empleado(
 	posicion=None,
 	salario_anual=None,
 	horas_semanales=None,
+	dias_vacaciones=None,
 ):
 	"""Modifica los datos, el rol, el estado y, opcionalmente, la contraseña y los datos laborales
 	de una cuenta. Solo para CEO y Administración."""
@@ -220,7 +230,7 @@ def modificar_empleado(
 			doc.append("roles", {"role": r})
 
 	doc.save(ignore_permissions=True)
-	guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales)
+	guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones)
 
 
 @frappe.whitelist(methods=["POST"])

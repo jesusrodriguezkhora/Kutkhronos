@@ -13,6 +13,7 @@
   "fecha_inicio",
   "fecha_fin",
   "dias",
+  "en_planificacion",
   "section_break_revision",
   "revisado_por",
   "fecha_revision",
@@ -72,6 +73,14 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "description": "Si sus d\u00edas se a\u00f1adieron a la planificaci\u00f3n al aceptarla (solo a quien tiene horas semanales). Si no, las vacaciones aceptadas son las de la propia solicitud.",
+   "fieldname": "en_planificacion",
+   "fieldtype": "Check",
+   "label": "En la planificaci\u00f3n",
+   "read_only": 1
+  },
+  {
    "fieldname": "section_break_revision",
    "fieldtype": "Section Break",
    "label": "Revisi\u00f3n"
@@ -99,7 +108,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 10:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Solicitud Vacaciones",

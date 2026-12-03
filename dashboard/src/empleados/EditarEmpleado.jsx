@@ -62,6 +62,7 @@ export default function EditarEmpleado({ empleado, roles, veLaborales, onCerrar,
           posicion: datos.posicion,
           salario_anual: datos.salario_anual,
           horas_semanales: datos.horas_semanales,
+          dias_vacaciones: datos.dias_vacaciones,
         }),
       });
       onGuardado();
