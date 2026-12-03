@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatearHoras } from "../planificacion/calculo";
+import { formatearHoras, formatearTotalHoras } from "../planificacion/calculo";
 import BotonComentario from "../planificacion/BotonComentario";
 import PopupComentario from "../planificacion/PopupComentario";
 import { MAXIMO_DIARIO, calcularTotales } from "./calculo";
@@ -144,12 +144,12 @@ export default function TablaImputacion({
                   className={`${CELDA} text-center tabular-nums ${excede ? "bg-red-50 text-red-700" : "bg-salvia-100"}`}
                   title={excede ? `Supera el máximo de ${MAXIMO_DIARIO} h al día` : undefined}
                 >
-                  {formatearHoras(total) || "0"}
+                  {formatearTotalHoras(total)}
                 </td>
               );
             })}
             <td className={`${CELDA} border-l border-salvia-900/10 bg-salvia-100 text-right tabular-nums`}>
-              {formatearHoras(totales.general) || "0"}
+              {formatearTotalHoras(totales.general)}
             </td>
           </tr>
         </tfoot>

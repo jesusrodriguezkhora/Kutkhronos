@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import CampoImporte from "../componentes/CampoImporte";
 import { mensajeDeError } from "../lib/errores";
-import { ESTILOS } from "../lib/estilos";
+import { ESTILOS, SELECTOR_PILDORA } from "../lib/estilos";
 import { formatearImporte, formatearPorcentaje } from "../lib/formato";
 import { BarrasHorizontales, Indicador, Medidor, Tarjeta } from "./graficos";
 
@@ -199,7 +199,7 @@ function Pipeline({ pipeline, onCambiarAnio }) {
           aria-label="Año del pipeline"
           value={anio}
           onChange={(e) => onCambiarAnio(Number(e.target.value))}
-          className="rounded-full border-0 bg-salvia-900 px-4 py-1.5 text-sm font-semibold text-salvia-200 focus:ring-2 focus:ring-salvia"
+          className={SELECTOR_PILDORA}
         >
           {anios.map((a) => (
             <option key={a} value={a}>

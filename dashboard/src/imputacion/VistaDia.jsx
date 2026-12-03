@@ -2,7 +2,7 @@ import { useState } from "react";
 import CampoHoras from "../planificacion/CampoHoras";
 import BotonComentario from "../planificacion/BotonComentario";
 import PopupComentario from "../planificacion/PopupComentario";
-import { aISO, formatearHoras } from "../planificacion/calculo";
+import { aISO, formatearHoras, formatearTotalHoras } from "../planificacion/calculo";
 import { MAXIMO_DIARIO, calcularTotales } from "./calculo";
 
 const INICIAL = { lunes: "L", martes: "M", miércoles: "X", jueves: "J", viernes: "V" };
@@ -159,7 +159,7 @@ export default function VistaDia({
         }`}
       >
         <span>Total del día</span>
-        <span className="tabular-nums">{formatearHoras(total) || "0"} h</span>
+        <span className="tabular-nums">{formatearTotalHoras(total)} h</span>
       </div>
 
       {comentarioAbierto && (

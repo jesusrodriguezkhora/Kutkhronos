@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
 import { aNumero, formatearEuros } from "../facturas/calculo";
+import { formatearPorcentajeValor } from "../lib/formato";
 import {
   MESES,
   NOMBRES_MES,
@@ -28,7 +29,7 @@ const PEQUENO = "text-xs tabular-nums text-salvia-950/50";
 // IVA del proyecto: un botón "21 %" que se convierte en campo al pulsarlo
 function BotonIva({ iva, editable, onCambiar }) {
   const [abierto, setAbierto] = useState(false);
-  if (!editable) return <span className={PEQUENO}>IVA {iva || 0} %</span>;
+  if (!editable) return <span className={PEQUENO}>IVA {formatearPorcentajeValor(aNumero(iva) ?? 0)}</span>;
   if (abierto) {
     return (
       <span className="inline-flex items-center gap-1">
@@ -53,7 +54,7 @@ function BotonIva({ iva, editable, onCambiar }) {
       title="Cambiar el IVA del proyecto (vale para todos sus años)"
       className="shrink-0 whitespace-nowrap rounded-md border border-salvia-900/20 px-1.5 py-0.5 text-xs font-medium tabular-nums text-salvia-950/70 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950"
     >
-      IVA {iva || 0} %
+      IVA {formatearPorcentajeValor(aNumero(iva) ?? 0)}
     </button>
   );
 }

@@ -1,4 +1,4 @@
-import { calcularTotales, formatearHoras, superaMaximo } from "./calculo"
+import { calcularTotales, formatearHoras, formatearTotalHoras, superaMaximo } from "./calculo"
 import { useState } from "react";
 
 // Mismo estilo que las tablas del Pipeline, Clientes y Empleados: cabecera salvia-900 en mayúsculas,
@@ -37,7 +37,7 @@ function CabeceraEmpleado({ empleado }) {
     <th className={`${CELDA_PERSONA} ${CABECERA} ${FIJA_ARRIBA} min-w-[9rem] text-center align-bottom`}>
       <div className="leading-tight">{empleado.nombre}</div>
       <div className="mt-0.5 text-xs font-normal normal-case tracking-normal text-salvia-200/60">
-        {empleado.en_plantilla ? `máx. ${formatearHoras(empleado.maximo) || 0} h` : "fuera de plantilla"}
+        {empleado.en_plantilla ? `máx. ${formatearTotalHoras(empleado.maximo)} h` : "fuera de plantilla"}
       </div>
     </th>
   );
@@ -206,15 +206,15 @@ export default function TablaPlanificacion({
                   className={`${CELDA_PERSONA} text-center tabular-nums ${excede ? "bg-red-50 text-red-700" : "bg-salvia-100"}`}
                   title={excede ? `Supera el máximo de ${formatearHoras(e.maximo)} h` : undefined}
                 >
-                  {formatearHoras(total) || "0"}
+                  {formatearTotalHoras(total)}
                   {e.maximo != null && (
-                    <span className="font-normal text-salvia-950/40"> / {formatearHoras(e.maximo) || 0}</span>
+                    <span className="font-normal text-salvia-950/40"> / {formatearTotalHoras(e.maximo)}</span>
                   )}
                 </td>
               );
             })}
             <td className={`${CELDA} ${FIJA_DERECHA} bg-salvia-100 text-right tabular-nums`}>
-              {formatearHoras(totales.general) || "0"}
+              {formatearTotalHoras(totales.general)}
             </td>
           </tr>
         </tfoot>

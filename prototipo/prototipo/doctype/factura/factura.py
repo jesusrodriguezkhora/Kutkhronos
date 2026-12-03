@@ -4,6 +4,10 @@ from frappe.utils import flt, getdate, nowdate
 
 ESTADO_COBRADA = "Cobrada"
 ESTADO_PROYECTO_FACTURABLE = "Aceptado"
+
+# Facturación real: las facturas emitidas que siguen vigentes (enviadas o ya cobradas). Las anuladas y
+# las abonadas no cuentan. Se suma la base (sin IVA), como el resto de importes de la aplicación.
+ESTADOS_FACTURACION_REAL = ("Enviada", ESTADO_COBRADA)
 IVA_POR_DEFECTO = 21
 
 # Campos que se pueden cambiar aunque el año de la factura ya esté cerrado (cobros tardíos)

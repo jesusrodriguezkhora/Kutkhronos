@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatearImporte, formatearImporteCompacto, formatearPorcentaje } from "../lib/formato";
+import { formatearImporte, formatearPorcentaje } from "../lib/formato";
 import { SERIES } from "./series";
 
 // --- Piezas comunes ---
@@ -163,8 +163,8 @@ export function BarrasHorizontales({ filas, series, total: totalReferencia, anch
                 />
               ))}
             </div>
-            <span className={`${totalReferencia ? "w-32" : "w-24"} shrink-0 text-right tabular-nums`}>
-              <span className="font-medium">{formatearImporteCompacto(suma)}</span>
+            <span className="shrink-0 whitespace-nowrap text-right tabular-nums">
+              <span className="font-medium">{formatearImporte(suma)}</span>
               <span className="ml-1.5 inline-block min-w-[2rem] text-xs text-salvia-950/50">
                 {totalReferencia ? formatearPorcentaje(suma, totalReferencia) : f.num}
               </span>

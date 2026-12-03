@@ -251,8 +251,9 @@ class Proyecto(Document):
 			frappe.throw("La fecha de fin no puede ser anterior a la fecha de inicio.")
 
 	def validar_importes_anuales(self):
-		"""Una fila por año natural del proyecto y, entre todas, el importe total. Si llega vacía, se
-		pone el reparto por defecto. Sin fechas de inicio y fin, no hay filas."""
+		"""Una fila por año natural del proyecto. Si llega vacía, se pone el reparto por defecto (el importe
+		total a partes iguales). La suma de los años puede no coincidir con el importe total (de más o de
+		menos): se permite y la SPA lo avisa al editar. Sin fechas de inicio y fin, no hay filas."""
 		anios = anios_del_proyecto(self.fecha_inicio, self.fecha_fin)
 		if not anios:
 			self.set("importes_anuales", [])
@@ -273,12 +274,6 @@ class Proyecto(Document):
 		if sorted(por_anio) != anios:
 			frappe.throw(
 				f"El importe por año debe tener una fila por cada año del proyecto ({anios[0]} a {anios[-1]})."
-			)
-		suma = sum(por_anio.values())
-		if abs(suma - flt(self.importe)) > 0.005:
-			frappe.throw(
-				f"La suma del importe por año ({fmt_money(suma, currency='EUR')}) debe ser igual al importe "
-				f"total ({fmt_money(self.importe, currency='EUR')})."
 			)
 		# Ordenadas por año
 		self.set("importes_anuales", [{"anio": a, "importe": por_anio[a]} for a in anios])

@@ -6,7 +6,7 @@ import FichaProyecto from "./FichaProyecto";
 import ConfirmarEliminacion from "../componentes/ConfirmarEliminacion";
 import IconoBuscar from "../componentes/IconoBuscar";
 import { ANCHO_MINIMO, GRID } from "./tabla";
-import { ESTILOS } from "../lib/estilos";
+import { ESTILOS, SELECTOR_PILDORA } from "../lib/estilos";
 import { useDebounced } from "../hooks/useDebounced";
 import { mensajeDeError } from "../lib/errores";
 import { ESTADOS_SUMAN_TOTAL } from "./opciones";
@@ -133,7 +133,7 @@ export default function Proyectos() {
             aria-label="Año del pipeline"
             value={anio}
             onChange={(e) => cambiarAnio(e.target.value)}
-            className="rounded-full border-0 bg-salvia-900 px-4 py-1.5 text-sm font-semibold text-salvia-200 focus:ring-2 focus:ring-salvia"
+            className={SELECTOR_PILDORA}
           >
             {anios.map((a) => (
               <option key={a} value={a}>

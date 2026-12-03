@@ -3,10 +3,9 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import TablaGastos from "./TablaGastos";
 import { GraficoGasto, GraficoHoras } from "./GraficosMensuales";
 import { mensajeDeError } from "../lib/errores";
-import { formatearFecha, formatearImporte } from "../lib/formato";
+import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
-const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const pct = (v) => (v == null ? "—" : `${numero.format(v)} %`);
+const pct = formatearPorcentajeValor;
 const conSigno = (v, texto) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${texto}`;
 
 function Tarjeta({ titulo, subtitulo, className = "", children }) {
@@ -71,7 +70,7 @@ function Margenes({ margenes }) {
                 <dd className={`tabular-nums ${diferencia < 0 ? "text-red-700" : "text-salvia-950"}`}>
                   {conSigno(diferencia, formatearImporte(Math.abs(diferencia)))}
                   {realPct != null && previstoPct != null &&
-                    ` · ${conSigno(realPct - previstoPct, `${numero.format(Math.abs(realPct - previstoPct))} p.p.`)}`}
+                    ` · ${conSigno(realPct - previstoPct, `${formatearNumero(Math.abs(realPct - previstoPct))} p.p.`)}`}
                 </dd>
               </div>
             </dl>

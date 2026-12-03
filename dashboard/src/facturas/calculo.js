@@ -18,16 +18,8 @@ const CAMPOS = [
   "fecha_pago",
 ];
 
-const euros = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "EUR",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-  useGrouping: "always",
-});
-
-// Las facturas llevan céntimos (formatearImporte de lib/formato redondea a euros)
-export const formatearEuros = (valor) => (valor === null || valor === undefined ? "—" : euros.format(valor));
+// Importes de facturas e histórico: el formato común de la aplicación (lib/formato.js)
+export { formatearImporte as formatearEuros } from "../lib/formato";
 
 // Texto escrito en un campo de importe o porcentaje -> número (null si no es un número).
 // Admite "1234,56", "1.234,56" y "1234.56".

@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { esMediaHora, formatearHoras } from "./calculo";
 
+// Texto editable del campo: el número tal cual, con coma decimal (7.5 -> "7,5"; 0 -> "")
+const textoDe = (valor) => (valor ? String(valor).replace(".", ",") : "");
+
 // Campo de horas de una celda. Guarda su propio texto mientras se escribe (para poder teclear "7,"
 // antes del 5) y avisa con un número en cada cambio.
 export default function CampoHoras({ valor, onChange, etiqueta, maximo }) {
-  const [texto, setTexto] = useState(formatearHoras(valor));
+  const [texto, setTexto] = useState(textoDe(valor));
   const [enfocado, setEnfocado] = useState(false);
 
   // Si el valor cambia desde fuera (copiar semana, descartar), se refleja cuando no se está escribiendo
   useEffect(() => {
-    if (!enfocado) setTexto(formatearHoras(valor));
+    if (!enfocado) setTexto(textoDe(valor));
   }, [valor, enfocado]);
 
   const excede = maximo != null && valor > maximo + 1e-9;

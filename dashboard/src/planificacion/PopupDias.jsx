@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Modal from "../componentes/Modal";
 import CampoHoras from "./CampoHoras";
-import { esMediaHora, formatearHoras, sumarDias } from "./calculo";
+import { esMediaHora, formatearHoras, formatearTotalHoras, sumarDias } from "./calculo";
 
 // "2026-11-10" -> "10/11"
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
@@ -52,7 +52,7 @@ export default function PopupDias({
             contenido = (
               <label className="flex items-center gap-2 text-sm">
                 <span className={`tabular-nums ${horas ? "text-salvia-950" : "text-salvia-950/40"}`}>
-                  {formatearHoras(horas || jornada) || 0} h
+                  {formatearTotalHoras(horas || jornada)} h
                 </span>
                 <input
                   type="checkbox"
@@ -95,7 +95,7 @@ export default function PopupDias({
 
       <div className="flex items-center justify-between gap-3 border-t border-salvia-900/10 px-6 py-4">
         <p className="text-xs text-salvia-950/60">
-          Total: <span className="font-semibold text-salvia-950">{formatearHoras(sumarDias(borrador)) || 0} h</span>
+          Total: <span className="font-semibold text-salvia-950">{formatearTotalHoras(sumarDias(borrador))} h</span>
           {porDias && ` (${Object.values(borrador).filter(Boolean).length} días)`}
           {jornada != null && ` · Jornada diaria: ${formatearHoras(jornada)} h`}
         </p>

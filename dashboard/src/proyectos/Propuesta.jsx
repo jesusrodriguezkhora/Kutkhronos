@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import { ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
-import { formatearCosteHora, formatearFecha, formatearImporte } from "../lib/formato";
+import { formatearCosteHora, formatearFecha, formatearImporte, formatearPorcentajeValor } from "../lib/formato";
 import CampoImporte from "../componentes/CampoImporte";
 
 const clases = ESTILOS.claro;
@@ -15,7 +15,6 @@ const DIRECTOS = [
 ];
 
 const miles = new Intl.NumberFormat("es-ES", { useGrouping: "always" });
-const porcentaje = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 const numero = (valor) => Number(valor) || 0;
 
 // Valores editables (como texto, para los inputs) a partir de la propuesta guardada o vacíos
@@ -119,7 +118,7 @@ function Margen({ titulo, importe, pct, objetivo, hayHonorarios }) {
         <span className="text-xs font-semibold uppercase tracking-wider text-salvia-950/60">{titulo}</span>
         <span className="text-lg font-semibold tabular-nums text-salvia-950">
           {formatearImporte(importe)}
-          <span className="ml-1 text-sm font-normal text-salvia-950/60">/ {porcentaje.format(pct)} %</span>
+          <span className="ml-1 text-sm font-normal text-salvia-950/60">/ {formatearPorcentajeValor(pct)}</span>
         </span>
       </div>
       <p className={`mt-1 text-xs ${colorTexto}`}>

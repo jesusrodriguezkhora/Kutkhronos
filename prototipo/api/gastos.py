@@ -188,7 +188,7 @@ def calcular_gastos(proyecto):
 			"real": total_real,
 			"previsto": total_previsto,
 			"diferencia": diferencia,
-			"porcentaje": flt(diferencia / total_previsto * 100, 1) if total_previsto else None,
+			"porcentaje": flt(diferencia) / flt(total_previsto) * 100 if total_previsto else None,
 			"supera": bool(total_previsto) and total_real > total_previsto + 0.005,
 		},
 		# Para el módulo Estados: ingresos (honorarios del fee) y márgenes previstos en el fee

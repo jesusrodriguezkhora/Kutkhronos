@@ -16,7 +16,7 @@ from prototipo.roles import ROLES_GESTION, exigir_rol
 
 
 def porcentaje(valor, base):
-	return flt(valor / base * 100, 1) if base else None
+	return flt(valor) / flt(base) * 100 if base else None
 
 
 def margenes(ingresos, bruto, neto):

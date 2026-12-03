@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { POSICIONES, SEMANAS_ANIO, calcularCosteHora, clases } from "./formulario";
-import { formatearCosteHora } from "../lib/formato";
+import { formatearCosteHora, formatearNumero } from "../lib/formato";
 
 // Campos compartidos por los formularios de alta y edición de empleados
 
@@ -138,8 +138,8 @@ export function CamposLaborales({ datos, onCambiar }) {
             {formatearCosteHora(coste)}
             <span className="text-salvia-950/50">
               {" "}
-              ({horasAnio.toLocaleString("es-ES")} horas al año: {SEMANAS_ANIO} semanas ×{" "}
-              {Number(datos.horas_semanales).toLocaleString("es-ES")} h)
+              ({formatearNumero(horasAnio)} horas al año: {SEMANAS_ANIO} semanas ×{" "}
+              {formatearNumero(datos.horas_semanales)} h)
             </span>
           </>
         )}

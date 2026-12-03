@@ -12,12 +12,8 @@ export const MESES = [
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
 
-const formatoHoras = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-
-// 7.5 -> "7,5"; 0 o vacío -> ""
-export function formatearHoras(valor) {
-  return valor ? formatoHoras.format(valor) : "";
-}
+// Formato de las horas: el común de la aplicación (lib/formato.js). 7.5 -> "7,50"; 0 o vacío -> ""
+export { formatearHoras, formatearTotalHoras } from "../lib/formato";
 
 // "AAAA-MM-DD" de una fecha local (sin pasar por UTC, que podría cambiar el día)
 export function aISO(fecha) {

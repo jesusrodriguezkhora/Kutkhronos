@@ -1,11 +1,13 @@
 import { Tarjeta } from "../panel/graficos";
-import { formatearImporte, formatearImporteCompacto } from "../lib/formato";
+import { formatearImporte, formatearImporteCompacto, formatearNumero } from "../lib/formato";
 
-const numero = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+// Marcas del eje de horas: números redondos, sin decimales de relleno
+const numeroEje = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 const mesCorto = new Intl.DateTimeFormat("es-ES", { month: "short", year: "2-digit" });
 const mesLargo = new Intl.DateTimeFormat("es-ES", { month: "long", year: "numeric" });
 
-const formatoHoras = (v) => `${numero.format(v)} h`;
+const formatoHoras = (v) => `${formatearNumero(v)} h`;
+const formatoEjeHoras = (v) => `${numeroEje.format(v)} h`;
 
 // "AAAA-MM" -> fecha del día 1 (a mediodía, para que la zona horaria no la mueva al mes anterior)
 const fechaDeMes = (mes) => new Date(`${mes}-01T12:00:00`);
@@ -167,7 +169,7 @@ export function GraficoHoras({ mensual }) {
       subtitulo="Horas cargadas en el proyecto en la carga de horas."
       tabla={mensual.length ? tabla(mensual, SERIES_HORAS, formatoHoras) : undefined}
     >
-      <BarrasMensuales meses={mensual} series={SERIES_HORAS} formato={formatoHoras} formatoEje={formatoHoras} />
+      <BarrasMensuales meses={mensual} series={SERIES_HORAS} formato={formatoHoras} formatoEje={formatoEjeHoras} />
     </Tarjeta>
   );
 }

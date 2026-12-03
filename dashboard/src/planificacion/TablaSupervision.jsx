@@ -1,4 +1,5 @@
-import { formatearHoras } from "./calculo";
+import { formatearPorcentajeValor } from "../lib/formato";
+import { formatearTotalHoras } from "./calculo";
 
 // Umbrales de desviación por encima de lo planificado (solo desviaciones positivas)
 const UMBRAL_AMARILLO = 0.15;
@@ -46,8 +47,8 @@ export function colorDe(real, planificado, terminada) {
 // Texto al pasar el ratón: "+20 %", "−35 %" o "Sin planificar"
 function textoDesviacion(real, planificado) {
   if (!planificado) return real > 0 ? "Sin planificar" : undefined;
-  const porcentaje = Math.round(((real - planificado) / planificado) * 100);
-  return `${porcentaje > 0 ? "+" : porcentaje < 0 ? "−" : ""}${Math.abs(porcentaje)} %`;
+  const porcentaje = ((real - planificado) / planificado) * 100;
+  return `${porcentaje > 0 ? "+" : porcentaje < 0 ? "−" : ""}${formatearPorcentajeValor(Math.abs(porcentaje))}`;
 }
 
 // "6 / 8" (cargado / planificado) y, si hay desviación, el icono de aviso a la derecha.
@@ -63,8 +64,8 @@ function Valor({ real, planificado, terminada, className = "", negrita = false }
         // El número va centrado; el aviso, en posición absoluta a su derecha, no ocupa espacio
         // y por eso no desplaza el número respecto a la cabecera
         <span className="relative inline-block">
-          {formatearHoras(real) || "0"}
-          <span className="opacity-50"> / {formatearHoras(planificado) || "0"}</span>
+          {formatearTotalHoras(real)}
+          <span className="opacity-50"> / {formatearTotalHoras(planificado)}</span>
           {color && (
             <span
               role="img"

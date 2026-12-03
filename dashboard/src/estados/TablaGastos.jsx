@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { formatearFecha, formatearImporte } from "../lib/formato";
+import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
-const horasTexto = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 const th = "pb-2 text-xs font-semibold uppercase tracking-wider text-salvia-950/60";
 
 // Flecha del desplegable de gastos directos
@@ -139,9 +138,9 @@ export default function TablaGastos({ gastos: g }) {
             <Fila
               key={f.posicion}
               categoria={f.posicion}
-              detalle={f.horas_previstas ? `Fee: ${horasTexto.format(f.horas_previstas)} h` : undefined}
-              planificadas={f.horas_planificadas ? `${horasTexto.format(f.horas_planificadas)} h` : undefined}
-              horas={f.horas ? `${horasTexto.format(f.horas)} h` : undefined}
+              detalle={f.horas_previstas ? `Fee: ${formatearNumero(f.horas_previstas)} h` : undefined}
+              planificadas={f.horas_planificadas ? `${formatearNumero(f.horas_planificadas)} h` : undefined}
+              horas={f.horas ? `${formatearNumero(f.horas)} h` : undefined}
               gasto={formatearImporte(f.coste)}
               previsto={formatearImporte(f.coste_previsto)}
             />
@@ -151,7 +150,7 @@ export default function TablaGastos({ gastos: g }) {
 
           <Fila
             categoria="Gastos indirectos"
-            detalle={`${g.indirectos.porcentaje} % de los honorarios del fee`}
+            detalle={`${formatearPorcentajeValor(g.indirectos.porcentaje)} de los honorarios del fee`}
             gasto={formatearImporte(g.indirectos.coste)}
             previsto={formatearImporte(g.indirectos.coste)}
           />
@@ -161,10 +160,10 @@ export default function TablaGastos({ gastos: g }) {
           <tr className="border-t-2 border-salvia-900/15">
             <td className="pt-3 font-bold text-salvia-950">Gasto total</td>
             <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/60">
-              {g.personal.horas_planificadas ? `${horasTexto.format(g.personal.horas_planificadas)} h` : ""}
+              {g.personal.horas_planificadas ? `${formatearNumero(g.personal.horas_planificadas)} h` : ""}
             </td>
             <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
-              {g.personal.horas ? `${horasTexto.format(g.personal.horas)} h` : ""}
+              {g.personal.horas ? `${formatearNumero(g.personal.horas)} h` : ""}
             </td>
             <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
               {formatearImporte(g.total.real)}

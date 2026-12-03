@@ -233,13 +233,15 @@ export default function FichaProyecto({
         : { ...d, fecha_inicio: inicio, fecha_fin: finDesdeDuracion(inicio, d.duracion, d.unidad_duracion) }
     );
   // Importe por año: una fila por año natural. Sin filas guardadas (o sin tocar), el reparto por
-  // defecto sigue al importe; con filas, se conservan y solo se avisa si no cuadran.
+  // defecto sigue al importe; con filas, se conservan. Si la suma no cuadra con el importe total se
+  // avisa (de más o de menos), pero se puede guardar igualmente.
   const anios = aniosDelProyecto(datos.fecha_inicio, datos.fecha_fin);
   const filasAnuales = datos.importes_anuales.length
     ? alinear(datos.importes_anuales, anios)
     : repartir(datos.importe, anios);
   const sumaAnual = sumar(filasAnuales);
-  const anualNoCuadra = anios.length > 0 && Math.abs(sumaAnual - (Number(datos.importe) || 0)) > 0.005;
+  const diferenciaAnual = sumaAnual - (Number(datos.importe) || 0);
+  const anualNoCuadra = anios.length > 0 && Math.abs(diferenciaAnual) > 0.005;
 
   const cambiarAnual = (anio, valor) =>
     cambiar("importes_anuales", filasAnuales.map((f) => (f.anio === anio ? { ...f, importe: valor } : f)));
@@ -345,7 +347,7 @@ export default function FichaProyecto({
     (datos.importe === "" || datos.importe == null) && "importe",
     !(datos.descripcion ?? "").trim() && "descripción",
   ].filter(Boolean);
-  const puedeGuardar = !guardando && faltan.length === 0 && !faltaMotivo && !anualNoCuadra;
+  const puedeGuardar = !guardando && faltan.length === 0 && !faltaMotivo;
 
   // --- Cuerpo en modo detalle ---
   const vistaDetalle = !esNuevo && (
@@ -369,6 +371,16 @@ export default function FichaProyecto({
           {proyecto.importes_anuales
             .map((f, i) => `Año ${i + 1} (${f.anio}): ${formatearImporte(f.importe)}`)
             .join("\n")}
+          {(() => {
+            const diferencia = sumar(proyecto.importes_anuales) - (Number(proyecto.importe) || 0);
+            if (Math.abs(diferencia) <= 0.005) return null;
+            return (
+              <span className="mt-1 block text-xs font-semibold text-amber-800">
+                La suma por año tiene {formatearImporte(Math.abs(diferencia))} {diferencia > 0 ? "más" : "menos"} que
+                el importe total.
+              </span>
+            );
+          })()}
         </Dato>
       )}
 
@@ -557,7 +569,7 @@ export default function FichaProyecto({
         <div className="space-y-3 rounded-lg border border-salvia-900/10 p-4 sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={clases.etiqueta}>Importe por año (sin IVA)</span>
-            <span className={`text-xs tabular-nums ${anualNoCuadra ? "text-red-700" : "text-salvia-950/50"}`}>
+            <span className={`text-xs tabular-nums ${anualNoCuadra ? "font-semibold text-amber-800" : "text-salvia-950/50"}`}>
               Suma {formatearImporte(sumaAnual)} de {formatearImporte(Number(datos.importe) || 0)}
             </span>
           </div>
@@ -574,12 +586,19 @@ export default function FichaProyecto({
           </div>
 
           {anualNoCuadra && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
-              <span>La suma por año no coincide con el importe total. Ajusta los años o repártelo de nuevo.</span>
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200"
+            >
+              <span>
+                <span className="font-semibold">Aviso:</span> la suma por año tiene{" "}
+                {formatearImporte(Math.abs(diferenciaAnual))} {diferenciaAnual > 0 ? "más" : "menos"} que el importe
+                total. Puedes guardarlo así o repartirlo de nuevo.
+              </span>
               <button
                 type="button"
                 onClick={repartirAnual}
-                className="rounded-md bg-white px-3 py-1 font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100"
+                className="rounded-md bg-white px-3 py-1 font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
               >
                 Repartir a partes iguales
               </button>
