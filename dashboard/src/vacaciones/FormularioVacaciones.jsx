@@ -29,6 +29,13 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
   const dias = completo ? diasLaborables(inicio, fin, festivos).length : 0;
   const nombre = personas.find((p) => p.usuario === empleado)?.nombre;
 
+  // Al elegir el primer día, el último pasa a ser el mismo si aún no hay uno válido: así se puede pedir
+  // un solo día sin tocar «Hasta»
+  const cambiarInicio = (fecha) => {
+    setInicio(fecha);
+    if (fecha && (!fin || fin < fecha)) setFin(fecha);
+  };
+
   const enviar = async (e) => {
     e.preventDefault();
     if (!completo || enviando) return;
@@ -82,7 +89,7 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <span className={clases.etiqueta}>Desde</span>
-              <CampoFecha etiqueta="Desde" valor={inicio} min={minimo} onChange={setInicio} className={clases.campo} />
+              <CampoFecha etiqueta="Desde" valor={inicio} min={minimo} onChange={cambiarInicio} className={clases.campo} />
             </div>
             <div>
               <span className={clases.etiqueta}>Hasta</span>
@@ -98,8 +105,8 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
               </>
             ) : (
               <span className="text-salvia-950/60">
-                Elige el primer y el último día. Solo cuentan los laborables: los fines de semana y los festivos no
-                gastan días.
+                Elige el primer y el último día (para un solo día, el mismo en los dos). Solo cuentan los laborables:
+                los fines de semana y los festivos no gastan días.
               </span>
             )}
           </p>

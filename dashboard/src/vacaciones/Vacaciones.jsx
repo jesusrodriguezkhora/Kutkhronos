@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
-import TarjetaKPI, { RejillaKPI } from "../componentes/TarjetaKPI";
+import TarjetaKPI from "../componentes/TarjetaKPI";
 import { IconoAceptado, IconoPlanificacion, IconoDocumento } from "../componentes/Iconos";
 import { BloqueDashboard } from "../dashboard/PlantillaDashboard";
 import { mensajeDeError } from "../lib/errores";
 import { formatearEntero } from "../lib/formato";
 import Calendario, { Leyenda } from "./Calendario";
+import FiltroPersonas from "./FiltroPersonas";
 import FormularioVacaciones from "./FormularioVacaciones";
 import ModalSolicitud from "./ModalSolicitud";
 import { MisSolicitudes, SolicitudesPendientes } from "./Solicitudes";
@@ -25,17 +26,30 @@ const MESES_INICIALES = 4;
 const MESES_MAS = 3;
 // Máximo de meses cargados a la vez (mismo valor que prototipo.api.vacaciones.MAXIMO_MESES_CALENDARIO)
 const MAXIMO_MESES = 24;
+// Personas elegidas en el filtro del calendario (se recuerdan en este navegador)
+const CLAVE_FILTRO = "vacaciones.filtroPersonas";
+
+function filtroGuardado() {
+  try {
+    const valor = JSON.parse(localStorage.getItem(CLAVE_FILTRO));
+    return Array.isArray(valor) ? valor : [];
+  } catch {
+    return [];
+  }
+}
 
 const BOTON_PRINCIPAL =
   "rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 shadow-sm hover:bg-salvia hover:text-salvia-950";
 const BOTON_SECUNDARIO =
   "rounded-lg border border-salvia-900/30 bg-white px-5 py-2 text-sm font-semibold text-salvia-950 hover:border-salvia-900 hover:bg-salvia";
 
-// Días de la persona de la sesión. Los atrasados del año anterior solo salen en enero (después caducan).
+// Días de la persona de la sesión, en tarjetas bajas y a lo ancho para no ocupar mucha pantalla.
+// Los atrasados del año anterior solo salen en enero (después caducan).
 function MiSaldo({ saldo }) {
   return (
-    <RejillaKPI columnas={3}>
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <TarjetaKPI
+        compacta
         etiqueta={`Te quedan de ${saldo.anio}`}
         icono={IconoPlanificacion}
         valor={textoDias(saldo.restantes)}
@@ -43,6 +57,7 @@ function MiSaldo({ saldo }) {
       />
       {saldo.atrasados > 0 && (
         <TarjetaKPI
+          compacta
           etiqueta={`Atrasados de ${saldo.anio_atrasados}`}
           icono={IconoAceptado}
           valor={textoDias(saldo.atrasados)}
@@ -50,12 +65,13 @@ function MiSaldo({ saldo }) {
         />
       )}
       <TarjetaKPI
+        compacta
         etiqueta="Pendientes de aceptar"
         icono={IconoDocumento}
         valor={textoDias(saldo.pendientes)}
         detalle={`Días de ${saldo.anio} pedidos que aún no se han revisado`}
       />
-    </RejillaKPI>
+    </div>
   );
 }
 
@@ -94,6 +110,16 @@ export default function Vacaciones() {
   // Solicitud abierta en la ventana: {solicitud, modo: "aprobar" | "anular"}
   const [abierta, setAbierta] = useState(null);
   const [mensaje, setMensaje] = useState(null);
+  // Filtro de personas del calendario (solo quien aprueba). Vacío: todas.
+  const [filtro, setFiltroEstado] = useState(filtroGuardado);
+  const setFiltro = (usuarios) => {
+    setFiltroEstado(usuarios);
+    try {
+      localStorage.setItem(CLAVE_FILTRO, JSON.stringify(usuarios));
+    } catch {
+      // Sin almacenamiento local, el filtro dura lo que la página
+    }
+  };
 
   // keepPreviousData: al cargar más meses se sigue viendo el calendario (y no se pierde la posición)
   const calendario = useFrappeGetCall("prototipo.api.vacaciones.obtener_calendario", rango, undefined, {
@@ -149,9 +175,16 @@ export default function Vacaciones() {
     mostrar([correoFallido ? "Solicitud revisada." : textos[modo], ...avisos], avisos.length ? "aviso" : "ok");
   };
 
+  // Con el filtro solo salen las filas elegidas (y la disponibilidad se cuenta sobre ellas). Se ignoran
+  // los usuarios guardados que ya no salen en el calendario.
+  const elegidas = asigna && datos ? filtro.filter((u) => datos.personas.some((p) => p.usuario === u)) : [];
+  const datosVisibles =
+    datos && elegidas.length ? { ...datos, personas: datos.personas.filter((p) => elegidas.includes(p.usuario)) } : datos;
+
   const anioInicio = datos?.anio_inicio ?? info?.anio_inicio;
   const instrucciones = [
-    puedePedir && "Para pedir vacaciones, pulsa el primer y el último día en tu fila (la primera) o usa «Pedir vacaciones».",
+    puedePedir &&
+      "Para pedir vacaciones, pulsa el primer y el último día en tu fila (la primera) o usa «Pedir vacaciones». Para un solo día, púlsalo dos veces.",
     asigna && "Para ponérselas a otra persona, pulsa los días en su fila o usa «Poner vacaciones».",
   ]
     .filter(Boolean)
@@ -162,7 +195,10 @@ export default function Vacaciones() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">Vacaciones</h1>
         {(asigna || puedePedir) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            {asigna && info && !info.pendientes.length && (
+              <span className="text-sm text-salvia-950/50">No hay solicitudes pendientes de revisar.</span>
+            )}
             {asigna && (
               <button
                 type="button"
@@ -185,9 +221,9 @@ export default function Vacaciones() {
       {mensaje && <Mensaje mensaje={mensaje} onCerrar={() => setMensaje(null)} />}
       {info?.saldo && <MiSaldo saldo={info.saldo} />}
 
-      {asigna && (
+      {asigna && info.pendientes.length > 0 && (
         <BloqueDashboard
-          titulo={`Solicitudes pendientes${info.pendientes.length ? ` (${info.pendientes.length})` : ""}`}
+          titulo={`Solicitudes pendientes (${info.pendientes.length})`}
           subtitulo="Acepta o rechaza las vacaciones que ha pedido el equipo"
         >
           <SolicitudesPendientes
@@ -200,6 +236,12 @@ export default function Vacaciones() {
       <BloqueDashboard
         titulo="Calendario"
         subtitulo={instrucciones}
+        acciones={
+          asigna &&
+          datos?.personas.length > 0 && (
+            <FiltroPersonas personas={datos.personas} seleccion={elegidas} yo={datos.yo} onChange={setFiltro} />
+          )
+        }
       >
         {calendario.error && <p className="text-sm text-red-600">{mensajeDeError(calendario.error)}</p>}
         {!datos && calendario.isLoading && <p className="text-sm text-salvia-950/50">Cargando calendario…</p>}
@@ -209,7 +251,7 @@ export default function Vacaciones() {
               <p className="text-sm text-salvia-950/50">Todavía no hay cuentas activas de empleado ni de coordinación.</p>
             ) : (
               <Calendario
-                datos={datos}
+                datos={datosVisibles}
                 cargando={!cargado}
                 onElegirPeriodo={elegirPeriodo}
                 onAbrirSolicitud={abrirSolicitud}

@@ -12,7 +12,8 @@ import { MESES, capitalizar, desdeISO } from "./fechas";
 //   fin de semana gris; festivo ámbar (con su nombre al pasar el ratón); vacaciones aceptadas verde
 //   fuerte; pedidas (pendientes) verde claro con borde discontinuo; periodo que se está eligiendo ámbar.
 // - La fila de la persona de la sesión va la primera y resaltada.
-// - Elegir días: pulsar el primero y el último en una fila (la propia, para pedirlas; quien aprueba,
+// - Elegir días: pulsar el primero y el último en una fila (para un solo día, el mismo dos veces o
+//   «solo este día» en el aviso) (la propia, para pedirlas; quien aprueba,
 //   en la de cualquier otra persona, para ponérselas). Al pulsar el último se llama a
 //   onElegirPeriodo({empleado, nombre, inicio, fin}).
 
@@ -154,15 +155,17 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
 
   const [desde, hasta] = inicio ? [inicio.fecha, encima ?? inicio.fecha].sort() : [null, null];
 
+  // p: {usuario, nombre} o el propio `inicio` ({empleado, nombre}) para elegir solo el primer día
   const pulsar = (p, fecha) => {
-    if (!inicio || inicio.empleado !== p.usuario) {
-      setInicio({ empleado: p.usuario, nombre: p.nombre, fecha });
+    const usuario = p.usuario ?? p.empleado;
+    if (!inicio || inicio.empleado !== usuario) {
+      setInicio({ empleado: usuario, nombre: p.nombre, fecha });
       return;
     }
     const [a, b] = [inicio.fecha, fecha].sort();
     setInicio(null);
     setEncima(null);
-    onElegirPeriodo({ empleado: p.usuario, nombre: p.nombre, inicio: a, fin: b });
+    onElegirPeriodo({ empleado: usuario, nombre: p.nombre, inicio: a, fin: b });
   };
 
   // Disponibilidad: personas activas sin vacaciones aceptadas ese día (las pedidas aún cuentan como disponibles)
@@ -192,7 +195,11 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
           <strong>
             {desdeISO(inicio.fecha).getDate()} de {MESES[desdeISO(inicio.fecha).getMonth()]}
           </strong>
-          . Ahora pulsa el último día en la misma fila.{" "}
+          . Ahora pulsa el último día en la misma fila, o{" "}
+          <button type="button" className="font-semibold underline" onClick={() => pulsar(inicio, inicio.fecha)}>
+            {inicio.empleado === yo ? "pide solo este día" : "ponle solo este día"}
+          </button>
+          .{" "}
           <button type="button" className="font-semibold underline" onClick={() => setInicio(null)}>
             Cancelar
           </button>
