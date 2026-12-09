@@ -19,7 +19,7 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTOS,
 	ESTADOS_PLANIFICABLES,
 )
-from prototipo.roles import ROL_ADMINISTRACION, ROLES_APP, ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.roles import ROL_ADMINISTRACION, ROLES_GESTION, exigir_rol, tiene_rol
 
 MESES = (
 	"enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -114,9 +114,8 @@ def celdas_de(doc, filtro=None):
 
 @frappe.whitelist()
 def semanas_del_mes(anio, mes):
-	"""Semanas de un mes: las que tienen su lunes en ese mes. Para todos los roles de la aplicación
-	(los empleados ven la planificación en modo lectura)."""
-	exigir_rol(*ROLES_APP)
+	"""Semanas de un mes: las que tienen su lunes en ese mes. Solo para los roles de gestión."""
+	exigir_rol(*ROLES_GESTION)
 	anio, mes = int(anio), int(mes)
 	if not 1 <= mes <= 12:
 		frappe.throw("Mes no válido.")
@@ -135,9 +134,9 @@ def semanas_del_mes(anio, mes):
 
 @frappe.whitelist()
 def obtener_semana(lunes):
-	"""Todo lo necesario para pintar la tabla de una semana. La ven todos los roles de la aplicación;
-	solo la editan los de gestión (puede_editar)."""
-	exigir_rol(*ROLES_APP)
+	"""Todo lo necesario para pintar la tabla de una semana. Solo para los roles de gestión: los
+	empleados ven únicamente sus propias horas (en la carga de horas y en su dashboard)."""
+	exigir_rol(*ROLES_GESTION)
 	puede_editar = tiene_rol(*ROLES_GESTION)
 	lunes = comprobar_lunes(lunes)
 	info = info_semana(lunes)
@@ -317,8 +316,7 @@ def etiqueta_corta(lunes):
 @frappe.whitelist()
 def resumen_horas(anio, mes=None):
 	"""Horas planificadas frente a las disponibles de cada persona en un mes (una columna por semana:
-	las que tienen su lunes en el mes) o en un año (una columna por mes). Para todos los roles de la
-	aplicación, en modo lectura.
+	las que tienen su lunes en el mes) o en un año (una columna por mes). Solo para los roles de gestión.
 
 	- columnas: [{clave, etiqueta, lunes}] (mes) o [{clave, etiqueta, mes}] (año)
 	- personas: [{usuario, nombre, horas_semanales, horas_dia, en_plantilla}]
@@ -328,7 +326,7 @@ def resumen_horas(anio, mes=None):
 
 	La capacidad de una semana es la suma de la jornada de sus días laborables (sin festivos), con la
 	jornada que cada persona tiene hoy en sus datos laborales."""
-	exigir_rol(*ROLES_APP)
+	exigir_rol(*ROLES_GESTION)
 	anio = cint(anio)
 	mes = cint(mes) or None
 	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):

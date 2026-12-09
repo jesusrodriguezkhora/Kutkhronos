@@ -35,11 +35,10 @@ def mi_perfil():
 		modulos += [
 			"proyectos",  # Proyectos > Pipeline (crear y editar proyectos)
 			"clientes",  # Recursos > Clientes
+			# Planificación > Planificación de horas. Los empleados no la ven: solo ven lo suyo (su carga
+			# de horas, con lo que tienen planificado) y las vacaciones de todos.
+			"planificacion",
 		]
-	if roles:
-		# Planificación > Planificación de horas: todos ven las horas asignadas a cada persona; solo la
-		# gestión la edita (edita_planificacion)
-		modulos.append("planificacion")
 	if es_direccion:
 		modulos += [
 			"estado_proyectos",  # Proyectos > Estado
@@ -67,7 +66,7 @@ def mi_perfil():
 		"dashboard": dashboard_del_usuario(roles),
 		# Si tiene tabla de carga de horas propia (CEO y Administración no cargan horas)
 		"imputa_horas": imputa_horas,
-		# Si edita la planificación de horas (el resto la ve en modo lectura)
+		# Si edita la planificación de horas (solo la ven los roles de gestión, y todos ellos la editan)
 		"edita_planificacion": es_gestion,
 		# Si ve el botón Supervisión en Carga (mismos roles que prototipo.api.supervision)
 		"supervisa": es_gestion,
