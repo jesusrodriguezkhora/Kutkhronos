@@ -1,63 +1,54 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
-import SelectorSemana from "./SelectorSemana";
 import EditorSemana from "./EditorSemana";
 import ResumenHoras, { SelectorPeriodo } from "./ResumenHoras";
+import { BarraSemana, NavegadorSemana } from "./NavegadorSemana";
 import { primeraSemanaEditable } from "./calculo";
-import { lunesActual } from "../imputacion/calculo";
-import { usePerfil } from "../hooks/usePerfil";
-import { formatearFecha } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
 
-function Avisos({ semana }) {
-  return (
-    <div className="space-y-2 text-sm">
-      {semana.festivos.length > 0 && (
-        <p className="text-salvia-950/70">
-          ★ {semana.festivos.map((f) => `${formatearFecha(f.fecha)} · ${f.descripcion}`).join(" — ")}. Esta
-          semana tiene {semana.dias_laborables} días laborables.
-        </p>
-      )}
-      {semana.sin_calendario.length > 0 && (
-        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-red-700">
-          Todavía no hay calendario de festivos para {semana.sin_calendario.join(" y ")}: los máximos no
-          descuentan festivos.
-        </p>
-      )}
-    </div>
-  );
-}
-
-// Vistas de la página: la semana (la tabla que se edita) y los resúmenes del mes y del año
+// Vistas de la página: la semana (donde se planifica) y los resúmenes del mes y del año
 const VISTAS = [
   ["semana", "Semana"],
   ["mes", "Mes"],
   ["anio", "Año"],
 ];
 
+// Personas elegidas (se recuerdan en este navegador, como el filtro de vacaciones)
+const CLAVE_SELECCION = "planificacion.personas";
+
+function seleccionGuardada() {
+  try {
+    const valor = JSON.parse(localStorage.getItem(CLAVE_SELECCION));
+    return Array.isArray(valor) ? valor : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function Planificacion() {
-  // Quien planifica (gestión) abre en la primera semana editable; quien solo consulta, en la actual
-  const edita = Boolean(usePerfil()?.edita_planificacion);
-  const semanaInicial = () => (edita ? primeraSemanaEditable() : lunesActual());
-  const [lunes, setLunes] = useState(semanaInicial);
-  const [anio, setAnio] = useState(() => Number(semanaInicial().slice(0, 4)));
-  const [mes, setMes] = useState(() => Number(semanaInicial().slice(5, 7)));
+  const objetivo = primeraSemanaEditable();
+  const [lunes, setLunes] = useState(objetivo);
+  const [anio, setAnio] = useState(() => Number(objetivo.slice(0, 4)));
+  const [mes, setMes] = useState(() => Number(objetivo.slice(5, 7)));
   const [cambiosPendientes, setCambiosPendientes] = useState(false);
   const [vista, setVista] = useState("semana");
+  const [seleccion, setSeleccionEstado] = useState(seleccionGuardada);
 
-  const semanasMes = useFrappeGetCall(
-    "prototipo.api.planificacion.semanas_del_mes",
-    { anio, mes },
-    vista === "semana" ? undefined : null
-  );
-  const semanas = semanasMes.data?.message?.semanas ?? [];
+  const setSeleccion = useCallback((usuarios) => {
+    setSeleccionEstado(usuarios);
+    try {
+      localStorage.setItem(CLAVE_SELECCION, JSON.stringify(usuarios));
+    } catch {
+      // Sin almacenamiento local, la selección dura lo que la página
+    }
+  }, []);
 
-  // Mientras no haya semana elegida (null), no se pide nada. Sin recargar al volver a la pestaña:
-  // si otra persona guarda mientras editas, al guardar se te avisa en vez de perder lo que llevas.
+  // Sin recargar al volver a la pestaña: si otra persona guarda mientras editas, al guardar se te
+  // avisa en vez de perder lo que llevas.
   const { data, error, isLoading, mutate } = useFrappeGetCall(
     "prototipo.api.planificacion.obtener_semana",
     { lunes },
-    lunes && vista === "semana" ? undefined : null,
+    vista === "semana" ? undefined : null,
     { revalidateOnFocus: false, revalidateOnReconnect: false }
   );
   const info = data?.message;
@@ -67,35 +58,20 @@ export default function Planificacion() {
     !cambiosPendientes || window.confirm("Hay cambios sin guardar en esta semana. ¿Descartarlos?");
 
   const elegirSemana = (nuevo) => {
-    if (nuevo !== lunes && puedeSalir()) setLunes(nuevo);
+    if (nuevo === lunes || !puedeSalir()) return;
+    setCambiosPendientes(false);
+    setLunes(nuevo);
   };
-
-  // Al cambiar de mes: la semana actual si es de ese mes; si no, la primera del mes (cuando lleguen)
-  const cambiarMes = (nuevoAnio, nuevoMes) => {
-    if (!puedeSalir()) return;
-    const actual = semanaInicial();
-    const prefijo = `${nuevoAnio}-${String(nuevoMes).padStart(2, "0")}`;
-    setAnio(nuevoAnio);
-    setMes(nuevoMes);
-    setLunes(actual.startsWith(prefijo) ? actual : null);
-  };
-
-  const irASemanaActual = () => {
-    if (!puedeSalir()) return;
-    const actual = semanaInicial();
-    setAnio(Number(actual.slice(0, 4)));
-    setMes(Number(actual.slice(5, 7)));
-    setLunes(actual);
-  };
-
-  useEffect(() => {
-    if (!lunes && semanas.length) setLunes(semanas[0].lunes);
-  }, [lunes, semanas]);
 
   // Al salir de la semana se pierde lo no guardado (el editor desaparece)
   const cambiarVista = (nueva) => {
     if (nueva === vista || !puedeSalir()) return;
     setCambiosPendientes(false);
+    if (vista === "semana") {
+      // El resumen se abre en el periodo de la semana que se estaba viendo
+      setAnio(Number(lunes.slice(0, 4)));
+      setMes(Number(lunes.slice(5, 7)));
+    }
     setVista(nueva);
   };
 
@@ -111,24 +87,16 @@ export default function Planificacion() {
   const cambiarPeriodo = (nuevoAnio, nuevoMes) => {
     setAnio(nuevoAnio);
     if (nuevoMes) setMes(nuevoMes);
-    // Al volver a la semana, la primera del periodo elegido
-    setLunes(null);
   };
 
+  const navegador = <NavegadorSemana lunes={lunes} objetivo={objetivo} onCambiar={elegirSemana} />;
+  // Mientras llega la semana (o al cambiar a otra) se ve la anterior; el editor solo con la suya
+  const infoDeLaSemana = info && info.semana.lunes === lunes ? info : null;
+
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-3xl font-bold tracking-tight">Planificación</h1>
-          {cambiosPendientes && (
-            <span
-              role="status"
-              className="rounded-full bg-red-50 px-3 py-1 text-sm font-medium text-red-700 ring-1 ring-red-200"
-            >
-              Hay cambios sin guardar
-            </span>
-          )}
-        </div>
+        <h1 className="text-3xl font-bold tracking-tight">Planificación</h1>
         <div role="tablist" aria-label="Vista" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-1">
           {VISTAS.map(([clave, etiqueta]) => (
             <button
@@ -148,49 +116,40 @@ export default function Planificacion() {
       </div>
 
       {vista !== "semana" && (
-        <>
-          <SelectorPeriodo anio={anio} mes={vista === "mes" ? mes : null} onCambiar={cambiarPeriodo} />
-          <ResumenHoras
-            anio={anio}
-            mes={vista === "mes" ? mes : null}
-            onAbrirSemana={abrirSemana}
-            onAbrirMes={abrirMes}
-          />
-        </>
+            <ResumenHoras
+              anio={anio}
+              mes={vista === "mes" ? mes : null}
+              selectorPeriodo={
+                <SelectorPeriodo anio={anio} mes={vista === "mes" ? mes : null} onCambiar={cambiarPeriodo} />
+              }
+              seleccion={seleccion}
+              onSeleccion={setSeleccion}
+              onAbrirSemana={abrirSemana}
+              onAbrirMes={abrirMes}
+            />
       )}
 
       {vista === "semana" && (
         <>
-          <SelectorSemana
-            anio={anio}
-            mes={mes}
-            semanas={semanas}
-            semanaActual={semanaInicial()}
-            textoVolver={edita ? "Volver a la semana a planificar" : "Volver a la semana actual"}
-            marcaActual={edita ? "a planificar" : "actual"}
-            lunes={lunes}
-            cargando={semanasMes.isLoading}
-            onCambiarMes={cambiarMes}
-            onCambiarSemana={elegirSemana}
-            onIrASemanaActual={irASemanaActual}
-          />
-
-          {semanasMes.error && <p className="text-sm text-red-600">{mensajeDeError(semanasMes.error)}</p>}
-          {lunes && isLoading && <p className="text-sm text-salvia-950/50">Cargando semana…</p>}
-          {lunes && error && <p className="text-sm text-red-600">{mensajeDeError(error)}</p>}
-
-          {lunes && info && (
+          {!infoDeLaSemana && (
             <>
-              <Avisos semana={info.semana} />
-              {/* key: el editor empieza de cero al cambiar de semana y después de guardar */}
-              <EditorSemana
-                key={`${lunes}|${info.modificado ?? ""}`}
-                info={info}
-                lunes={lunes}
-                onGuardado={(nueva) => mutate({ message: nueva }, { revalidate: false })}
-                onCambiosPendientes={setCambiosPendientes}
-              />
+              <BarraSemana navegador={navegador} />
+              {isLoading && <p className="text-sm text-salvia-950/50">Cargando semana…</p>}
+              {error && <p className="text-sm text-red-600">{mensajeDeError(error)}</p>}
             </>
+          )}
+          {infoDeLaSemana && (
+            // key: el editor empieza de cero al cambiar de semana y después de guardar
+            <EditorSemana
+              key={`${lunes}|${infoDeLaSemana.modificado ?? ""}`}
+              info={infoDeLaSemana}
+              lunes={lunes}
+              navegador={navegador}
+              seleccion={seleccion}
+              onSeleccion={setSeleccion}
+              onGuardado={(nueva) => mutate({ message: nueva }, { revalidate: false })}
+              onCambiosPendientes={setCambiosPendientes}
+            />
           )}
         </>
       )}

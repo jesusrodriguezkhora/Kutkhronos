@@ -141,3 +141,34 @@ export function aplanarCeldas(indice, semanal, diario, comentarios = {}) {
   }
   return celdas;
 }
+// "AAAA-MM-DD" más (o menos) unos días: para ir a la semana anterior o siguiente
+export function sumarDiasISO(iso, dias) {
+  const [a, m, d] = iso.split("-").map(Number);
+  return aISO(new Date(a, m - 1, d + dias));
+}
+
+// "Semana del 14 al 18 de diciembre" o "Semana del 28 de diciembre al 1 de enero" (como en el servidor)
+export function etiquetaSemana(lunes) {
+  const viernes = sumarDiasISO(lunes, 4);
+  const [, m1, d1] = lunes.split("-").map(Number);
+  const [, m2, d2] = viernes.split("-").map(Number);
+  if (m1 === m2) return `Semana del ${d1} al ${d2} de ${MESES[m2 - 1]}`;
+  return `Semana del ${d1} de ${MESES[m1 - 1]} al ${d2} de ${MESES[m2 - 1]}`;
+}
+
+// Color de una barra de ocupación (planificado / disponible): ámbar si va floja, salvia si está bien,
+// rojo si se pasa
+export function colorOcupacion(planificado, capacidad) {
+  if (!capacidad) return planificado ? "bg-red-500" : "bg-transparent";
+  const ocupacion = planificado / capacidad;
+  if (ocupacion > 1 + 1e-9) return "bg-red-500";
+  if (ocupacion >= 0.9) return "bg-salvia-700";
+  if (ocupacion >= 0.5) return "bg-salvia-400";
+  return "bg-amber-400";
+}
+
+// Ancho (en %) de la barra de ocupación
+export function anchoOcupacion(planificado, capacidad) {
+  if (!capacidad) return planificado ? 100 : 0;
+  return Math.min(100, (planificado / capacidad) * 100);
+}

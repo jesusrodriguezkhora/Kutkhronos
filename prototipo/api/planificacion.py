@@ -169,8 +169,8 @@ def obtener_semana(lunes):
 	return {
 		"semana": info,
 		"empleados": empleados,
-		# Quien solo consulta ve únicamente los proyectos con horas, no todos los planificables
-		"filas": filas_de_semana(doc, info["editable"] and puede_editar),
+		# Solo los proyectos con horas: el resto se añade con el buscador
+		"filas": filas_de_semana(doc),
 		"celdas": celdas_de(doc),
 		"conceptos": CONCEPTOS,
 		"puede_editar": puede_editar,
@@ -280,16 +280,11 @@ def buscar_proyectos(texto=None):
 	return consultar_proyectos(texto)
 
 
-def filas_de_semana(doc, editable):
-	"""Filas de proyecto que se muestran en una semana, ordenadas por código.
-	- Editable: todos los proyectos planificables (aceptados, sin acuerdos marco) más los que
-	  ya tengan horas en la semana aunque hayan dejado de serlo, para no perder esas horas de vista.
-	- Cerrada: solo los proyectos con horas (lo que realmente se planificó)."""
+def filas_de_semana(doc):
+	"""Filas de proyecto de una semana: los proyectos con horas, ordenados por código. Los que no
+	tienen horas no se muestran (se añaden con el buscador), para que la lista no sea interminable."""
 	con_horas = {a.proyecto for a in (doc.asignaciones if doc else []) if a.concepto == CONCEPTO_PROYECTO}
-	nombres = set(con_horas)
-	if editable:
-		nombres |= set(frappe.get_all("Proyecto", filters=FILTRO_PLANIFICABLES, pluck="name"))
-	return datos_proyectos(sorted(nombres))
+	return datos_proyectos(sorted(con_horas))
 
 
 # --- Resumen mensual y anual --------------------------------------------------

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import TablaPlanificacion from "./TablaPlanificacion";
+import PanelEquipo from "./PanelEquipo";
+import BuscadorProyecto from "./BuscadorProyecto";
+import { BarraSemana } from "./NavegadorSemana";
 import CampoHoras from "./CampoHoras";
 import PopupDias from "./PopupDias";
 import PopupComentario from "./PopupComentario";
@@ -24,20 +27,22 @@ function fechaYHora(valor) {
   return `${formatearFecha(fecha)} a las ${hora.slice(0, 5)}`;
 }
 
-// filas: proyectos de la semana; indice: horas de proyectos; diario: vacaciones y formación por día
+// filas: proyectos con horas en la semana; indice: horas de proyectos; diario: vacaciones por día
 function estadoInicial(info) {
   return { filas: info.filas, ...indexarCeldas(info.celdas) };
 }
 
-// Lo que se guardaría, en un orden estable: para saber si hay cambios
+// Lo que se guardaría, en un orden estable: para saber si hay cambios. Las filas no cuentan: un
+// proyecto recién añadido y todavía sin horas no es un cambio.
 function resumen(estado) {
-  const celdas = aplanarCeldas(estado.indice, estado.semanal, estado.diario, estado.comentarios)
-    .map((c) => `${c.concepto}|${c.proyecto ?? ""}|${c.empleado}|${c.fecha ?? ""}|${c.horas}|${c.comentario ?? ""}`)
-    .sort();
-  return JSON.stringify([estado.filas.map((f) => f.name), celdas]);
+  return JSON.stringify(
+    aplanarCeldas(estado.indice, estado.semanal, estado.diario, estado.comentarios)
+      .map((c) => `${c.concepto}|${c.proyecto ?? ""}|${c.empleado}|${c.fecha ?? ""}|${c.horas}|${c.comentario ?? ""}`)
+      .sort()
+  );
 }
 
-// Celda de vacaciones o formación: muestra el total de la semana y abre el detalle por día
+// Celda de vacaciones: muestra el total de la semana y abre el detalle por día
 function BotonDias({ horas, editable, onAbrir, etiqueta }) {
   if (!horas && !editable) return "";
   return (
@@ -55,24 +60,50 @@ function BotonDias({ horas, editable, onAbrir, etiqueta }) {
   );
 }
 
-const BOTON_SECUNDARIO =
-  "rounded-lg border border-dashed border-salvia-900/30 px-3 py-1.5 text-sm font-medium text-salvia-950/70 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40";
+function Avisos({ semana }) {
+  if (!semana.festivos.length && !semana.sin_calendario.length) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {semana.festivos.length > 0 && (
+        <p className="text-salvia-950/70">
+          ★ {semana.festivos.map((f) => `${formatearFecha(f.fecha)} · ${f.descripcion}`).join(" — ")}. Esta semana
+          tiene {semana.dias_laborables} días laborables.
+        </p>
+      )}
+      {semana.sin_calendario.length > 0 && (
+        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-red-700">
+          Todavía no hay calendario de festivos para {semana.sin_calendario.join(" y ")}: los máximos no descuentan
+          festivos.
+        </p>
+      )}
+    </div>
+  );
+}
 
-// Tabla de una semana con su edición. Se monta de nuevo (key) al cambiar de semana o tras guardar.
-export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendientes }) {
+const BOTON_SECUNDARIO =
+  "rounded-lg border border-salvia-900/30 bg-white px-3 py-1.5 text-sm font-medium text-salvia-950/80 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40";
+const BOTON_PRINCIPAL =
+  "rounded-lg bg-salvia-900 px-5 py-1.5 text-sm font-semibold text-salvia-200 shadow-sm hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40";
+
+const lista = (nombres) =>
+  nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}` : nombres[0];
+
+// Semana con su edición: la barra fija (semana y Guardar), el equipo a la izquierda (también filtro)
+// y la tabla de las personas elegidas. Se monta de nuevo (key) al cambiar de semana o tras guardar.
+export default function EditorSemana({ info, lunes, navegador, seleccion, onSeleccion, onGuardado, onCambiosPendientes }) {
   const conceptos = info.conceptos;
-  // Solo la gestión edita, y solo las semanas que no se han cerrado; el resto la ve en modo lectura
-  const soloLectura = !info.puede_editar;
-  const editable = info.semana.editable && !soloLectura;
+  const editable = info.semana.editable && info.puede_editar;
 
   const [estado, setEstado] = useState(() => estadoInicial(info));
+  // Proyectos añadidos con el buscador: se ven aunque todavía no tengan horas
+  const [anadidas, setAnadidas] = useState([]);
+  // Proyecto recién añadido ({fila}): su primera casilla recibe el foco
+  const [enfocar, setEnfocar] = useState(null);
   const [error, setError] = useState(null);
   const [aviso, setAviso] = useState(null);
   const [popup, setPopup] = useState(null); // { concepto, empleado } del detalle por día abierto
   const [popupComentario, setPopupComentario] = useState(null); // { fila, empleado } del comentario abierto
-  const { call: llamarGuardar, loading: guardando } = useFrappePostCall(
-    "prototipo.api.planificacion.guardar_semana"
-  );
+  const { call: llamarGuardar, loading: guardando } = useFrappePostCall("prototipo.api.planificacion.guardar_semana");
   const { call: llamarCopiar, loading: copiando } = useFrappePostCall(
     "prototipo.api.planificacion.copiar_semana_anterior"
   );
@@ -82,6 +113,10 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
   useEffect(() => {
     onCambiosPendientes(hayCambios);
   }, [hayCambios, onCambiosPendientes]);
+
+  useEffect(() => {
+    if (enfocar) document.querySelector(`input[data-fila="${CSS.escape(enfocar.fila)}"]`)?.focus();
+  }, [enfocar]);
 
   // Avisar si se cierra o recarga la pestaña con cambios sin guardar
   useEffect(() => {
@@ -94,25 +129,18 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
     return () => window.removeEventListener("beforeunload", alSalir);
   }, [hayCambios]);
 
+  const personas = info.empleados.filter((e) => seleccion.includes(e.usuario));
+
   // --- Cambios en la tabla ---
 
   const cambiarCelda = (fila, empleado, horas) =>
-    setEstado((e) => ({
-      ...e,
-      indice: { ...e.indice, [fila]: { ...e.indice[fila], [empleado]: horas } },
-    }));
+    setEstado((e) => ({ ...e, indice: { ...e.indice, [fila]: { ...e.indice[fila], [empleado]: horas } } }));
 
   const cambiarSemanal = (concepto, empleado, horas) =>
-    setEstado((e) => ({
-      ...e,
-      semanal: { ...e.semanal, [concepto]: { ...e.semanal[concepto], [empleado]: horas } },
-    }));
+    setEstado((e) => ({ ...e, semanal: { ...e.semanal, [concepto]: { ...e.semanal[concepto], [empleado]: horas } } }));
 
   const aplicarDias = (concepto, empleado, dias) => {
-    setEstado((e) => ({
-      ...e,
-      diario: { ...e.diario, [concepto]: { ...e.diario[concepto], [empleado]: dias } },
-    }));
+    setEstado((e) => ({ ...e, diario: { ...e.diario, [concepto]: { ...e.diario[concepto], [empleado]: dias } } }));
     setPopup(null);
   };
 
@@ -126,6 +154,28 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
 
   // Horas de una celda de proyecto o de concepto semanal
   const horasDe = (fila, empleado) => (estado.indice[fila] ?? estado.semanal[fila])?.[empleado] || 0;
+
+  const anadirProyecto = (proyecto) => {
+    setEstado((e) => (e.filas.some((f) => f.name === proyecto.name) ? e : { ...e, filas: [...e.filas, proyecto] }));
+    setAnadidas((a) => [...a, proyecto.name]);
+    setEnfocar({ fila: proyecto.name });
+  };
+
+  // Quitar un proyecto a las personas de la tabla (las demás conservan sus horas)
+  const quitarProyecto = (fila) => {
+    const conHoras = personas.filter((p) => horasDe(fila, p.usuario) || estado.comentarios[fila]?.[p.usuario]);
+    if (conHoras.length && !window.confirm(`Se borrarán las horas de ${lista(conHoras.map((p) => p.nombre))} en ${fila}. ¿Continuar?`)) {
+      return;
+    }
+    const sinElegidas = (porEmpleado = {}) =>
+      Object.fromEntries(Object.entries(porEmpleado).filter(([usuario]) => !seleccion.includes(usuario)));
+    setEstado((e) => ({
+      ...e,
+      indice: { ...e.indice, [fila]: sinElegidas(e.indice[fila]) },
+      comentarios: { ...e.comentarios, [fila]: sinElegidas(e.comentarios[fila]) },
+    }));
+    setAnadidas((a) => a.filter((f) => f !== fila));
+  };
 
   // Vacaciones: solo Administración. El resto de filas, cualquier rol de gestión. Las semanas cerradas no se editan.
   const puedeEditar = (fila) => editable && (fila !== CONCEPTO_VACACIONES || info.puede_editar_vacaciones);
@@ -159,9 +209,11 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
             valor={horas}
             onChange={(h) => cambiar(fila, empleado.usuario, h)}
             etiqueta={`Horas de ${empleado.nombre} en ${fila}`}
+            data-columna={empleado.usuario}
+            data-fila={fila}
           />
         ) : (
-          <span>{formatearHoras(horas)}</span>
+          <span className="inline-block w-16">{formatearHoras(horas)}</span>
         )}
         {conBocadillo ? (
           <BotonComentario
@@ -176,7 +228,7 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
     );
   };
 
-  // --- Lo que impide guardar (el servidor lo vuelve a comprobar) ---
+  // --- Totales y lo que impide guardar (el servidor lo vuelve a comprobar) ---
 
   const indiceTabla = { ...estado.indice, ...estado.semanal, ...totalesDiarios(estado.diario) };
   const claves = [...estado.filas.map((f) => f.name), ...conceptos];
@@ -189,15 +241,20 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
     Object.entries(porEmpleado).some(([empleado, texto]) => texto && !horasDe(fila, empleado))
   );
 
+  // Proyectos que se ven: los que tienen horas (o comentario) de alguna persona elegida y los añadidos
+  const visibles = estado.filas.filter(
+    (f) =>
+      anadidas.includes(f.name) ||
+      personas.some((p) => estado.indice[f.name]?.[p.usuario] || estado.comentarios[f.name]?.[p.usuario])
+  );
+
   // --- Acciones ---
 
   const copiarSemanaAnterior = async () => {
-    const hayHorasDeProyectos = Object.values(estado.indice).some((porEmpleado) =>
-      Object.values(porEmpleado).some(Boolean)
-    );
+    const hayHorasDeProyectos = Object.values(estado.indice).some((porEmpleado) => Object.values(porEmpleado).some(Boolean));
     if (
       hayHorasDeProyectos &&
-      !window.confirm("Se sustituirán las horas de proyectos de esta semana por las de la semana anterior. ¿Continuar?")
+      !window.confirm("Se sustituirán las horas de proyectos de esta semana (de todo el equipo) por las de la semana anterior. ¿Continuar?")
     ) {
       return;
     }
@@ -211,13 +268,13 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
         for (const c of copia.celdas) {
           indice[c.proyecto] = { ...indice[c.proyecto], [c.empleado]: c.horas };
         }
-        return { ...e, indice };
-
+        const nuevas = copia.filas.filter((f) => !e.filas.some((g) => g.name === f.name));
+        // Los comentarios de proyectos se van con sus horas; los de comercial, interno y formación se quedan
+        const comentarios = Object.fromEntries(Object.entries(e.comentarios).filter(([fila]) => conceptos.includes(fila)));
+        return { ...e, filas: [...e.filas, ...nuevas], indice, comentarios };
       });
       if (copia.proyectos_omitidos.length) {
-        setAviso(
-          `No se han copiado ${copia.proyectos_omitidos.join(", ")}: ya no están aceptados.`
-        );
+        setAviso(`No se han copiado ${copia.proyectos_omitidos.join(", ")}: ya no están aceptados.`);
       }
     } catch (err) {
       setError(mensajeDeError(err));
@@ -230,7 +287,10 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
     try {
       const respuesta = await llamarGuardar({
         lunes,
-        filas: estado.filas.map((f) => f.name),
+        // Solo los proyectos con horas de alguien: los añadidos y sin horas no se guardan
+        filas: estado.filas
+          .map((f) => f.name)
+          .filter((fila) => Object.values(estado.indice[fila] ?? {}).some(Boolean)),
         celdas: aplanarCeldas(estado.indice, estado.semanal, estado.diario, estado.comentarios),
         modificado: info.modificado,
       });
@@ -242,6 +302,7 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
 
   const descartar = () => {
     setEstado(estadoInicial(info));
+    setAnadidas([]);
     setError(null);
     setAviso(null);
   };
@@ -251,29 +312,58 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
   else if (horasInvalidas) motivoNoGuardar = "Hay horas que no son medias horas";
   else if (comentariosSinHoras) motivoNoGuardar = "Hay celdas con comentario y sin horas: borra antes el comentario";
 
-  return (
-    <div className="space-y-4">
-      <TablaPlanificacion
-        filas={estado.filas}
-        conceptos={conceptos}
-        empleados={info.empleados}
-        indice={indiceTabla}
-        renderCelda={renderCelda}
-        dias={info.semana.dias}
-        yo={info.yo}
-      />
+  const yoEnPlantilla = info.empleados.some((e) => e.usuario === info.yo);
 
-      {editable && info.hay_semana_anterior && (
-        <div className="flex flex-wrap items-center gap-3">
+  return (
+    <>
+      <BarraSemana navegador={navegador}>
+        {hayCambios && (
+          <span role="status" className="rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">
+            Cambios sin guardar
+          </span>
+        )}
+        {!editable && (
+          <span className="rounded-full bg-salvia-900/10 px-3 py-1 text-xs font-medium text-salvia-950/70">
+            Semana cerrada · solo lectura
+          </span>
+        )}
+        {editable && info.hay_semana_anterior && (
           <button type="button" onClick={copiarSemanaAnterior} disabled={copiando} className={BOTON_SECUNDARIO}>
             {copiando ? "Copiando…" : "Copiar semana anterior"}
           </button>
-        </div>
-      )}
+        )}
+        {editable && hayCambios && (
+          <button type="button" onClick={descartar} className={BOTON_SECUNDARIO}>
+            Descartar
+          </button>
+        )}
+        {editable && (
+          <button
+            type="button"
+            onClick={guardar}
+            disabled={!hayCambios || guardando || !!motivoNoGuardar}
+            title={motivoNoGuardar}
+            className={BOTON_PRINCIPAL}
+          >
+            {guardando ? "Guardando…" : "Guardar"}
+          </button>
+        )}
+      </BarraSemana>
+
+      <Avisos semana={info.semana} />
 
       {excedidos.length > 0 && (
-        <p className="text-sm text-red-700">
-          Por encima de su máximo: {excedidos.map((e) => e.nombre).join(", ")}.
+        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+          Por encima de su máximo:{" "}
+          {excedidos.map((e, i) => (
+            <span key={e.usuario}>
+              {i > 0 && ", "}
+              <button type="button" onClick={() => onSeleccion([e.usuario])} className="font-semibold underline hover:no-underline">
+                {e.nombre}
+              </button>
+            </span>
+          ))}
+          . No se puede guardar hasta corregirlo.
         </p>
       )}
       {aviso && <p className="text-sm text-salvia-950/70">{aviso}</p>}
@@ -283,43 +373,75 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-salvia-900/10 pt-4">
-        <p className="text-xs text-salvia-950/50">
-          {soloLectura ? (
-            <span className="font-semibold text-salvia-950/70">Solo lectura · </span>
-          ) : (
-            !editable && <span className="font-semibold text-salvia-950/70">Semana cerrada, solo lectura · </span>
-          )}
-          {info.modificado
-            ? `Última edición el ${fechaYHora(info.modificado)} por ${info.modificado_por}.`
-            : info.semana.editable
-              ? "Esta semana todavía no se ha planificado."
-              : "Esta semana no se planificó."}
+      {info.empleados.length === 0 ? (
+        <p className="rounded-xl border border-salvia-900/10 bg-white px-4 py-6 text-sm text-salvia-950/50">
+          No hay nadie en la plantilla: hacen falta empleados o coordinadores activos con horas semanales.
         </p>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
+          <PanelEquipo
+            empleados={info.empleados}
+            totales={totales.porEmpleado}
+            seleccion={seleccion}
+            yo={info.yo}
+            onChange={onSeleccion}
+          />
 
-        {editable && (
-          <div className="flex shrink-0 gap-3">
-            {hayCambios && (
-              <button
-                type="button"
-                onClick={descartar}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
-              >
-                Descartar
-              </button>
+          <div className="min-w-0 space-y-3">
+            {personas.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-salvia-900/20 bg-white px-6 py-10 text-center">
+                <p className="font-semibold">¿A quién quieres planificar?</p>
+                <p className="mx-auto mt-1 max-w-md text-sm text-salvia-950/60">
+                  Elige en el equipo: pulsa un nombre para ver solo a esa persona o marca varias casillas para
+                  planificarlas a la vez.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {yoEnPlantilla && (
+                    <button type="button" onClick={() => onSeleccion([info.yo])} className={BOTON_SECUNDARIO}>
+                      Mi semana
+                    </button>
+                  )}
+                  <button type="button" onClick={() => onSeleccion(info.empleados.map((e) => e.usuario))} className={BOTON_SECUNDARIO}>
+                    Todo el equipo
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-salvia-950/60">
+                    {visibles.length === 1 ? "1 proyecto" : `${visibles.length} proyectos`} ·{" "}
+                    {personas.length === 1 ? personas[0].nombre : `${personas.length} personas`}
+                    {editable && <span className="hidden text-salvia-950/40 md:inline"> · Intro baja a la casilla de abajo</span>}
+                  </p>
+                  {editable && <BuscadorProyecto excluir={visibles.map((f) => f.name)} onElegir={anadirProyecto} />}
+                </div>
+                <TablaPlanificacion
+                  filas={visibles}
+                  conceptos={conceptos}
+                  personas={personas}
+                  indice={indiceTabla}
+                  totalesEquipo={totales.porFila}
+                  totalesPersona={totales.porEmpleado}
+                  renderCelda={renderCelda}
+                  onQuitarFila={editable ? quitarProyecto : undefined}
+                  dias={info.semana.dias}
+                  yo={info.yo}
+                />
+              </>
             )}
-            <button
-              type="button"
-              onClick={guardar}
-              disabled={!hayCambios || guardando || !!motivoNoGuardar}
-              title={motivoNoGuardar}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {guardando ? "Guardando…" : "Guardar"}
-            </button>
+
+            <p className="text-xs text-salvia-950/50">
+              {info.modificado
+                ? `Última edición el ${fechaYHora(info.modificado)} por ${info.modificado_por}.`
+                : info.semana.editable
+                  ? "Esta semana todavía no se ha planificado."
+                  : "Esta semana no se planificó."}
+            </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
       {popup && (
         <PopupDias
           concepto={popup.concepto}
@@ -341,6 +463,6 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
           onCerrar={() => setPopupComentario(null)}
         />
       )}
-    </div>
+    </>
   );
 }

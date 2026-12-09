@@ -1,6 +1,7 @@
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
-import { MESES, horasCortas } from "./calculo";
+import FiltroPersonas from "../vacaciones/FiltroPersonas";
+import { MESES, anchoOcupacion, colorOcupacion, horasCortas } from "./calculo";
 
 // Resumen de la planificación de horas (prototipo.api.planificacion.resumen_horas): una fila por
 // persona con lo planificado frente a lo disponible.
@@ -13,16 +14,6 @@ const CELDA = "px-3 py-2";
 
 // Nombre de cada concepto en el desglose del total
 const NOMBRE_CONCEPTO = { Proyecto: "Proyectos" };
-
-// Color de la barra según la ocupación (planificado / disponible)
-function colorOcupacion(planificado, capacidad) {
-  if (!capacidad) return planificado ? "bg-red-500" : "bg-transparent";
-  const ocupacion = planificado / capacidad;
-  if (ocupacion > 1 + 1e-9) return "bg-red-500";
-  if (ocupacion >= 0.9) return "bg-salvia-700";
-  if (ocupacion >= 0.5) return "bg-salvia-400";
-  return "bg-amber-400";
-}
 
 const porcentaje = (parte, total) => (total ? `${Math.round((parte / total) * 100)} %` : "—");
 
@@ -44,7 +35,7 @@ function Valor({ planificado = 0, capacidad = 0, negrita = false, detalle }) {
       <div className="mt-1 h-1 overflow-hidden rounded-full bg-salvia-900/10">
         <div
           className={`h-full rounded-full ${colorOcupacion(planificado, capacidad)}`}
-          style={{ width: `${capacidad ? Math.min(100, (planificado / capacidad) * 100) : planificado ? 100 : 0}%` }}
+          style={{ width: `${anchoOcupacion(planificado, capacidad)}%` }}
         />
       </div>
     </div>
@@ -59,7 +50,9 @@ function desglose(total, conceptos) {
     .join(" · ");
 }
 
-export default function ResumenHoras({ anio, mes, onAbrirSemana, onAbrirMes }) {
+// Cabecera (periodo y filtro de personas) y tabla del resumen.
+// seleccion: usuarios elegidos en el filtro de personas (vacío: todo el equipo)
+export default function ResumenHoras({ anio, mes, seleccion = [], onSeleccion, selectorPeriodo, onAbrirSemana, onAbrirMes }) {
   const { data, error, isLoading } = useFrappeGetCall(
     "prototipo.api.planificacion.resumen_horas",
     { anio, mes: mes ?? 0 },
@@ -67,6 +60,25 @@ export default function ResumenHoras({ anio, mes, onAbrirSemana, onAbrirMes }) {
     { keepPreviousData: true }
   );
   const info = data?.message;
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {selectorPeriodo}
+        <FiltroPersonas personas={info?.personas ?? []} seleccion={seleccion} yo={info?.yo} onChange={onSeleccion} />
+      </div>
+      <TablaResumen
+        info={info}
+        error={error}
+        isLoading={isLoading}
+        seleccion={seleccion}
+        onAbrirSemana={onAbrirSemana}
+        onAbrirMes={onAbrirMes}
+      />
+    </div>
+  );
+}
+
+function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbrirMes }) {
 
   if (error) return <p className="text-sm text-red-600">{mensajeDeError(error)}</p>;
   if (!info) return isLoading ? <p className="text-sm text-salvia-950/50">Cargando resumen…</p> : null;
@@ -79,13 +91,22 @@ export default function ResumenHoras({ anio, mes, onAbrirSemana, onAbrirMes }) {
   }
 
   const esMes = Boolean(info.mes);
+  const filtrado = seleccion.length > 0;
+  const personas = filtrado ? info.personas.filter((p) => seleccion.includes(p.usuario)) : info.personas;
+  if (!personas.length) {
+    return (
+      <p className="rounded-xl border border-salvia-900/10 bg-white px-4 py-6 text-sm text-salvia-950/50">
+        Ninguna de las personas elegidas tiene horas en este periodo.
+      </p>
+    );
+  }
   const celda = (usuario, clave) => info.celdas[usuario]?.[clave] ?? {};
 
   // Totales del equipo por columna y en total
   const equipo = Object.fromEntries(
     info.columnas.map((c) => [
       c.clave,
-      info.personas.reduce(
+      personas.reduce(
         (t, p) => ({
           planificado: t.planificado + (celda(p.usuario, c.clave).planificado || 0),
           capacidad: t.capacidad + (celda(p.usuario, c.clave).capacidad || 0),
@@ -126,7 +147,7 @@ export default function ResumenHoras({ anio, mes, onAbrirSemana, onAbrirMes }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-salvia-900/10">
-            {info.personas.map((p) => {
+            {personas.map((p) => {
               const esYo = p.usuario === info.yo;
               const fondo = esYo ? "bg-amber-50" : "bg-white";
               const total = info.totales[p.usuario];
@@ -161,7 +182,7 @@ export default function ResumenHoras({ anio, mes, onAbrirSemana, onAbrirMes }) {
           <tfoot className="border-t border-salvia-900/15">
             <tr>
               <th scope="row" className={`${CELDA} sticky left-0 z-10 bg-salvia-100 text-left font-semibold`}>
-                Todo el equipo
+                {filtrado ? "Total de las personas elegidas" : "Todo el equipo"}
               </th>
               {info.columnas.map((c) => (
                 <td key={c.clave} className={`${CELDA} bg-salvia-100`}>

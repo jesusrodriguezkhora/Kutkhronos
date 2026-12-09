@@ -6,7 +6,8 @@ const textoDe = (valor) => (valor ? String(valor).replace(".", ",") : "");
 
 // Campo de horas de una celda. Guarda su propio texto mientras se escribe (para poder teclear "7,"
 // antes del 5) y avisa con un número en cada cambio.
-export default function CampoHoras({ valor, onChange, etiqueta, maximo }) {
+// `resto` (autoFocus, data-*…) va directamente al <input>.
+export default function CampoHoras({ valor, onChange, etiqueta, maximo, ...resto }) {
   const [texto, setTexto] = useState(textoDe(valor));
   const [enfocado, setEnfocado] = useState(false);
 
@@ -20,6 +21,7 @@ export default function CampoHoras({ valor, onChange, etiqueta, maximo }) {
 
   return (
     <input
+      {...resto}
       type="text"
       inputMode="decimal"
       aria-label={etiqueta}
