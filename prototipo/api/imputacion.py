@@ -119,24 +119,24 @@ def obtener_semana(lunes):
 			{"concepto": l.concepto, "proyecto": l.proyecto, "fecha": l.fecha, "horas": flt(l.horas)}
 			for l in (doc.lineas if doc else [])
 		],
-		"teletrabajo": [t.fecha for t in (doc.teletrabajo if doc else [])],
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def guardar_semana(lunes, celdas, teletrabajo):
+def guardar_semana(lunes, celdas, teletrabajo=None):
 	"""Guarda la imputación de una semana de la persona de la sesión.
-	celdas = [{concepto, proyecto, fecha, horas}, ...]; teletrabajo = ["AAAA-MM-DD", ...]
-	Las reglas (días editables, medias horas, 24 h, teletrabajo) las comprueba el controlador."""
+	celdas = [{concepto, proyecto, fecha, horas}, ...]
+	Las reglas (días editables, medias horas, 24 h) las comprueba el controlador.
+	El teletrabajo ya no se marca: `teletrabajo` se ignora (se acepta por si llega de una SPA antigua) y
+	los días marcados antes se quedan como estaban (histórico en Teletrabajo Anual)."""
 	exigir_rol(ROL_EMPLEADO)
 	empleado = frappe.session.user
 	lunes = comprobar_lunes(lunes)
 	celdas = frappe.parse_json(celdas) or []
-	teletrabajo = frappe.parse_json(teletrabajo) or []
 
 	doc = imputacion_de(empleado, lunes)
 	if not doc:
-		if not celdas and not teletrabajo:
+		if not celdas:
 			return obtener_semana(lunes)
 		doc = frappe.new_doc("Imputacion Semana")
 		doc.empleado = empleado
@@ -154,7 +154,6 @@ def guardar_semana(lunes, celdas, teletrabajo):
 			for c in celdas
 		],
 	)
-	doc.set("teletrabajo", [{"fecha": f} for f in teletrabajo])
 	doc.save(ignore_permissions=True)
 	return obtener_semana(lunes)
 

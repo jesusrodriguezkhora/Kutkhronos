@@ -4,11 +4,11 @@ from frappe.utils import flt, getdate
 
 from prototipo.planificacion.semanas import (
 	dias_de_semana,
-	dias_laborables,
 	es_pasada,
 	festivos_de_semana,
 	horas_maximas,
-	jornada_diaria,
+	indices_laborables,
+	jornada_del_dia,
 	plantilla,
 )
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
@@ -192,8 +192,8 @@ class PlanificacionSemana(Document):
 
 	def validar_vacaciones(self, cambiadas, ahora, desde_solicitud=False):
 		"""Solo Administración cambia las vacaciones en la planificación (las de una solicitud aceptada
-		llegan con desde_solicitud), y cada día de vacaciones vale la jornada diaria completa (horas
-		semanales / 5)."""
+		llegan con desde_solicitud), y cada día de vacaciones vale la jornada completa de ese día (la de
+		sus datos laborales: p. ej., 8,5 h de lunes a jueves y 6 h el viernes)."""
 		dias_afectados = {(e, f) for c, _, e, f in cambiadas if c == CONCEPTO_VACACIONES}
 		if not dias_afectados:
 			return
@@ -206,7 +206,7 @@ class PlanificacionSemana(Document):
 			h = ahora.get((CONCEPTO_VACACIONES, None, empleado, fecha))
 			if not h or empleado not in equipo:
 				continue
-			jornada = jornada_diaria(equipo[empleado]["horas_semanales"])
+			jornada = jornada_del_dia(equipo[empleado]["horas_dia"], fecha)
 			if abs(h - jornada) > 1e-9:
 				errores.append(
 					f"{equipo[empleado]['nombre']}: las vacaciones del {fecha.strftime('%d/%m')} deben ser de "
@@ -218,13 +218,13 @@ class PlanificacionSemana(Document):
 
 	def validar_maximos(self, cambiadas, ahora):
 		"""El total de cada persona (proyectos, vacaciones, formación, comercial e interno) no puede
-		superar sus horas semanales, reducidas en proporción a los festivos de la semana."""
+		superar la suma de su jornada de los días laborables de la semana (sin los festivos)."""
 		afectados = {e for _, _, e, _ in cambiadas}
 		if not afectados:
 			return
 
 		equipo = {e["usuario"]: e for e in plantilla()}
-		laborables = dias_laborables(self.semana)
+		laborables = indices_laborables(self.semana)
 		totales = {}
 		for (_, _, empleado, _), h in ahora.items():
 			totales[empleado] = totales.get(empleado, 0) + h
@@ -236,7 +236,7 @@ class PlanificacionSemana(Document):
 				if total:
 					errores.append(f"{empleado} no está en la plantilla (o no tiene horas semanales).")
 				continue
-			maximo = horas_maximas(equipo[empleado]["horas_semanales"], laborables)
+			maximo = horas_maximas(equipo[empleado]["horas_dia"], laborables)
 			if total > maximo + 1e-9:
 				errores.append(
 					f"{equipo[empleado]['nombre']}: {horas(total)} h planificadas, "

@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { POSICIONES, SEMANAS_ANIO, calcularCosteHora, clases } from "./formulario";
+import {
+  DIAS_JORNADA,
+  HORAS_HABITUALES,
+  POSICIONES,
+  SEMANAS_ANIO,
+  calcularCosteHora,
+  clases,
+  errorJornada,
+  repartoPorDefecto,
+  sumarJornada,
+} from "./formulario";
 import { formatearCosteHora, formatearNumero } from "../lib/formato";
 
 // Campos compartidos por los formularios de alta y edición de empleados
@@ -118,16 +128,8 @@ export function CamposLaborales({ datos, onCambiar }) {
         value={datos.salario_anual}
         onChange={(e) => onCambiar("salario_anual", e.target.value)}
       />
-      <Campo
-        etiqueta="Horas semanales"
-        type="number"
-        min="0"
-        max="168"
-        step="any"
-        inputMode="decimal"
-        value={datos.horas_semanales}
-        onChange={(e) => onCambiar("horas_semanales", e.target.value)}
-      />
+      <HorasSemanales datos={datos} onCambiar={onCambiar} />
+      <JornadaDiaria datos={datos} onCambiar={onCambiar} />
 
       <Campo
         etiqueta="Días de vacaciones al año"
@@ -159,5 +161,97 @@ export function CamposLaborales({ datos, onCambiar }) {
         )}
       </div>
     </>
+  );
+}
+
+// Horas semanales: atajos con las más habituales (40 y 25) o cualquier otra cifra. Al cambiarlas se
+// propone de nuevo la jornada de cada día (ver repartoPorDefecto), que luego se puede retocar.
+function HorasSemanales({ datos, onCambiar }) {
+  const cambiar = (valor) => {
+    onCambiar("horas_semanales", valor);
+    onCambiar("horas_dia", repartoPorDefecto(valor));
+  };
+  return (
+    <div>
+      <span className={clases.etiqueta}>Horas semanales</span>
+      <div className="flex gap-2">
+        {HORAS_HABITUALES.map((h) => {
+          const elegida = Number(datos.horas_semanales) === h;
+          return (
+            <button
+              key={h}
+              type="button"
+              onClick={() => cambiar(String(h))}
+              aria-pressed={elegida}
+              className={`shrink-0 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                elegida ? "border-salvia-900 bg-salvia-900 text-salvia-200" : "border-salvia-900/15 hover:bg-salvia-900/5"
+              }`}
+            >
+              {h} h
+            </button>
+          );
+        })}
+        <input
+          className={clases.campo}
+          type="number"
+          min="0"
+          max="168"
+          step="any"
+          inputMode="decimal"
+          placeholder="Otra"
+          aria-label="Horas semanales"
+          value={datos.horas_semanales}
+          onChange={(e) => cambiar(e.target.value)}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Horas de cada día, de lunes a viernes. Se rellenan solas al elegir las horas semanales y se pueden
+// cambiar, pero entre todas nunca más que las semanales.
+function JornadaDiaria({ datos, onCambiar }) {
+  const semanales = Number(datos.horas_semanales) || 0;
+  const total = sumarJornada(datos.horas_dia);
+  const error = errorJornada(datos);
+  const cambiarDia = (i, valor) => onCambiar("horas_dia", datos.horas_dia.map((h, j) => (j === i ? valor : h)));
+
+  return (
+    <div className="sm:col-span-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className={clases.etiqueta}>Jornada de cada día</span>
+        {semanales > 0 && (
+          <span className={`text-xs tabular-nums ${error ? "font-semibold text-red-700" : "text-salvia-950/50"}`}>
+            Suma {formatearNumero(total)} de {formatearNumero(semanales)} h
+            {!error && total < semanales - 1e-9 && ` · quedan ${formatearNumero(semanales - total)} h sin repartir`}
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-5 gap-2">
+        {DIAS_JORNADA.map((d, i) => (
+          <label key={d.campo} className="block">
+            <span className="mb-1 block text-center text-xs text-salvia-950/60">{d.nombre}</span>
+            <input
+              className={`${clases.campo} text-center tabular-nums`}
+              type="number"
+              min="0"
+              max="24"
+              step="0.5"
+              inputMode="decimal"
+              disabled={!semanales}
+              aria-label={`Horas del ${d.nombre.toLowerCase()}`}
+              value={datos.horas_dia[i]}
+              onChange={(e) => cambiarDia(i, e.target.value)}
+            />
+          </label>
+        ))}
+      </div>
+      <p className={`mt-1 text-xs ${error ? "text-red-700" : "text-salvia-950/50"}`}>
+        {error ??
+          (semanales
+            ? "Se reparten solas al elegir las horas semanales; puedes cambiarlas. Es lo que se planifica cada día y lo que vale un día de vacaciones."
+            : "Elige primero las horas semanales.")}
+      </p>
+    </div>
   );
 }

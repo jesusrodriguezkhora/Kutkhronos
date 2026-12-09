@@ -8,6 +8,7 @@ from frappe.utils import cint, flt, getdate, nowdate
 
 from prototipo import vacaciones
 from prototipo.api.panel import repartir_por_anio
+from prototipo.planificacion.semanas import horas_maximas, indices_laborables, lunes_de, plantilla
 from prototipo.prototipo.doctype.factura.factura import ESTADOS_FACTURACION_REAL
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import CONCEPTO_PROYECTO
 from prototipo.roles import ROL_COORDINADOR, ROL_EMPLEADO, exigir_rol
@@ -176,6 +177,8 @@ def obtener_dashboard_general():
 	  guarda en cada línea al imputar, así que cuenta aunque después la propuesta no saliera).
 	- kpis.vacaciones_restantes: días de vacaciones que le quedan; el detalle, en `vacaciones` (ver
 	  prototipo.vacaciones.saldos).
+	- kpis.horas_semana: horas que tiene planificadas esta semana (todo: proyectos, comercial, interno,
+	  formación y vacaciones); en `semana`, su máximo y su jornada de cada día.
 	- proyectos: los proyectos en los que ha imputado horas, con su descripción y sus fechas de inicio
 	  y de fin, del más reciente al más antiguo."""
 	exigir_rol(ROL_EMPLEADO)
@@ -198,13 +201,43 @@ def obtener_dashboard_general():
 	proyectos.sort(key=lambda p: (p.fecha_inicio is not None, p.fecha_inicio or "", p.name), reverse=True)
 
 	saldo = vacaciones.saldo(frappe.session.user) if vacaciones.persona(frappe.session.user) else None
+	semana = horas_de_la_semana(frappe.session.user)
 
 	return {
 		"kpis": {
 			"proyectos_trabajados": len(trabajados),
 			"propuestas": cint(propuestas),
 			"vacaciones_restantes": saldo["disponibles"] if saldo else None,
+			"horas_semana": semana["planificado"] if semana else None,
 		},
 		"vacaciones": saldo,
+		"semana": semana,
 		"proyectos": proyectos,
+	}
+
+
+def horas_de_la_semana(usuario):
+	"""{lunes, planificado, maximo, horas_dia} de la semana actual de una persona de la plantilla, o
+	None si no está en ella (sin horas semanales)."""
+	yo = next((e for e in plantilla() if e["usuario"] == usuario), None)
+	if not yo:
+		return None
+	lunes = lunes_de(nowdate())
+	plan = frappe.db.get_value("Planificacion Semana", {"semana": lunes})
+	planificado = (
+		flt(
+			frappe.db.sql(
+				"""select coalesce(sum(horas), 0) from `tabAsignacion Planificacion`
+				where parenttype = 'Planificacion Semana' and parent = %s and empleado = %s""",
+				(plan, usuario),
+			)[0][0]
+		)
+		if plan
+		else 0
+	)
+	return {
+		"lunes": lunes,
+		"planificado": planificado,
+		"maximo": horas_maximas(yo["horas_dia"], indices_laborables(lunes)),
+		"horas_dia": yo["horas_dia"],
 	}

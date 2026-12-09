@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatearEntero } from "../lib/formato";
 import { MESES, capitalizar, desdeISO } from "./fechas";
+import { COLOR_TIPO, TIPO_CIERRE, TIPO_VENTANA, mapaVentanas } from "./ventanas";
 
 // Calendario de vacaciones en una franja continua de días: una fila por persona y una columna por día,
 // con la fila de los meses arriba y la de disponibilidad (cuántos trabajan cada día) abajo.
@@ -11,6 +12,8 @@ import { MESES, capitalizar, desdeISO } from "./fechas";
 // - Estilo de las tablas de la app (cabecera salvia-900, nombre fijo a la izquierda). Colores:
 //   fin de semana gris; festivo ámbar (con su nombre al pasar el ratón); vacaciones aceptadas verde
 //   fuerte; pedidas (pendientes) verde claro con borde discontinuo; periodo que se está eligiendo ámbar.
+// - Ventanas de vacaciones (ver ventanas.js): una barra de color en la cabecera de sus días y sus días
+//   con fondo azul claro (ventana) o rosa (cierre obligatorio). Los días libres extra salen como festivo.
 // - La fila de la persona de la sesión va la primera y resaltada.
 // - Elegir días: pulsar el primero y el último en una fila (para un solo día, el mismo dos veces o
 //   «solo este día» en el aviso) (la propia, para pedirlas; quien aprueba,
@@ -37,17 +40,21 @@ const DIAS_ANTES_DE_HOY = 7;
 const noLaborable = (dia) => dia.fin_de_semana || dia.festivo;
 const esLunes = (dia) => desdeISO(dia.fecha).getDay() === 1;
 
-function tituloDia(dia) {
+function tituloDia(dia, ventana) {
   const d = desdeISO(dia.fecha);
-  const texto = `${NOMBRES_DIA[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
-  return dia.festivo ? `${texto} · Festivo: ${dia.festivo}` : texto;
+  let texto = `${NOMBRES_DIA[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`;
+  if (dia.festivo) texto += ` · Festivo: ${dia.festivo}`;
+  if (ventana) texto += ` · ${ventana.tipo === TIPO_CIERRE ? "Cierre" : "Ventana"}: ${ventana.nombre}`;
+  return texto;
 }
 
 // Saldo de una persona bajo su nombre (solo lo ve quien aprueba)
 function textoSaldo(saldo) {
   if (!saldo) return null;
   const atrasados = saldo.atrasados ? ` + ${formatearEntero(saldo.atrasados)} de ${saldo.anio_atrasados}` : "";
-  return `Le quedan ${formatearEntero(saldo.restantes)}${atrasados} de ${saldo.anio}`;
+  const v = saldo.ventanas;
+  const fuera = v?.activas ? ` · ${v.fuera}${v.maximo_fuera == null ? "" : `/${v.maximo_fuera}`} fuera` : "";
+  return `Le quedan ${formatearEntero(saldo.restantes)}${atrasados} de ${saldo.anio}${fuera}`;
 }
 
 // Separador entre semanas y entre meses
@@ -57,7 +64,11 @@ function borde(dia) {
 }
 
 const BOTON =
-  "rounded-full border border-salvia-900/20 bg-white px-3 py-1.5 text-sm font-medium text-salvia-950/80 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950";
+  "rounded-full border border-salvia-900/20 bg-white px-3 py-1 text-sm font-medium text-salvia-950/80 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950";
+
+// Columna de los nombres: estrecha en pantallas pequeñas. El nombre del mes se queda fijo justo a su derecha.
+const ANCHO_NOMBRES = "w-[8.5rem] min-w-[8.5rem] max-w-[8.5rem] sm:w-[13rem] sm:min-w-[13rem] sm:max-w-[13rem]";
+const IZQUIERDA_MES = "left-[9rem] sm:left-[13.5rem]";
 
 // Arrastrar con el ratón para desplazar la franja. Un arrastre no cuenta como clic en el día donde acaba.
 function useArrastrar(ref) {
@@ -97,8 +108,17 @@ function useArrastrar(ref) {
   return { onPointerDown, onClickCapture };
 }
 
-export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSolicitud, onCargarAntes, onCargarDespues }) {
+export default function Calendario({
+  datos,
+  ventanas = [],
+  cargando,
+  onElegirPeriodo,
+  onAbrirSolicitud,
+  onCargarAntes,
+  onCargarDespues,
+}) {
   const { dias, meses, personas, celdas, yo, hoy, puede_solicitar: puedeSolicitar, aprueba } = datos;
+  const enVentana = mapaVentanas(ventanas);
   // Primer día elegido ({empleado, nombre, fecha}) y día bajo el ratón, para ver el periodo antes de pulsar
   const [inicio, setInicio] = useState(null);
   const [encima, setEncima] = useState(null);
@@ -175,18 +195,16 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={BOTON} onClick={() => moverSemanas(-1)}>
-          ‹ Semana anterior
+        <button type="button" className={BOTON} onClick={() => moverSemanas(-1)} aria-label="Semana anterior">
+          ‹<span className="hidden sm:inline"> Semana anterior</span>
         </button>
         <button type="button" className={BOTON} onClick={() => irAHoy()}>
           Hoy
         </button>
-        <button type="button" className={BOTON} onClick={() => moverSemanas(1)}>
-          Semana siguiente ›
+        <button type="button" className={BOTON} onClick={() => moverSemanas(1)} aria-label="Semana siguiente">
+          <span className="hidden sm:inline">Semana siguiente </span>›
         </button>
-        <span className="text-xs text-salvia-950/50">
-          Arrastra el calendario a izquierda o derecha para ver otras fechas{cargando ? " · Cargando…" : ""}
-        </span>
+        {cargando && <span className="text-xs text-salvia-950/50">Cargando…</span>}
       </div>
 
       {inicio && (
@@ -220,7 +238,7 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                 data-nombres
                 scope="col"
                 rowSpan={2}
-                className={`${CABECERA} sticky left-0 z-20 w-[13rem] min-w-[13rem] px-4 py-2 text-left align-bottom`}
+                className={`${CABECERA} sticky left-0 z-20 ${ANCHO_NOMBRES} px-3 py-2 text-left align-bottom sm:px-4`}
               >
                 Persona
               </th>
@@ -232,7 +250,7 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                   className={`${CABECERA} border-l-2 border-l-white/20 px-2 pt-2 text-left normal-case tracking-normal`}
                 >
                   {/* Fijo junto a los nombres mientras se ve algún día del mes */}
-                  <span className="sticky left-[13.5rem] inline-block text-sm font-bold">
+                  <span className={`sticky ${IZQUIERDA_MES} inline-block text-sm font-bold`}>
                     {capitalizar(MESES[m.mes - 1])} {m.anio}
                   </span>
                 </th>
@@ -244,11 +262,13 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                   key={dia.fecha}
                   data-fecha={dia.fecha}
                   scope="col"
-                  title={tituloDia(dia)}
-                  className={`${CABECERA} min-w-[2rem] px-0.5 pb-1.5 pt-1 text-center ${borde(dia)} ${
+                  title={tituloDia(dia, enVentana[dia.fecha])}
+                  className={`${CABECERA} min-w-[1.75rem] px-0.5 pb-1 pt-0 text-center sm:min-w-[2rem] ${borde(dia)} ${
                     dia.festivo ? "text-amber-200" : dia.fin_de_semana ? "text-salvia-200/50" : ""
                   }`}
                 >
+                  {/* Barra de la ventana o el cierre (vacía fuera de ellas, para que todas las cabeceras midan lo mismo) */}
+                  <div className={`mb-1 h-1 ${enVentana[dia.fecha] ? COLOR_TIPO[enVentana[dia.fecha].tipo].marca : ""}`} />
                   <div className="text-[0.65rem] font-medium">{dia.inicial}</div>
                   <div
                     className={`mx-auto grid h-6 w-6 place-items-center rounded-full text-xs tabular-nums ${
@@ -272,7 +292,7 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                 <tr key={p.usuario} className={fondoFila}>
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 w-[13rem] min-w-[13rem] max-w-[13rem] px-4 py-2 text-left font-normal ${fondoFila} ${
+                    className={`sticky left-0 z-10 ${ANCHO_NOMBRES} px-3 py-1 text-left font-normal sm:px-4 ${fondoFila} ${
                       soyYo ? "border-l-4 border-amber-400" : ""
                     }`}
                   >
@@ -308,11 +328,13 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                         : celda?.estado === "pendiente"
                           ? " · Vacaciones pedidas, pendientes de aceptar"
                           : "";
-                    const titulo = `${p.nombre} · ${tituloDia(dia)}${estadoTexto}`;
+                    const ventana = enVentana[dia.fecha];
+                    const titulo = `${p.nombre} · ${tituloDia(dia, ventana)}${estadoTexto}`;
+                    const fondoDia = fondo || (ventana ? COLOR_TIPO[ventana.tipo].fondo : "");
 
-                    const contenido = <span className={`block h-7 w-full rounded ${marca}`} />;
+                    const contenido = <span className={`block h-6 w-full rounded ${marca}`} />;
                     return (
-                      <td key={dia.fecha} className={`px-0.5 py-1 ${fondo} ${borde(dia)}`} title={titulo}>
+                      <td key={dia.fecha} className={`px-0.5 py-0.5 ${fondoDia} ${borde(dia)}`} title={titulo}>
                         {sePuedeElegir || abre ? (
                           <button
                             type="button"
@@ -339,7 +361,7 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
             <tr className="border-t-2 border-salvia-900/15 bg-salvia-50">
               <th
                 scope="row"
-                className="sticky left-0 z-10 bg-salvia-50 px-4 py-2 text-left text-xs font-semibold uppercase tracking-wider text-salvia-950/60"
+                className="sticky left-0 z-10 bg-salvia-50 px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wider text-salvia-950/60 sm:px-4"
               >
                 Disponibles
               </th>
@@ -356,7 +378,7 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
                   <td
                     key={dia.fecha}
                     title={`${n} de ${activas.length} personas trabajan este día`}
-                    className={`px-0.5 py-2 text-center text-xs font-semibold tabular-nums ${color} ${borde(dia)}`}
+                    className={`px-0.5 py-1.5 text-center text-xs font-semibold tabular-nums ${color} ${borde(dia)}`}
                   >
                     {n}
                   </td>
@@ -373,13 +395,15 @@ export default function Calendario({ datos, cargando, onElegirPeriodo, onAbrirSo
 // Leyenda de los colores del calendario
 export function Leyenda() {
   const elementos = [
-    [COLORES.aceptada, "Vacaciones aceptadas"],
-    [COLORES.pendiente, "Pedidas, pendientes de aceptar"],
-    [COLORES.festivo, "Festivo"],
+    [COLORES.aceptada, "Aceptadas"],
+    [COLORES.pendiente, "Pendientes de aceptar"],
+    [COLORES.festivo, "Festivo o día libre"],
     [COLORES.finDeSemana, "Fin de semana"],
+    [`${COLOR_TIPO[TIPO_VENTANA].fondo} border-t-4 border-t-sky-400`, "Ventana"],
+    [`${COLOR_TIPO[TIPO_CIERRE].fondo} border-t-4 border-t-rose-500`, "Cierre obligatorio"],
   ];
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-salvia-950/70">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-salvia-950/70">
       {elementos.map(([color, texto]) => (
         <li key={texto} className="flex items-center gap-1.5">
           <span className={`inline-block h-3.5 w-5 rounded ${color}`} />

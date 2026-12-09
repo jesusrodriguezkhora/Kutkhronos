@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import cint, flt, validate_email_address
 
+from prototipo.planificacion.semanas import CAMPOS_DIAS, DIAS_SEMANA
 from prototipo.roles import (
 	ROLES_APP,
 	ROLES_ASIGNABLES,
@@ -30,7 +31,7 @@ USUARIOS_SISTEMA = ("Administrator", "Guest")
 # Datos de cada cuenta que solo ven y editan los roles de ROLES_DATOS_LABORALES.
 # Están en un DocType aparte (no en User) para que nadie más pueda leerlos, ni siquiera el propio empleado.
 DOCTYPE_LABORAL = "Datos Laborales"
-CAMPOS_LABORALES = ["posicion", "salario_anual", "horas_semanales", "coste_hora", "dias_vacaciones"]
+CAMPOS_LABORALES = ["posicion", "salario_anual", "horas_semanales", *CAMPOS_DIAS, "coste_hora", "dias_vacaciones"]
 
 # Días de vacaciones al año si no se indican otros (mismo valor que prototipo.vacaciones.CUPO_ANUAL)
 DIAS_VACACIONES_POR_DEFECTO = 23
@@ -80,11 +81,30 @@ def limpiar_datos(nombre, apellidos, telefono, rol, rol_actual=None):
 	return nombre, apellidos, telefono
 
 
-def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones=None):
+def leer_horas_dia(horas_dia):
+	"""[lunes, …, viernes] enviados por la SPA (lista o JSON), o None si no se enviaron o están todos
+	vacíos (entonces se usa el reparto por defecto, ver DatosLaborales.validar_jornada)."""
+	if horas_dia in (None, ""):
+		return None
+	horas_dia = frappe.parse_json(horas_dia)
+	if not isinstance(horas_dia, list) or len(horas_dia) != DIAS_SEMANA:
+		frappe.throw("La jornada debe tener las horas de lunes a viernes.")
+	horas_dia = [flt(h) for h in horas_dia]
+	return horas_dia if any(horas_dia) else None
+
+
+def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones=None, horas_dia=None):
 	"""Crea o actualiza los datos laborales de una cuenta. Todos a None significa que no se enviaron
 	(la SPA solo los envía a quien puede verlos), y entonces no se tocan. Sin días de vacaciones, los
-	de siempre (DIAS_VACACIONES_POR_DEFECTO)."""
-	if posicion is None and salario_anual is None and horas_semanales is None and dias_vacaciones is None:
+	de siempre (DIAS_VACACIONES_POR_DEFECTO). Sin jornada de cada día, el reparto por defecto de las
+	horas semanales."""
+	if (
+		posicion is None
+		and salario_anual is None
+		and horas_semanales is None
+		and dias_vacaciones is None
+		and horas_dia is None
+	):
 		return
 	exigir_rol(*ROLES_DATOS_LABORALES)
 
@@ -92,6 +112,7 @@ def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, d
 	salario_anual = flt(salario_anual) or None
 	horas_semanales = flt(horas_semanales) or None
 	dias_vacaciones = DIAS_VACACIONES_POR_DEFECTO if dias_vacaciones in (None, "") else cint(dias_vacaciones)
+	horas_dia = leer_horas_dia(horas_dia) if horas_semanales else None
 	if salario_anual is not None and salario_anual < 0:
 		frappe.throw("El salario no puede ser negativo.")
 	if horas_semanales is not None and not 0 < horas_semanales <= 168:
@@ -110,6 +131,9 @@ def guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, d
 	doc.salario_anual = salario_anual
 	doc.horas_semanales = horas_semanales
 	doc.dias_vacaciones = dias_vacaciones
+	# Sin jornada (o sin horas semanales) se vacían los días y validate pone el reparto por defecto
+	for campo, horas in zip(CAMPOS_DIAS, horas_dia or [None] * DIAS_SEMANA):
+		doc.set(campo, horas)
 	doc.save(ignore_permissions=True)
 
 
@@ -159,6 +183,7 @@ def crear_empleado(
 	salario_anual=None,
 	horas_semanales=None,
 	dias_vacaciones=None,
+	horas_dia=None,
 ):
 	"""Crea una cuenta con el rol elegido. Solo para CEO y Administración.
 	Los datos laborales son opcionales y solo los pueden enviar los roles de ROLES_DATOS_LABORALES."""
@@ -188,7 +213,7 @@ def crear_empleado(
 		}
 	)
 	usuario.insert(ignore_permissions=True)
-	guardar_datos_laborales(usuario.name, posicion, salario_anual, horas_semanales, dias_vacaciones)
+	guardar_datos_laborales(usuario.name, posicion, salario_anual, horas_semanales, dias_vacaciones, horas_dia)
 
 	return {"name": usuario.name}
 
@@ -206,6 +231,7 @@ def modificar_empleado(
 	salario_anual=None,
 	horas_semanales=None,
 	dias_vacaciones=None,
+	horas_dia=None,
 ):
 	"""Modifica los datos, el rol, el estado y, opcionalmente, la contraseña y los datos laborales
 	de una cuenta. Solo para CEO y Administración."""
@@ -230,7 +256,7 @@ def modificar_empleado(
 			doc.append("roles", {"role": r})
 
 	doc.save(ignore_permissions=True)
-	guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones)
+	guardar_datos_laborales(usuario, posicion, salario_anual, horas_semanales, dias_vacaciones, horas_dia)
 
 
 @frappe.whitelist(methods=["POST"])

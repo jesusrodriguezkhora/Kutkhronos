@@ -1,15 +1,16 @@
+import calendar
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import flt, get_fullname, getdate, today
+from frappe.utils import cint, flt, get_fullname, getdate, today
 
-from prototipo.planificacion.festivos import festivos_detalle, nombre_lista
+from prototipo.planificacion.festivos import festivos_detalle, festivos_entre, nombre_lista
 from prototipo.planificacion.semanas import (
 	DIAS_SEMANA,
 	dias_de_semana,
 	es_pasada,
 	horas_maximas,
-	jornada_diaria,
+	indices_laborables,
 	lunes_de,
 	plantilla,
 )
@@ -18,7 +19,7 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTOS,
 	ESTADOS_PLANIFICABLES,
 )
-from prototipo.roles import ROL_ADMINISTRACION, ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.roles import ROL_ADMINISTRACION, ROLES_APP, ROLES_GESTION, exigir_rol, tiene_rol
 
 MESES = (
 	"enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -113,8 +114,9 @@ def celdas_de(doc, filtro=None):
 
 @frappe.whitelist()
 def semanas_del_mes(anio, mes):
-	"""Semanas de un mes: las que tienen su lunes en ese mes. Solo para los roles de gestión."""
-	exigir_rol(*ROLES_GESTION)
+	"""Semanas de un mes: las que tienen su lunes en ese mes. Para todos los roles de la aplicación
+	(los empleados ven la planificación en modo lectura)."""
+	exigir_rol(*ROLES_APP)
 	anio, mes = int(anio), int(mes)
 	if not 1 <= mes <= 12:
 		frappe.throw("Mes no válido.")
@@ -133,18 +135,20 @@ def semanas_del_mes(anio, mes):
 
 @frappe.whitelist()
 def obtener_semana(lunes):
-	"""Todo lo necesario para pintar la tabla de una semana. Solo para los roles de gestión."""
-	exigir_rol(*ROLES_GESTION)
+	"""Todo lo necesario para pintar la tabla de una semana. La ven todos los roles de la aplicación;
+	solo la editan los de gestión (puede_editar)."""
+	exigir_rol(*ROLES_APP)
+	puede_editar = tiene_rol(*ROLES_GESTION)
 	lunes = comprobar_lunes(lunes)
 	info = info_semana(lunes)
 	doc = planificacion_de(lunes)
+	laborables = [i for i, d in enumerate(info["dias"]) if not d["festivo"]]
 
 	equipo = plantilla()
 	empleados = [
 		{
 			**e,
-			"maximo": horas_maximas(e["horas_semanales"], info["dias_laborables"]),
-			"jornada_diaria": jornada_diaria(e["horas_semanales"]),
+			"maximo": horas_maximas(e["horas_dia"], laborables),
 			"en_plantilla": True,
 		}
 		for e in equipo
@@ -157,8 +161,8 @@ def obtener_semana(lunes):
 				"usuario": usuario,
 				"nombre": get_fullname(usuario),
 				"horas_semanales": None,
+				"horas_dia": None,
 				"maximo": None,
-				"jornada_diaria": None,
 				"en_plantilla": False,
 			}
 		)
@@ -166,11 +170,14 @@ def obtener_semana(lunes):
 	return {
 		"semana": info,
 		"empleados": empleados,
-		"filas": filas_de_semana(doc, info["editable"]),
+		# Quien solo consulta ve únicamente los proyectos con horas, no todos los planificables
+		"filas": filas_de_semana(doc, info["editable"] and puede_editar),
 		"celdas": celdas_de(doc),
 		"conceptos": CONCEPTOS,
+		"puede_editar": puede_editar,
 		"puede_editar_vacaciones": tiene_rol(ROL_ADMINISTRACION),
-		"hay_semana_anterior": bool(planificacion_de(lunes - timedelta(days=7))),
+		"hay_semana_anterior": puede_editar and bool(planificacion_de(lunes - timedelta(days=7))),
+		"yo": frappe.session.user,
 		"modificado": doc.modified if doc else None,
 		"modificado_por": get_fullname(doc.modified_by) if doc else None,
 	}
@@ -284,3 +291,124 @@ def filas_de_semana(doc, editable):
 	if editable:
 		nombres |= set(frappe.get_all("Proyecto", filters=FILTRO_PLANIFICABLES, pluck="name"))
 	return datos_proyectos(sorted(nombres))
+
+
+# --- Resumen mensual y anual --------------------------------------------------
+
+def lunes_entre(inicio, fin):
+	"""Lunes de las semanas que empiezan entre dos fechas (ambas incluidas). Como en semanas_del_mes,
+	una semana es del mes de su lunes."""
+	lunes = inicio + timedelta(days=(7 - inicio.weekday()) % 7)
+	resultado = []
+	while lunes <= fin:
+		resultado.append(lunes)
+		lunes += timedelta(days=7)
+	return resultado
+
+
+def etiqueta_corta(lunes):
+	"""'7-11 dic' o '29 sep-3 oct'."""
+	viernes = lunes + timedelta(days=DIAS_SEMANA - 1)
+	if lunes.month == viernes.month:
+		return f"{lunes.day}-{viernes.day} {MESES[lunes.month - 1][:3]}"
+	return f"{lunes.day} {MESES[lunes.month - 1][:3]}-{viernes.day} {MESES[viernes.month - 1][:3]}"
+
+
+@frappe.whitelist()
+def resumen_horas(anio, mes=None):
+	"""Horas planificadas frente a las disponibles de cada persona en un mes (una columna por semana:
+	las que tienen su lunes en el mes) o en un año (una columna por mes). Para todos los roles de la
+	aplicación, en modo lectura.
+
+	- columnas: [{clave, etiqueta, lunes}] (mes) o [{clave, etiqueta, mes}] (año)
+	- personas: [{usuario, nombre, horas_semanales, horas_dia, en_plantilla}]
+	- celdas: {usuario: {clave: {planificado, capacidad}}}
+	- totales: {usuario: {planificado, capacidad, conceptos: {concepto: horas}}}
+	- conceptos: los conceptos del desglose, en orden (Proyecto, Comercial, Interno, Formación, Vacaciones)
+
+	La capacidad de una semana es la suma de la jornada de sus días laborables (sin festivos), con la
+	jornada que cada persona tiene hoy en sus datos laborales."""
+	exigir_rol(*ROLES_APP)
+	anio = cint(anio)
+	mes = cint(mes) or None
+	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):
+		frappe.throw("Periodo no válido.")
+
+	if mes:
+		inicio, fin = date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
+	else:
+		inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
+	semanas = lunes_entre(inicio, fin)
+	if mes:
+		columnas = [{"clave": str(l), "etiqueta": etiqueta_corta(l), "lunes": l} for l in semanas]
+		columna_de = {l: str(l) for l in semanas}
+	else:
+		columnas = [{"clave": str(m), "etiqueta": MESES[m - 1], "mes": m} for m in range(1, 13)]
+		columna_de = {l: str(l.month) for l in semanas}
+
+	celdas = {}
+	totales = {}
+
+	def sumar(usuario, clave, campo, horas):
+		celda = celdas.setdefault(usuario, {}).setdefault(clave, {"planificado": 0, "capacidad": 0})
+		celda[campo] += horas
+		total = totales.setdefault(usuario, {"planificado": 0, "capacidad": 0, "conceptos": {}})
+		total[campo] += horas
+
+	# Capacidad: la jornada de cada día laborable de cada semana
+	equipo = plantilla()
+	festivos = festivos_entre(semanas[0], semanas[-1] + timedelta(days=DIAS_SEMANA - 1)) if semanas else set()
+	laborables = {l: indices_laborables(l, festivos) for l in semanas}
+	for e in equipo:
+		for l in semanas:
+			sumar(e["usuario"], columna_de[l], "capacidad", horas_maximas(e["horas_dia"], laborables[l]))
+
+	# Planificado: todo lo de la tabla de planificación (proyectos, comercial, interno, formación y vacaciones)
+	planificado = (
+		frappe.db.sql(
+			"""select p.semana, a.empleado, a.concepto, sum(a.horas)
+			from `tabAsignacion Planificacion` a
+			join `tabPlanificacion Semana` p on p.name = a.parent
+			where a.parenttype = 'Planificacion Semana' and p.semana between %s and %s
+			group by p.semana, a.empleado, a.concepto""",
+			(semanas[0], semanas[-1]),
+		)
+		if semanas
+		else []
+	)
+	for semana, empleado, concepto, horas in planificado:
+		horas = flt(horas)
+		clave = columna_de.get(getdate(semana))
+		if not clave or not horas:
+			continue
+		sumar(empleado, clave, "planificado", horas)
+		conceptos = totales[empleado]["conceptos"]
+		conceptos[concepto] = conceptos.get(concepto, 0) + horas
+
+	personas = [
+		{
+			"usuario": e["usuario"],
+			"nombre": e["nombre"],
+			"horas_semanales": e["horas_semanales"],
+			"horas_dia": e["horas_dia"],
+			"en_plantilla": True,
+		}
+		for e in equipo
+	]
+	# Quien tenga horas planificadas en el periodo pero ya no esté en la plantilla
+	en_plantilla = {e["usuario"] for e in equipo}
+	for usuario in sorted(set(totales) - en_plantilla, key=lambda u: get_fullname(u).lower()):
+		personas.append(
+			{"usuario": usuario, "nombre": get_fullname(usuario), "horas_semanales": None, "horas_dia": None, "en_plantilla": False}
+		)
+
+	return {
+		"anio": anio,
+		"mes": mes,
+		"columnas": columnas,
+		"personas": personas,
+		"celdas": celdas,
+		"totales": totales,
+		"conceptos": [CONCEPTO_PROYECTO, *CONCEPTOS],
+		"yo": frappe.session.user,
+	}

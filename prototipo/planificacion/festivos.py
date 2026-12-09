@@ -8,11 +8,13 @@ Conjunto de datos: https://datos.madrid.es/dataset/300082-0-calendario_laboral
 """
 import csv
 import io
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import frappe
 import requests
 from frappe.utils import getdate, strip_html
+
+from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import TIPO_DIA_LIBRE
 
 URL_CALENDARIO = (
 	"https://datos.madrid.es/dataset/300082-0-calendario_laboral/resource/"
@@ -105,9 +107,27 @@ def importar_festivos_programado():
 		frappe.log_error(title="Importar festivos de Madrid")
 
 
+def dias_libres_extra(inicio, fin):
+	"""{fecha: descripción} de los días de lunes a viernes de las ventanas «Día libre extra» (p. ej., el
+	día de la empresa) entre dos fechas: no se trabajan y no gastan vacaciones."""
+	inicio, fin = getdate(inicio), getdate(fin)
+	resultado = {}
+	for v in frappe.get_all(
+		"Ventana Vacaciones",
+		filters={"tipo": TIPO_DIA_LIBRE, "fecha_inicio": ["<=", fin], "fecha_fin": [">=", inicio]},
+		fields=["nombre", "fecha_inicio", "fecha_fin"],
+	):
+		dia = max(getdate(v.fecha_inicio), inicio)
+		while dia <= min(getdate(v.fecha_fin), fin):
+			if dia.weekday() < 5:
+				resultado.setdefault(dia, f"{v.nombre} (día libre)")
+			dia += timedelta(days=1)
+	return resultado
+
+
 def festivos_detalle(inicio, fin):
 	"""[{fecha, descripcion}] de los festivos entre dos fechas, ambas incluidas, según las listas
-	"Festivos Madrid AAAA"."""
+	"Festivos Madrid AAAA", más los días libres extra de la empresa (ver dias_libres_extra)."""
 	filas = frappe.get_all(
 		"Holiday",
 		filters={
@@ -118,10 +138,10 @@ def festivos_detalle(inicio, fin):
 		fields=["holiday_date", "description"],
 		order_by="holiday_date asc",
 	)
-	return [
-		{"fecha": getdate(f.holiday_date), "descripcion": strip_html(f.description or "").strip()}
-		for f in filas
-	]
+	festivos = {getdate(f.holiday_date): strip_html(f.description or "").strip() for f in filas}
+	for fecha, descripcion in dias_libres_extra(inicio, fin).items():
+		festivos.setdefault(fecha, descripcion)
+	return [{"fecha": f, "descripcion": festivos[f]} for f in sorted(festivos)]
 
 
 def festivos_entre(inicio, fin):

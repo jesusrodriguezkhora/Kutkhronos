@@ -4,9 +4,9 @@
 export default function TarjetaKPI({ etiqueta, valor, detalle, icono: Icono, cargando = false, compacta = false }) {
   if (compacta) {
     return (
-      <div className="flex items-center gap-3 rounded-xl border border-salvia-900/10 bg-white px-4 py-2.5 shadow-sm">
+      <div className="flex items-center gap-3 rounded-xl border border-salvia-900/10 bg-white px-3 py-2 shadow-sm">
         {Icono && (
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-salvia-100 text-salvia-700">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-salvia-100 text-salvia-700">
             <Icono className="h-4 w-4" />
           </span>
         )}
@@ -17,27 +17,27 @@ export default function TarjetaKPI({ etiqueta, valor, detalle, icono: Icono, car
         {cargando ? (
           <div className="h-6 w-14 shrink-0 animate-pulse rounded-md bg-salvia-900/10" />
         ) : (
-          <p className="shrink-0 text-xl font-bold tracking-tight tabular-nums">{valor}</p>
+          <p className="shrink-0 text-lg font-bold tracking-tight tabular-nums">{valor}</p>
         )}
       </div>
     );
   }
   return (
-    <div className="rounded-xl border border-salvia-900/10 bg-white p-5 shadow-sm">
+    <div className="rounded-xl border border-salvia-900/10 bg-white px-4 py-3 shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-salvia-950/60">{etiqueta}</p>
+        <p className="text-[0.7rem] font-semibold uppercase leading-tight tracking-wider text-salvia-950/60">{etiqueta}</p>
         {Icono && (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-salvia-100 text-salvia-700">
-            <Icono className="h-5 w-5" />
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-salvia-100 text-salvia-700">
+            <Icono className="h-4 w-4" />
           </span>
         )}
       </div>
       {cargando ? (
-        <div className="mt-2 h-9 w-20 animate-pulse rounded-md bg-salvia-900/10" />
+        <div className="mt-1 h-7 w-16 animate-pulse rounded-md bg-salvia-900/10" />
       ) : (
-        <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{valor}</p>
+        <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">{valor}</p>
       )}
-      {detalle && <p className="mt-1 text-xs text-salvia-950/50">{detalle}</p>}
+      {detalle && <p className="mt-0.5 line-clamp-2 text-xs text-salvia-950/50" title={detalle}>{detalle}</p>}
     </div>
   );
 }
@@ -48,7 +48,7 @@ const COLUMNAS_XL = { 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "lg:grid-cols
 // Rejilla de tarjetas de KPI: se adapta al ancho (1 columna en móvil, hasta `columnas` en pantallas
 // grandes; por defecto 4)
 export function RejillaKPI({ columnas = 4, children }) {
-  return <div className={`grid gap-4 sm:grid-cols-2 ${COLUMNAS_XL[columnas] ?? COLUMNAS_XL[4]}`}>{children}</div>;
+  return <div className={`grid gap-3 sm:grid-cols-2 ${COLUMNAS_XL[columnas] ?? COLUMNAS_XL[4]}`}>{children}</div>;
 }
 
 // Rejilla de KPIs a partir de su declaración: [{ clave, etiqueta, icono, detalle, formato }].

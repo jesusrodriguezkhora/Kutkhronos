@@ -15,6 +15,13 @@ export const MESES = [
 // Formato de las horas: el común de la aplicación (lib/formato.js). 7.5 -> "7,50"; 0 o vacío -> ""
 export { formatearHoras, formatearTotalHoras } from "../lib/formato";
 
+// Horas en poco espacio, sin ceros a la derecha: 8.5 -> "8,5", 6 -> "6", 0 o vacío -> "0"
+const horasSinCeros = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 2 });
+export const horasCortas = (valor) => horasSinCeros.format(Number(valor) || 0);
+
+// Inicial de cada día de la semana laboral (lunes a viernes)
+export const INICIALES_DIAS = ["L", "M", "X", "J", "V"];
+
 // "AAAA-MM-DD" de una fecha local (sin pasar por UTC, que podría cambiar el día)
 export function aISO(fecha) {
   const mm = String(fecha.getMonth() + 1).padStart(2, "0");
@@ -56,7 +63,7 @@ export function indexarCeldas(celdas) {
       comentarios[fila] = { ...comentarios[fila], [c.empleado]: c.comentario };
     }
   }
-    return { indice, semanal, diario, comentarios };
+  return { indice, semanal, diario, comentarios };
 }
 
 // Horas de una persona en un concepto, sumando sus días

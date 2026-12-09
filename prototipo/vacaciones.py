@@ -17,7 +17,12 @@
   cualquiera (asignar_vacaciones). Nadie acepta, rechaza ni se pone sus propias vacaciones.
 - Una solicitud pendiente reserva sus días: no se pueden volver a pedir y cuentan para el saldo al
   pedir otras.
-- Solo cuentan los días laborables: ni fines de semana ni festivos (los de prototipo.planificacion.festivos).
+- Solo cuentan los días laborables: ni fines de semana ni festivos (los de prototipo.planificacion.festivos,
+  que incluyen los días libres extra de la empresa, como el Día Khora).
+- Ventanas (Ventana Vacaciones, las crean CEO y Administración): periodos recomendados y el cierre
+  obligatorio. De los días de un año, como mucho MAXIMO_FUERA_VENTANA pueden ir fuera de ellas (el
+  resto, dentro, cierre incluido). Se puede pedir más fuera, pero se avisa (aviso_fuera_de_ventana).
+  Los años sin ninguna ventana no tienen esta regla.
 """
 from collections import Counter
 from datetime import date, timedelta
@@ -28,18 +33,32 @@ from frappe.utils import cint, escape_html, flt, get_fullname, getdate, now_date
 from prototipo.correo import enviar_correo
 from prototipo.hooks import app_title
 from prototipo.planificacion.festivos import festivos_entre, nombre_lista
-from prototipo.planificacion.semanas import ROLES_PLANTILLA, horas_maximas, jornada_diaria, lunes_de
-from prototipo.planificacion.semanas import dias_laborables as laborables_de_semana
+from prototipo.planificacion.semanas import (
+	CAMPOS_DIAS,
+	ROLES_PLANTILLA,
+	horas_maximas,
+	horas_por_dia,
+	indices_laborables,
+	jornada_del_dia,
+	lunes_de,
+)
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_VACACIONES,
 	FLAG_VACACIONES_ACEPTADAS,
 )
+from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import TIPO_CIERRE, TIPOS_EN_VENTANA
 
 CUPO_ANUAL = 23
 # Primer año con cómputo de vacaciones: lo anterior lo llevaba Administración a mano
 ANIO_INICIO = 2027
 # Los días que sobran de un año se gastan hasta el final de este mes del año siguiente
 MES_ATRASADOS = 1
+# De los días de vacaciones de un año, como mucho estos pueden ir fuera de las ventanas (de libre
+# elección); el resto se cogen dentro de las ventanas o en el cierre
+MAXIMO_FUERA_VENTANA = 5
+# Posiciones (Datos Laborales) sin ese límite: las prácticas y becas no tienen vacaciones como tal; se
+# les pide que se ajusten a las ventanas, pero no se les avisa por cogerlas fuera. El cierre sí les aplica.
+POSICIONES_SIN_LIMITE_FUERA = ("Beca", "Prácticas")
 
 ESTADO_PENDIENTE = "Pendiente"
 ESTADO_ACEPTADA = "Aceptada"
@@ -99,7 +118,8 @@ def texto_dias(n):
 
 def personas():
 	"""Quién tiene vacaciones: las cuentas activas de empleado o de coordinación, ordenadas por nombre.
-	[{usuario, nombre, horas_semanales (None si no tiene), dias_vacaciones}]"""
+	[{usuario, nombre, posicion, horas_semanales (None si no tiene), horas_dia (lunes a viernes),
+	dias_vacaciones}]"""
 	usuarios = frappe.get_all(
 		"Has Role",
 		filters={"role": ["in", ROLES_PLANTILLA], "parenttype": "User"},
@@ -118,7 +138,7 @@ def personas():
 		for d in frappe.get_all(
 			"Datos Laborales",
 			filters={"usuario": ["in", [u.name for u in activos] or [""]]},
-			fields=["usuario", "horas_semanales", "dias_vacaciones"],
+			fields=["usuario", "posicion", "horas_semanales", "dias_vacaciones", *CAMPOS_DIAS],
 		)
 	}
 	resultado = []
@@ -128,7 +148,9 @@ def personas():
 			{
 				"usuario": u.name,
 				"nombre": u.full_name or u.name,
+				"posicion": d.posicion if d else None,
 				"horas_semanales": (flt(d.horas_semanales) or None) if d else None,
+				"horas_dia": horas_por_dia(d) if d else None,
 				"dias_vacaciones": cint(d.dias_vacaciones) if d and d.dias_vacaciones is not None else CUPO_ANUAL,
 			}
 		)
@@ -212,6 +234,94 @@ def cupos_de(empleados):
 	return {e: (base.get(e, CUPO_ANUAL), por_anio.get(e, {})) for e in empleados}
 
 
+# --- Ventanas -----------------------------------------------------------------
+
+CAMPOS_VENTANA = ["name", "nombre", "tipo", "fecha_inicio", "fecha_fin", "nota"]
+
+
+def ventanas(inicio=None, fin=None, tipos=None):
+	"""Ventanas (de cualquier tipo, o de los indicados) que tocan algún día entre dos fechas, por fecha."""
+	filtros = {}
+	if inicio and fin:
+		filtros["fecha_inicio"] = ["<=", fin]
+		filtros["fecha_fin"] = [">=", inicio]
+	if tipos:
+		filtros["tipo"] = ["in", list(tipos)]
+	return frappe.get_all(
+		"Ventana Vacaciones", filters=filtros, fields=CAMPOS_VENTANA, order_by="fecha_inicio asc, nombre asc"
+	)
+
+
+def mapa_ventanas(anio):
+	"""{fecha: tipo} de los días de un año que caen en una ventana o en el cierre (si se solapan, manda
+	el cierre). Vacío si ese año no tiene ventanas."""
+	inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
+	resultado = {}
+	for v in ventanas(inicio, fin, TIPOS_EN_VENTANA):
+		d = max(getdate(v.fecha_inicio), inicio)
+		while d <= min(getdate(v.fecha_fin), fin):
+			if resultado.get(d) != TIPO_CIERRE:
+				resultado[d] = v.tipo
+			d += timedelta(days=1)
+	return resultado
+
+
+def sin_limite_fuera(posicion):
+	"""Prácticas y becas: no tienen límite de días fuera de ventana (ver POSICIONES_SIN_LIMITE_FUERA)."""
+	return posicion in POSICIONES_SIN_LIMITE_FUERA
+
+
+def cuenta_ventanas(fechas, anio, mapa, dias_cierre, posicion=None):
+	"""Cómo reparte una persona sus días de vacaciones de un año (aceptados y pendientes) entre las
+	ventanas: {activas, en_ventana, fuera, maximo_fuera (None si no tiene límite), cierre, cierre_cogidos}."""
+	del_anio = [d for d in fechas if d.year == anio]
+	return {
+		"activas": bool(mapa),
+		"en_ventana": sum(1 for d in del_anio if d in mapa),
+		"fuera": sum(1 for d in del_anio if d not in mapa) if mapa else 0,
+		"maximo_fuera": None if sin_limite_fuera(posicion) else MAXIMO_FUERA_VENTANA,
+		"cierre": len(dias_cierre),
+		"cierre_cogidos": sum(1 for d in del_anio if d in dias_cierre),
+	}
+
+
+def dias_de_cierre(anio, mapa):
+	"""Días laborables del cierre obligatorio de un año."""
+	cierre = sorted(d for d, tipo in mapa.items() if tipo == TIPO_CIERRE)
+	if not cierre:
+		return set()
+	return set(dias_laborables(cierre[0], cierre[-1])) & set(cierre)
+
+
+def aviso_fuera_de_ventana(empleado, inicio, fin, sujeto="tendrás", final=": coméntalo con tu coordinador/a."):
+	"""Aviso si, con las vacaciones de inicio a fin (ya guardadas, pendientes o aceptadas), la persona
+	pasa de MAXIMO_FUERA_VENTANA días fuera de las ventanas en algún año. None si no (ni para prácticas
+	y becas, que no tienen ese límite)."""
+	quien = persona(empleado)
+	if quien and sin_limite_fuera(quien["posicion"]):
+		return None
+	dias = dias_laborables(inicio, fin)
+	avisos = []
+	for anio in sorted({d.year for d in dias}):
+		mapa = mapa_ventanas(anio)
+		if not mapa:
+			continue
+		nuevos = [d for d in dias if d.year == anio and d not in mapa]
+		if not nuevos:
+			continue
+		desde, hasta = date(anio, 1, 1), date(anio, 12, 31)
+		todos = set(vacaciones_aceptadas([empleado], desde, hasta).get(empleado, set()))
+		todos |= set(dias_pendientes(solicitudes_pendientes([empleado], desde, hasta)).get(empleado, {}))
+		fuera = sum(1 for d in todos if d.year == anio and d not in mapa)
+		if fuera > MAXIMO_FUERA_VENTANA:
+			avisos.append(
+				f"{texto_dias(len(nuevos)).capitalize()} de estas vacaciones {'está' if len(nuevos) == 1 else 'están'} "
+				f"fuera de las ventanas de {anio}. Con ellas, {sujeto} {fuera} días fuera de ventana y lo máximo "
+				f"son {MAXIMO_FUERA_VENTANA}{final}"
+			)
+	return " ".join(avisos) or None
+
+
 # --- Saldo --------------------------------------------------------------------
 
 def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL):
@@ -255,7 +365,9 @@ def saldos(empleados, hoy=None):
 	- restantes: días del año que le quedan (sin contar las solicitudes pendientes).
 	- atrasados: días del año anterior que aún puede gastar; solo durante enero, después caducan.
 	- pendientes: días del año pedidos y aún sin aceptar.
-	- disponibles: restantes + atrasados (lo que puede gastar ahora mismo)."""
+	- disponibles: restantes + atrasados (lo que puede gastar ahora mismo).
+	- ventanas: cómo reparte los días del año (aceptados y pendientes) entre las ventanas y el cierre
+	  (ver cuenta_ventanas)."""
 	empleados = list(empleados)
 	if not empleados:
 		return {}
@@ -265,6 +377,9 @@ def saldos(empleados, hoy=None):
 	aceptadas = vacaciones_aceptadas(empleados, inicio, fin)
 	pendientes = dias_pendientes(solicitudes_pendientes(empleados, inicio, fin))
 	cupos = cupos_de(empleados)
+	posiciones = {p["usuario"]: p["posicion"] for p in personas()}
+	mapa = mapa_ventanas(anio)
+	cierre = dias_de_cierre(anio, mapa)
 
 	resultado = {}
 	for e in empleados:
@@ -281,6 +396,9 @@ def saldos(empleados, hoy=None):
 			"atrasados": atrasados,
 			"anio_atrasados": anio - 1,
 			"disponibles": del_anio["restantes"] + atrasados,
+			"ventanas": cuenta_ventanas(
+				aceptadas.get(e, set()) | set(pendientes.get(e, {})), anio, mapa, cierre, posiciones.get(e)
+			),
 		}
 	return resultado
 
@@ -401,8 +519,8 @@ def planificacion_de(lunes):
 
 def pasar_a_planificacion(quien, dias):
 	"""Añade los días de vacaciones a la planificación de sus semanas, con la jornada completa de la
-	persona. Devuelve avisos de las semanas en que, con ellas, supera su máximo de horas."""
-	jornada = jornada_diaria(quien["horas_semanales"])
+	persona ese día. Devuelve avisos de las semanas en que, con ellas, supera su máximo de horas."""
+	horas_dia = quien["horas_dia"]
 	empleado = quien["usuario"]
 	por_semana = {}
 	for d in dias:
@@ -412,7 +530,10 @@ def pasar_a_planificacion(quien, dias):
 	for lunes, dias_semana in sorted(por_semana.items()):
 		doc = planificacion_de(lunes)
 		for d in dias_semana:
-			doc.append("asignaciones", {"concepto": CONCEPTO_VACACIONES, "empleado": empleado, "fecha": d, "horas": jornada})
+			doc.append(
+				"asignaciones",
+				{"concepto": CONCEPTO_VACACIONES, "empleado": empleado, "fecha": d, "horas": jornada_del_dia(horas_dia, d)},
+			)
 		frappe.flags[FLAG_VACACIONES_ACEPTADAS] = True
 		try:
 			doc.save(ignore_permissions=True)
@@ -420,7 +541,7 @@ def pasar_a_planificacion(quien, dias):
 			frappe.flags[FLAG_VACACIONES_ACEPTADAS] = False
 
 		total = sum(a.horas for a in doc.asignaciones if a.empleado == empleado)
-		maximo = horas_maximas(quien["horas_semanales"], laborables_de_semana(lunes))
+		maximo = horas_maximas(horas_dia, indices_laborables(lunes))
 		if total > maximo + 1e-9:
 			avisos.append(
 				f"La semana del {fecha_texto(lunes, False)}, {quien['nombre']} queda con {total:g} h "
@@ -500,6 +621,9 @@ def asignar_vacaciones(empleado, fecha_inicio, fecha_fin):
 	comprobar_no_es_propia(empleado)
 	doc = crear_solicitud(empleado, fecha_inicio, fecha_fin, por_direccion=True)
 	resultado = aceptar_solicitud(doc.name, asignada=True)
+	aviso = aviso_fuera_de_ventana(empleado, fecha_inicio, fecha_fin, f"{get_fullname(empleado)} tiene", ".")
+	if aviso:
+		resultado["avisos"].insert(0, aviso)
 	s = saldo(empleado)
 	if s["disponibles"] < 0 and getdate(fecha_fin).year >= ANIO_INICIO:
 		resultado["avisos"].insert(
@@ -508,6 +632,88 @@ def asignar_vacaciones(empleado, fecha_inicio, fecha_fin):
 			f"corresponden en {s['anio']}.",
 		)
 	return resultado
+
+
+# --- Cierre obligatorio para todo el equipo -----------------------------------
+
+def tramos(dias):
+	"""Agrupa días laborables (ordenados) en tramos seguidos: dos días van en el mismo tramo si entre
+	ellos solo hay fines de semana o festivos. [(inicio, fin), ...]"""
+	resultado = []
+	if not dias:
+		return resultado
+	dias = sorted(dias)
+	laborables = dias_laborables(dias[0], dias[-1])
+	posicion = {d: i for i, d in enumerate(laborables)}
+	inicio = anterior = dias[0]
+	for d in dias[1:]:
+		if posicion[d] != posicion[anterior] + 1:
+			resultado.append((inicio, anterior))
+			inicio = d
+		anterior = d
+	resultado.append((inicio, anterior))
+	return resultado
+
+
+def estado_cierre(ventana):
+	"""Cómo está cada persona respecto a un cierre obligatorio: [{usuario, nombre, posicion, dias (del
+	cierre), ya (aceptados), pendientes (pedidos sin aceptar), a_poner (los que se le pondrían)}]."""
+	v = frappe.get_doc("Ventana Vacaciones", ventana)
+	if v.tipo != TIPO_CIERRE:
+		frappe.throw("Solo se puede aplicar a todo el equipo un cierre obligatorio.")
+	dias = dias_laborables(v.fecha_inicio, v.fecha_fin)
+	equipo = personas()
+	usuarios = [p["usuario"] for p in equipo]
+	aceptadas = vacaciones_aceptadas(usuarios, v.fecha_inicio, v.fecha_fin)
+	pedidas = dias_pendientes(solicitudes_pendientes(usuarios, v.fecha_inicio, v.fecha_fin))
+	resultado = []
+	for p in equipo:
+		ya = aceptadas.get(p["usuario"], set()) & set(dias)
+		pendientes = set(pedidas.get(p["usuario"], {})) & set(dias) - ya
+		resultado.append(
+			{
+				"usuario": p["usuario"],
+				"nombre": p["nombre"],
+				"posicion": p["posicion"],
+				"dias": len(dias),
+				"ya": len(ya),
+				"pendientes": len(pendientes),
+				"a_poner": [d for d in dias if d not in ya and d not in pendientes],
+			}
+		)
+	return {"ventana": v.as_dict(), "dias": dias, "personas": resultado}
+
+
+def aplicar_cierre(ventana, empleados):
+	"""Pone las vacaciones del cierre a las personas indicadas (las que quedan fuera, p. ej. por una
+	entrega inaplazable, simplemente no se eligen): quedan aceptadas y cada una recibe un correo. No se
+	tocan los días que ya tiene aceptados ni los que tiene pedidos (esos se revisan aparte). Nadie se
+	las pone a sí mismo. Devuelve {"personas": cuántas, "avisos": [...]}."""
+	estado = estado_cierre(ventana)
+	elegidas = set(empleados)
+	avisos = []
+	aplicadas = 0
+	for p in estado["personas"]:
+		if p["usuario"] not in elegidas or not p["a_poner"]:
+			continue
+		if p["usuario"] == frappe.session.user:
+			avisos.append("Tus vacaciones del cierre las tiene que poner otra persona (o pídelas tú).")
+			continue
+		punto = f"cierre_{aplicadas}_{len(avisos)}"
+		frappe.db.savepoint(punto)
+		try:
+			for inicio, fin in tramos(p["a_poner"]):
+				doc = crear_solicitud(p["usuario"], inicio, fin, por_direccion=True)
+				avisos += aceptar_solicitud(doc.name, asignada=True)["avisos"]
+			aplicadas += 1
+		except frappe.ValidationError as e:
+			frappe.db.rollback(save_point=punto)
+			avisos.append(f"{p['nombre']}: no se le ha podido poner el cierre ({e}).")
+		if p["pendientes"]:
+			avisos.append(
+				f"{p['nombre']} tiene pedidos {p['pendientes']} días del cierre sin aceptar: revisa su solicitud."
+			)
+	return {"personas": aplicadas, "avisos": avisos}
 
 
 # --- Correo -------------------------------------------------------------------

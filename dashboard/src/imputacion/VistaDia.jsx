@@ -30,11 +30,9 @@ export default function VistaDia({
   semana,
   filas,
   indice,
-  teletrabajo,
   diaElegido,
   onElegirDia,
   onCambiarCelda,
-  onCambiarTeletrabajo,
 }) {
   const [comentarioAbierto, setComentarioAbierto] = useState(null);
   const dias = semana.dias;
@@ -45,10 +43,6 @@ export default function VistaDia({
   const total = totales.porDia[fecha];
   const excede = total > MAXIMO_DIARIO + 1e-9;
   const bloqueo = motivoBloqueo(dia, semana.cerrada);
-
-  // Teletrabajo: mismas reglas que en escritorio (día editable con horas; si está marcado, se puede desmarcar)
-  const marcado = teletrabajo.includes(fecha);
-  const puedeTeletrabajo = dia.editable && (total > 0 || marcado);
 
   return (
     <div className="space-y-4">
@@ -81,28 +75,10 @@ export default function VistaDia({
         })}
       </div>
 
-      {/* Día elegido: título y teletrabajo */}
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">
-          {conMayuscula(dia.nombre)} {diaYMes(fecha)}
-        </h2>
-        {!dia.festivo && !dia.vacaciones && (
-          <label
-            className={`inline-flex items-center gap-2 text-sm ${
-              puedeTeletrabajo ? "text-salvia-950" : "text-salvia-950/40"
-            } ${marcado && !total ? "text-red-700" : ""}`}
-          >
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-salvia-900 disabled:cursor-not-allowed"
-              checked={marcado}
-              disabled={!puedeTeletrabajo}
-              onChange={(ev) => onCambiarTeletrabajo(fecha, ev.target.checked)}
-            />
-            Teletrabajo
-          </label>
-        )}
-      </div>
+      {/* Día elegido */}
+      <h2 className="text-lg font-semibold">
+        {conMayuscula(dia.nombre)} {diaYMes(fecha)}
+      </h2>
 
       {bloqueo && (
         <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm text-salvia-950/60">{bloqueo}</p>

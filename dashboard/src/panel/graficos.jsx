@@ -101,9 +101,9 @@ function LineaGlobo({ serie, valor }) {
 
 export function Indicador({ etiqueta, valor, detalle, children }) {
   return (
-    <div className="rounded-xl border border-salvia-900/10 bg-white p-5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-salvia-950/60">{etiqueta}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight">{valor}</p>
+    <div className="rounded-xl border border-salvia-900/10 bg-white px-4 py-3">
+      <p className="text-[0.7rem] font-semibold uppercase leading-tight tracking-wider text-salvia-950/60">{etiqueta}</p>
+      <p className="mt-1 text-2xl font-bold tracking-tight">{valor}</p>
       {detalle && <p className="mt-1 text-xs text-salvia-950/50">{detalle}</p>}
       {children}
     </div>

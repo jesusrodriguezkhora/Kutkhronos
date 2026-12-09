@@ -5,6 +5,7 @@ import CampoFecha from "../componentes/CampoFecha";
 import { ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { capitalizar, diasLaborables, periodoTexto, textoDias } from "./fechas";
+import { diasFueraDeVentana } from "./ventanas";
 
 const clases = ESTILOS.claro;
 
@@ -12,7 +13,22 @@ const clases = ESTILOS.claro;
 // Administración), para ponérselas directamente a otra persona (quedan aceptadas).
 // `inicial`: {empleado, inicio, fin} si viene del calendario. `personas`: a quién se le pueden poner
 // (todos menos uno mismo). `onHecho(lineas, tipo)`: mensaje que se muestra después en la página.
-export default function FormularioVacaciones({ asigna, inicial, personas, yo, hoy, anioInicio, festivos, onCerrar, onHecho }) {
+// `ventanas`: las ventanas de vacaciones; `saldoDe(usuario)`: el saldo de una persona (si se conoce),
+// para avisar antes de enviar si se pasa de los días fuera de ventana (se puede enviar igual).
+export default function FormularioVacaciones({
+  asigna,
+  inicial,
+  personas,
+  yo,
+  hoy,
+  anioInicio,
+  festivos,
+  ventanas = [],
+  maximoFuera,
+  saldoDe = () => null,
+  onCerrar,
+  onHecho,
+}) {
   const [empleado, setEmpleado] = useState(inicial?.empleado ?? (asigna ? "" : yo));
   const [inicio, setInicio] = useState(inicial?.inicio ?? "");
   const [fin, setFin] = useState(inicial?.fin ?? "");
@@ -28,6 +44,15 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
   const completo = empleado && inicio && fin && fin >= inicio;
   const dias = completo ? diasLaborables(inicio, fin, festivos).length : 0;
   const nombre = personas.find((p) => p.usuario === empleado)?.nombre;
+
+  // Días del periodo fuera de las ventanas y, si se conoce, cuántos tendría fuera ese año con ellos
+  const fuera = completo ? diasFueraDeVentana(inicio, fin, festivos, ventanas) : [];
+  const saldo = empleado ? saldoDe(empleado) : null;
+  const delAnioSaldo = saldo?.ventanas?.activas ? fuera.filter((d) => Number(d.slice(0, 4)) === saldo.anio).length : 0;
+  // Límite de esa persona: null en prácticas y becas (sin límite); si no se conoce su saldo, el general
+  const maximo = saldo?.ventanas ? saldo.ventanas.maximo_fuera : maximoFuera;
+  const totalFuera = delAnioSaldo && maximo != null ? saldo.ventanas.fuera + delAnioSaldo : null;
+  const sePasa = totalFuera != null && totalFuera > maximo;
 
   // Al elegir el primer día, el último pasa a ser el mismo si aún no hay uno válido: así se puede pedir
   // un solo día sin tocar «Hasta»
@@ -47,11 +72,13 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
         onHecho([`Vacaciones puestas a ${nombre} ${periodoTexto(inicio, fin)}. Se le ha avisado por correo.`, ...avisos], avisos.length ? "aviso" : "ok");
       } else {
         const r = await pedir.call({ fecha_inicio: inicio, fecha_fin: fin });
+        const avisos = r?.message?.avisos ?? [];
         onHecho(
           [
             `Has pedido vacaciones ${periodoTexto(inicio, fin)} (${textoDias(r?.message?.dias ?? dias)} laborables). Te llegará un correo cuando las revisen.`,
+            ...avisos,
           ],
-          "ok"
+          avisos.length ? "aviso" : "ok"
         );
       }
       onCerrar();
@@ -110,6 +137,23 @@ export default function FormularioVacaciones({ asigna, inicial, personas, yo, ho
               </span>
             )}
           </p>
+
+          {fuera.length > 0 && (
+            <p
+              className={`rounded-lg border-l-4 px-3 py-2 ${
+                sePasa ? "border-amber-400 bg-amber-50 text-amber-900" : "border-sky-300 bg-sky-50 text-sky-900"
+              }`}
+            >
+              {fuera.length === dias ? "Todos estos días están" : `${textoDias(fuera.length)} de estos están`} fuera de las
+              ventanas de vacaciones.
+              {totalFuera != null &&
+                ` Con ${fuera.length === 1 ? "él" : "ellos"}, ${asigna ? `${nombre} tendría` : "tendrías"} ${totalFuera} de ${maximo} días de libre elección en ${saldo.anio}.`}
+              {sePasa &&
+                (asigna
+                  ? " Se pasa del máximo: puedes ponérselas igualmente."
+                  : " Te pasas del máximo: puedes pedirlas igualmente, pero coméntalo antes con tu coordinador/a.")}
+            </p>
+          )}
 
           {noCuentan && (
             <p className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-amber-900">

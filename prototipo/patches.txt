@@ -13,3 +13,4 @@ prototipo.patches.objetivo_2026
 prototipo.patches.crear_subtipos_subvencion
 prototipo.patches.rellenar_iva_proyectos
 prototipo.patches.clientes_en_mayusculas
+prototipo.patches.rellenar_jornada_por_dia

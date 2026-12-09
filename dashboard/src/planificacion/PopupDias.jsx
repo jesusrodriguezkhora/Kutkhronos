@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Modal from "../componentes/Modal";
 import CampoHoras from "./CampoHoras";
-import { esMediaHora, formatearHoras, formatearTotalHoras, sumarDias } from "./calculo";
+import { INICIALES_DIAS, esMediaHora, formatearHoras, formatearTotalHoras, horasCortas, sumarDias } from "./calculo";
 
 // "2026-11-10" -> "10/11"
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
@@ -26,22 +26,24 @@ export default function PopupDias({
   onCerrar,
 }) {
   const [borrador, setBorrador] = useState(() => ({ ...valores }));
-  const jornada = empleado.jornada_diaria;
+  // Jornada de cada día (lunes a viernes) de la persona; null si no está en la plantilla
+  const jornadaDe = (i) => (empleado.horas_dia ? Number(empleado.horas_dia[i]) || 0 : null);
   const porDias = concepto === CONCEPTO_VACACIONES;
 
-  const excedeJornada = (horas) => jornada != null && horas > jornada + 1e-9;
-  const invalido = dias.some((d) => {
+  const excedeJornada = (horas, i) => jornadaDe(i) != null && horas > jornadaDe(i) + 1e-9;
+  const invalido = dias.some((d, i) => {
     const horas = borrador[d.fecha] || 0;
     if (porDias) return false;
-    return horas < 0 || !esMediaHora(horas) || excedeJornada(horas);
+    return horas < 0 || !esMediaHora(horas) || excedeJornada(horas, i);
   });
   const hayCambios = JSON.stringify(sinVacios(borrador)) !== JSON.stringify(sinVacios(valores));
 
   return (
     <Modal titulo={concepto} subtitulo={empleado.nombre} onCerrar={onCerrar} ancho="max-w-md">
       <ul className="divide-y divide-salvia-900/10 px-6 py-2">
-        {dias.map((d) => {
+        {dias.map((d, i) => {
           const horas = borrador[d.fecha] || 0;
+          const jornada = jornadaDe(i);
 
           let contenido;
           if (d.festivo) {
@@ -58,7 +60,7 @@ export default function PopupDias({
                   type="checkbox"
                   className="h-5 w-5 accent-salvia-900 disabled:cursor-not-allowed"
                   checked={horas > 0}
-                  disabled={!editable || jornada == null}
+                  disabled={!editable || !jornada}
                   onChange={(e) => setBorrador((b) => ({ ...b, [d.fecha]: e.target.checked ? jornada : 0 }))}
                   aria-label={`Vacaciones el ${d.nombre}`}
                 />
@@ -67,7 +69,7 @@ export default function PopupDias({
           } else if (editable) {
             contenido = (
               <div className="flex items-center gap-2">
-                {excedeJornada(horas) && <span className="text-xs text-red-700">Más que la jornada</span>}
+                {excedeJornada(horas, i) && <span className="text-xs text-red-700">Más que la jornada</span>}
                 <CampoHoras
                   valor={horas}
                   onChange={(v) => setBorrador((b) => ({ ...b, [d.fecha]: v }))}
@@ -97,7 +99,7 @@ export default function PopupDias({
         <p className="text-xs text-salvia-950/60">
           Total: <span className="font-semibold text-salvia-950">{formatearTotalHoras(sumarDias(borrador))} h</span>
           {porDias && ` (${Object.values(borrador).filter(Boolean).length} días)`}
-          {jornada != null && ` · Jornada diaria: ${formatearHoras(jornada)} h`}
+          {empleado.horas_dia && ` · Jornada: ${empleado.horas_dia.map((h, i) => `${INICIALES_DIAS[i]} ${horasCortas(h)}`).join(" · ")}`}
         </p>
 
         {editable ? (

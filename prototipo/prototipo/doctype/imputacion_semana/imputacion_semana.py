@@ -27,10 +27,6 @@ def celdas(doc):
 	return {clave(l): flt(l.horas) for l in doc.lineas} if doc else {}
 
 
-def dias_teletrabajo(doc):
-	return {getdate(t.fecha) for t in doc.teletrabajo} if doc else set()
-
-
 def horas(valor):
 	"""12.0 -> "12", 7.5 -> "7,5" (para los mensajes)."""
 	return f"{flt(valor):g}".replace(".", ",")
@@ -94,16 +90,15 @@ class ImputacionSemana(Document):
 		ahora = celdas(self)
 		previas = celdas(antes)
 		cambiadas = {k for k in set(previas) | set(ahora) if previas.get(k) != ahora.get(k)}
-		teletrabajo = dias_teletrabajo(self)
-		# Días tocados: los de las horas que cambian y los de teletrabajo que se marcan o desmarcan
-		dias_cambiados = {f for _, _, f in cambiadas} | (teletrabajo ^ dias_teletrabajo(antes))
+		# Días tocados: los de las horas que cambian. El teletrabajo ya no se marca desde la SPA: los
+		# días marcados antes se conservan (histórico) y no se validan.
+		dias_cambiados = {f for _, _, f in cambiadas}
 
 		if frappe.flags.in_patch:
 			return
 		self.validar_dias_editables(dias_cambiados)
 		self.validar_proyectos(cambiadas, ahora)
 		self.validar_maximo_diario(dias_cambiados, ahora)
-		self.validar_teletrabajo(dias_cambiados & teletrabajo, ahora)
 
 	# --- Fase 1: dejar los datos en forma ---
 
@@ -202,16 +197,6 @@ class ImputacionSemana(Document):
 		if excedidos:
 			frappe.throw(
 				"\n".join(f"El {dia(f)} suma {horas(por_dia[f])} h: el máximo es {MAXIMO_DIARIO} h al día." for f in excedidos)
-			)
-
-	def validar_teletrabajo(self, dias, ahora):
-		"""El teletrabajo solo se marca en días con horas imputadas (festivos y vacaciones ya los
-		descarta validar_dias_editables)."""
-		con_horas = {f for (_, _, f), h in ahora.items() if h}
-		sin_horas = sorted(dias - con_horas)
-		if sin_horas:
-			frappe.throw(
-				f"El {', '.join(dia(d) for d in sin_horas)} está marcado como teletrabajo pero no tiene horas imputadas."
 			)
 
 	# --- Después de guardar o borrar ---

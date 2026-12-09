@@ -19,9 +19,9 @@ import { useEsMovil } from "../hooks/useEsMovil";
 
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
-// indice: {fila: {fecha: horas}}; teletrabajo: días marcados; anadidos: proyectos añadidos con el buscador
+// indice: {fila: {fecha: horas}}; anadidos: proyectos añadidos con el buscador
 function estadoInicial(info) {
-  return { indice: indexarCeldas(info.celdas), teletrabajo: [...info.teletrabajo].sort(), anadidos: [] };
+  return { indice: indexarCeldas(info.celdas), anadidos: [] };
 }
 
 // Fila añadida con el buscador: un proyecto o una de las filas fijas (Formación, Comercial, Interno)
@@ -56,7 +56,7 @@ function resumen(filas, estado) {
   const celdas = aplanar(filas, estado.indice)
     .map((c) => `${c.concepto}|${c.proyecto ?? ""}|${c.fecha}|${c.horas}`)
     .sort();
-  return JSON.stringify([celdas, [...estado.teletrabajo].sort()]);
+  return JSON.stringify(celdas);
 }
 
 // Pie bajo la tabla, como en planificación: estado de la semana y botones
@@ -123,16 +123,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
   const cambiarCelda = (fila, fecha, horas) =>
     setEstado((e) => ({ ...e, indice: { ...e.indice, [fila]: { ...e.indice[fila], [fecha]: horas } } }));
 
-  const cambiarTeletrabajo = (fecha, marcado) =>
-    setEstado((e) => ({
-      ...e,
-      teletrabajo: marcado ? [...e.teletrabajo, fecha].sort() : e.teletrabajo.filter((f) => f !== fecha),
-    }));
-
   const anadirProyecto = (proyecto) => setEstado((e) => ({ ...e, anadidos: [...e.anadidos, proyecto] }));
-
-  // Horas imputadas en un día (sin vacaciones)
-  const imputadoEl = (fecha) => filas.reduce((total, f) => total + (estado.indice[f.clave]?.[fecha] || 0), 0);
 
   // --- Lo que impide guardar (el servidor lo vuelve a comprobar) ---
 
@@ -141,14 +132,12 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
     Object.values(porDia).some((h) => h < 0 || !esMediaHora(h))
   );
   const diasExcedidos = semana.dias.filter((d) => totales.porDia[d.fecha] > MAXIMO_DIARIO + 1e-9);
-  const teletrabajoSinHoras = estado.teletrabajo.filter((fecha) => !imputadoEl(fecha));
 
   let motivoNoGuardar;
   if (horasInvalidas) motivoNoGuardar = "Hay horas que no son medias horas";
   else if (diasExcedidos.length) motivoNoGuardar = `Hay días con más de ${MAXIMO_DIARIO} h`;
-  else if (teletrabajoSinHoras.length) motivoNoGuardar = "Hay días con teletrabajo y sin horas";
 
-  // --- Celdas y casillas ---
+  // --- Celdas ---
 
   const renderCelda = (fila, dia, horas) =>
     dia.editable ? (
@@ -162,30 +151,6 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
       formatearHoras(horas)
     );
 
-  const renderTeletrabajo = (dia) => {
-    const marcado = estado.teletrabajo.includes(dia.fecha);
-    const sinHoras = !imputadoEl(dia.fecha);
-    // Se marca en días editables con horas; si ya está marcado, siempre se puede desmarcar
-    const activo = dia.editable && (!sinHoras || marcado);
-    return (
-      <label
-        className={`inline-flex items-center gap-1.5 ${
-          activo ? "cursor-pointer text-salvia-200" : "text-salvia-200/50"
-        } ${marcado && sinHoras ? "text-red-300" : ""}`}
-        title={dia.editable && sinHoras && !marcado ? "Carga horas este día para marcar teletrabajo" : undefined}
-      >
-        <input
-          type="checkbox"
-          className="h-4 w-4 accent-salvia disabled:cursor-not-allowed"
-          checked={marcado}
-          disabled={!activo}
-          onChange={(ev) => cambiarTeletrabajo(dia.fecha, ev.target.checked)}
-        />
-        Teletrabajo
-      </label>
-    );
-  };
-
   // --- Acciones ---
 
   const guardar = async () => {
@@ -194,7 +159,6 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
       const respuesta = await llamarGuardar({
         lunes,
         celdas: aplanar(filas, estado.indice),
-        teletrabajo: estado.teletrabajo,
       });
       onGuardado(respuesta.message);
     } catch (err) {
@@ -214,20 +178,16 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
           semana={semana}
           filas={filas}
           indice={indice}
-          teletrabajo={estado.teletrabajo}
           diaElegido={diaMovil}
           onElegirDia={onElegirDiaMovil}
           onCambiarCelda={cambiarCelda}
-          onCambiarTeletrabajo={cambiarTeletrabajo}
         />
       ) : (
         <TablaImputacion
           filas={filas}
           dias={semana.dias}
           indice={indice}
-          teletrabajo={estado.teletrabajo}
           renderCelda={renderCelda}
-          renderTeletrabajo={renderTeletrabajo}
         />
       )}
 
@@ -243,12 +203,6 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
       {diasExcedidos.length > 0 && (
         <p className="text-sm text-red-700">
           Más de {MAXIMO_DIARIO} h: {diasExcedidos.map((d) => `${d.nombre} ${diaYMes(d.fecha)}`).join(", ")}.
-        </p>
-      )}
-      {teletrabajoSinHoras.length > 0 && (
-        <p className="text-sm text-red-700">
-          Teletrabajo sin horas: {teletrabajoSinHoras.map(diaYMes).join(", ")}. Carga horas o desmarca el
-          teletrabajo.
         </p>
       )}
       {error && (

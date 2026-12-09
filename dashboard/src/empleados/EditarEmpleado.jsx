@@ -3,7 +3,7 @@ import { useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { CamposLaborales, Campo, Copiable, SelectorRol } from "./campos";
-import { clases, generarContrasena, laboralesIniciales } from "./formulario";
+import { clases, errorJornada, generarContrasena, laboralesIniciales, laboralesParaEnviar } from "./formulario";
 
 function datosIniciales(empleado) {
   return {
@@ -31,7 +31,7 @@ export default function EditarEmpleado({ empleado, roles, veLaborales, onCerrar,
   const cambiar = (campo, valor) => setDatos((d) => ({ ...d, [campo]: valor }));
 
   const hayCambios = JSON.stringify(datos) !== JSON.stringify(inicial);
-  const puedeGuardar = !loading && hayCambios && datos.nombre.trim();
+  const puedeGuardar = !loading && hayCambios && datos.nombre.trim() && !(veLaborales && errorJornada(datos));
 
   const cerrar = () => {
     if (hayCambios && !window.confirm("Hay cambios sin guardar. ¿Descartarlos?")) {
@@ -58,12 +58,7 @@ export default function EditarEmpleado({ empleado, roles, veLaborales, onCerrar,
         activo: datos.activo ? 1 : 0,
         password: datos.password || null,
         // Solo quien puede verlos los envía; si no, el servidor rechazaría la petición
-        ...(veLaborales && {
-          posicion: datos.posicion,
-          salario_anual: datos.salario_anual,
-          horas_semanales: datos.horas_semanales,
-          dias_vacaciones: datos.dias_vacaciones,
-        }),
+        ...(veLaborales && laboralesParaEnviar(datos)),
       });
       onGuardado();
       if (datos.password) {

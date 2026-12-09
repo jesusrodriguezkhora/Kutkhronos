@@ -1,14 +1,21 @@
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { RejillaKPIs } from "../componentes/TarjetaKPI";
 import EstadoVacio from "../componentes/EstadoVacio";
-import { IconoCarpeta, IconoDocumento, IconoPlanificacion } from "../componentes/Iconos";
+import { IconoCarpeta, IconoDocumento, IconoPlanificacion, IconoReloj } from "../componentes/Iconos";
 import { mensajeDeError } from "../lib/errores";
-import { formatearEntero, formatearFecha } from "../lib/formato";
+import { formatearEntero, formatearFecha, formatearNumero, formatearTotalHoras } from "../lib/formato";
 import PlantillaDashboard, { BloqueDashboard } from "./PlantillaDashboard";
 
 // KPIs del dashboard de los empleados, en orden. `clave` es la del diccionario `kpis` que devuelve
 // prototipo.api.dashboard.obtener_dashboard_general: para un KPI nuevo, calcularlo allí y añadirlo aquí.
 const KPIS = [
+  {
+    clave: "horas_semana",
+    etiqueta: "Tus horas planificadas esta semana",
+    icono: IconoReloj,
+    detalle: "Lo que te han asignado en Planificación de horas",
+    formato: (h) => `${formatearTotalHoras(h)} h`,
+  },
   {
     clave: "proyectos_trabajados",
     etiqueta: "Proyectos en los que has participado",
@@ -42,6 +49,14 @@ function detalleVacaciones(saldo) {
   ];
   if (saldo.pendientes) partes.push(`${formatearEntero(saldo.pendientes)} pedidos sin aceptar`);
   return partes.join(" · ");
+}
+
+// Detalle del KPI de horas: su máximo de la semana y su jornada de cada día
+const DIAS = ["L", "M", "X", "J", "V"];
+function detalleSemana(semana) {
+  if (!semana) return undefined;
+  const jornada = semana.horas_dia.map((h, i) => `${DIAS[i]} ${formatearNumero(h).replace(/,00$/, "")}`).join(" · ");
+  return `De ${formatearTotalHoras(semana.maximo)} h posibles · ${jornada}`;
 }
 
 // Proyectos en los que ha participado: la descripción (su nombre) y sus fechas
@@ -109,12 +124,18 @@ export default function DashboardGeneral() {
         declaracion={KPIS}
         kpis={datos?.kpis}
         cargando={isLoading}
-        detalles={{ vacaciones_restantes: detalleVacaciones(datos?.vacaciones) }}
-        noDisponibles={
-          datos && !datos.vacaciones
+        detalles={{
+          vacaciones_restantes: detalleVacaciones(datos?.vacaciones),
+          horas_semana: detalleSemana(datos?.semana),
+        }}
+        noDisponibles={{
+          ...(datos && !datos.vacaciones
             ? { vacaciones_restantes: "No tienes horas semanales en tus datos laborales; habla con Administración" }
-            : {}
-        }
+            : {}),
+          ...(datos && !datos.semana
+            ? { horas_semana: "No tienes horas semanales en tus datos laborales; habla con Administración" }
+            : {}),
+        }}
       />
 
       <BloqueDashboard titulo="Proyectos en los que has participado">

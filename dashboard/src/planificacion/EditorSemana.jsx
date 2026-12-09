@@ -61,7 +61,9 @@ const BOTON_SECUNDARIO =
 // Tabla de una semana con su edición. Se monta de nuevo (key) al cambiar de semana o tras guardar.
 export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendientes }) {
   const conceptos = info.conceptos;
-  const editable = info.semana.editable;
+  // Solo la gestión edita, y solo las semanas que no se han cerrado; el resto la ve en modo lectura
+  const soloLectura = !info.puede_editar;
+  const editable = info.semana.editable && !soloLectura;
 
   const [estado, setEstado] = useState(() => estadoInicial(info));
   const [error, setError] = useState(null);
@@ -257,6 +259,8 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
         empleados={info.empleados}
         indice={indiceTabla}
         renderCelda={renderCelda}
+        dias={info.semana.dias}
+        yo={info.yo}
       />
 
       {editable && info.hay_semana_anterior && (
@@ -281,10 +285,14 @@ export default function EditorSemana({ info, lunes, onGuardado, onCambiosPendien
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-salvia-900/10 pt-4">
         <p className="text-xs text-salvia-950/50">
-          {!editable && <span className="font-semibold text-salvia-950/70">Semana cerrada, solo lectura · </span>}
+          {soloLectura ? (
+            <span className="font-semibold text-salvia-950/70">Solo lectura · </span>
+          ) : (
+            !editable && <span className="font-semibold text-salvia-950/70">Semana cerrada, solo lectura · </span>
+          )}
           {info.modificado
             ? `Última edición el ${fechaYHora(info.modificado)} por ${info.modificado_por}.`
-            : editable
+            : info.semana.editable
               ? "Esta semana todavía no se ha planificado."
               : "Esta semana no se planificó."}
         </p>

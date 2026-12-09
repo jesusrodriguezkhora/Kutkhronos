@@ -1,5 +1,12 @@
-import { calcularTotales, formatearHoras, formatearTotalHoras, superaMaximo } from "./calculo"
 import { useState } from "react";
+import {
+  INICIALES_DIAS,
+  calcularTotales,
+  formatearHoras,
+  formatearTotalHoras,
+  horasCortas,
+  superaMaximo,
+} from "./calculo";
 
 // Mismo estilo que las tablas del Pipeline, Clientes y Empleados: cabecera salvia-900 en mayúsculas,
 // filas blancas separadas por líneas finas y resaltado salvia al pasar el ratón.
@@ -32,13 +39,46 @@ function coincide(fila, busqueda) {
   return !buscado || [fila.name, fila.cliente, fila.descripcion].some((campo) => normalizar(campo).includes(buscado));
 }
 
-function CabeceraEmpleado({ empleado }) {
+// Jornada de cada día de la persona esa semana (L 8,5 · M 8,5 … V 6). Los festivos no se trabajan:
+// salen tachados y no cuentan para el máximo.
+function JornadaSemana({ empleado, dias }) {
+  if (!empleado.horas_dia) return null;
   return (
-    <th className={`${CELDA_PERSONA} ${CABECERA} ${FIJA_ARRIBA} min-w-[9rem] text-center align-bottom`}>
-      <div className="leading-tight">{empleado.nombre}</div>
+    <div className="mt-1 flex justify-center gap-0.5 font-normal normal-case tracking-normal">
+      {empleado.horas_dia.map((h, i) => {
+        const festivo = dias?.[i]?.festivo;
+        return (
+          <span
+            key={i}
+            title={
+              festivo
+                ? `${dias[i].nombre}: festivo (${festivo})`
+                : `${dias?.[i]?.nombre ?? INICIALES_DIAS[i]}: ${horasCortas(h)} h`
+            }
+            className={`w-7 rounded bg-white/10 py-0.5 text-[0.6rem] leading-tight ${festivo ? "line-through opacity-40" : ""}`}
+          >
+            <span className="block text-salvia-200/60">{INICIALES_DIAS[i]}</span>
+            <span className="tabular-nums text-salvia-100">{horasCortas(h)}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function CabeceraEmpleado({ empleado, dias, esYo }) {
+  return (
+    <th
+      className={`${CELDA_PERSONA} ${esYo ? CABECERA.replace("bg-salvia-900", "bg-salvia-700") : CABECERA} ${FIJA_ARRIBA} min-w-[9rem] text-center align-bottom`}
+    >
+      <div className="leading-tight">
+        {empleado.nombre}
+        {esYo && <span className="ml-1 text-[0.6rem] text-amber-200">(tú)</span>}
+      </div>
       <div className="mt-0.5 text-xs font-normal normal-case tracking-normal text-salvia-200/60">
         {empleado.en_plantilla ? `máx. ${formatearTotalHoras(empleado.maximo)} h` : "fuera de plantilla"}
       </div>
+      <JornadaSemana empleado={empleado} dias={dias} />
     </th>
   );
 }
@@ -106,6 +146,7 @@ function celdaLectura(_fila, _empleado, horas) {
 // Tabla filas (proyectos + filas fijas) × personas, con totales.
 // renderCelda permite al editor sustituir el texto por un campo de entrada. onQuitarFila es opcional
 // (planificación ya no lo usa; se mantiene para el módulo de imputación).
+// dias: los cinco días de la semana (para la jornada de cada persona); yo: usuario de la sesión.
 export default function TablaPlanificacion({
   filas,
   conceptos,
@@ -113,6 +154,8 @@ export default function TablaPlanificacion({
   indice,
   renderCelda = celdaLectura,
   onQuitarFila,
+  dias,
+  yo,
 }) {
   const [busqueda, setBusqueda] = useState("");
   const claves = [...filas.map((f) => f.name), ...conceptos];
@@ -146,9 +189,9 @@ export default function TablaPlanificacion({
               />
             </th>
             {empleados.map((e) => (
-              <CabeceraEmpleado key={e.usuario} empleado={e} />
+              <CabeceraEmpleado key={e.usuario} empleado={e} dias={dias} esYo={e.usuario === yo} />
             ))}
-              <th className={`${CELDA} ${CABECERA} ${ESQUINA_DERECHA} text-right align-bottom`}>
+            <th className={`${CELDA} ${CABECERA} ${ESQUINA_DERECHA} text-right align-bottom`}>
               Total
             </th>
           </tr>
@@ -159,13 +202,13 @@ export default function TablaPlanificacion({
             <tr>
               <td colSpan={empleados.length + 2} className="bg-white px-4 py-6 text-sm text-salvia-950/50">
                 No hay proyectos que mostrar en esta semana.
-                 {filas.length > 0 && visibles.length === 0 && (
-            <tr>
-              <td colSpan={empleados.length + 2} className="bg-white px-4 py-6 text-sm text-salvia-950/50">
-                Ningún proyecto coincide con «{busqueda.trim()}».
               </td>
             </tr>
           )}
+          {filas.length > 0 && visibles.length === 0 && (
+            <tr>
+              <td colSpan={empleados.length + 2} className="bg-white px-4 py-6 text-sm text-salvia-950/50">
+                Ningún proyecto coincide con «{busqueda.trim()}».
               </td>
             </tr>
           )}

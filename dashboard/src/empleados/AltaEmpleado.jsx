@@ -4,7 +4,7 @@ import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { completarDominio } from "../lib/correo";
 import { CamposLaborales, Campo, Copiable, SelectorRol } from "./campos";
-import { generarContrasena, laboralesIniciales } from "./formulario";
+import { errorJornada, generarContrasena, laboralesIniciales, laboralesParaEnviar } from "./formulario";
 
 const VACIO = {
   nombre: "",
@@ -29,7 +29,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
 
   const coinciden = datos.password === datos.confirmacion;
   const completo = datos.nombre.trim() && datos.email.trim() && datos.password;
-  const puedeGuardar = !loading && completo && coinciden;
+  const puedeGuardar = !loading && completo && coinciden && !(veLaborales && errorJornada(datos));
   const hayCambios = JSON.stringify(datos) !== JSON.stringify(VACIO);
 
   const cerrar = () => {
@@ -57,12 +57,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
         telefono: datos.telefono,
         rol: datos.rol,
         // Solo quien puede verlos los envía; si no, el servidor rechazaría la petición
-        ...(veLaborales && {
-          posicion: datos.posicion,
-          salario_anual: datos.salario_anual,
-          horas_semanales: datos.horas_semanales,
-          dias_vacaciones: datos.dias_vacaciones,
-        }),
+        ...(veLaborales && laboralesParaEnviar(datos)),
       });
       setCreado({ email: datos.email.trim().toLowerCase(), password: datos.password });
       onCreado();

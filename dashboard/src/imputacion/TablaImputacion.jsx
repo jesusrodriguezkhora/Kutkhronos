@@ -17,7 +17,7 @@ const conMayuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 // Día sin imputación posible: festivo o vacaciones
 const bloqueado = (dia) => !!dia.festivo || !!dia.vacaciones;
 
-function CabeceraDia({ dia, renderTeletrabajo }) {
+function CabeceraDia({ dia }) {
   let estado;
   if (dia.festivo) estado = "Festivo";
   else if (dia.vacaciones) estado = "Vacaciones";
@@ -26,9 +26,7 @@ function CabeceraDia({ dia, renderTeletrabajo }) {
     <th className={`${CELDA} ${CABECERA} min-w-[7rem] text-center align-bottom`} title={dia.festivo || undefined}>
       <div>{conMayuscula(dia.nombre)}</div>
       <div className="font-normal normal-case tracking-normal text-salvia-200/60">{diaYMes(dia.fecha)}</div>
-      <div className="mt-2 min-h-[1.5rem] font-normal normal-case tracking-normal">
-        {estado ? <span className="text-salvia-200/60">{estado}</span> : renderTeletrabajo(dia)}
-      </div>
+      {estado && <div className="mt-1 font-normal normal-case tracking-normal text-salvia-200/60">{estado}</div>}
     </th>
   );
 }
@@ -83,25 +81,11 @@ function Fila({ fila, dias, indice, total, renderCelda, onVerComentario }) {
 const celdaLectura = (_fila, _dia, horas) => formatearHoras(horas);
 
 // Filas (proyectos y filas fijas) × días de lunes a viernes, con totales sin máximo.
-// renderCelda y renderTeletrabajo permiten al editor poner campos en lugar de texto.
-export default function TablaImputacion({
-  filas,
-  dias,
-  indice,
-  teletrabajo,
-  renderCelda = celdaLectura,
-  renderTeletrabajo,
-}) {
+// renderCelda permite al editor poner campos en lugar de texto.
+export default function TablaImputacion({ filas, dias, indice, renderCelda = celdaLectura }) {
   // Fila cuyo comentario se está leyendo (null = popup cerrado)
   const [comentarioAbierto, setComentarioAbierto] = useState(null);
   const totales = calcularTotales(indice, filas, dias);
-
-  const teletrabajoLectura = (dia) => (
-    <label className="inline-flex items-center gap-1.5 text-salvia-200/80">
-      <input type="checkbox" className="h-4 w-4 accent-salvia" checked={teletrabajo.includes(dia.fecha)} disabled readOnly />
-      Teletrabajo
-    </label>
-  );
 
   return (
     <div className="overflow-x-auto rounded-xl border border-salvia-900/10">
@@ -110,7 +94,7 @@ export default function TablaImputacion({
           <tr>
             <th className={`${CELDA} ${CABECERA} text-left align-bottom`}>Proyecto</th>
             {dias.map((d) => (
-              <CabeceraDia key={d.fecha} dia={d} renderTeletrabajo={renderTeletrabajo ?? teletrabajoLectura} />
+              <CabeceraDia key={d.fecha} dia={d} />
             ))}
             <th className={`${CELDA} ${CABECERA} border-l border-l-white/10 text-right align-bottom`}>Total</th>
           </tr>

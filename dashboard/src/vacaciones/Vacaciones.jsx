@@ -8,9 +8,12 @@ import { formatearEntero } from "../lib/formato";
 import Calendario, { Leyenda } from "./Calendario";
 import FiltroPersonas from "./FiltroPersonas";
 import FormularioVacaciones from "./FormularioVacaciones";
+import AplicarCierre from "./AplicarCierre";
+import GestionVentanas from "./GestionVentanas";
 import ModalSolicitud from "./ModalSolicitud";
 import { MisSolicitudes, SolicitudesPendientes } from "./Solicitudes";
-import { textoDias } from "./fechas";
+import { MESES, aISO, desdeISO, textoDias } from "./fechas";
+import { COLOR_TIPO, TIPO_CORTO } from "./ventanas";
 
 // Planificación > Vacaciones (prototipo.api.vacaciones).
 // - Todos ven las vacaciones de todo el equipo en un calendario continuo que se abre en hoy y se
@@ -20,6 +23,9 @@ import { textoDias } from "./fechas";
 //   Administración las aceptan o las rechazan.
 // - Coordinación, CEO y Administración revisan las solicitudes pendientes de los demás y pueden poner
 //   vacaciones directamente a otra persona (botón «Poner vacaciones» o eligiendo días en su fila).
+// - Ventanas: CEO y Administración las crean («Gestionar ventanas»); todos las ven en el calendario y
+//   cada uno ve cuántos días lleva dentro y fuera de ellas (como mucho 5 fuera al año).
+// - Todo compacto para que quepa en pantallas pequeñas.
 
 // Meses que se cargan al principio (desde el anterior al actual) y los que se añaden al llegar a un extremo
 const MESES_INICIALES = 4;
@@ -39,21 +45,30 @@ function filtroGuardado() {
 }
 
 const BOTON_PRINCIPAL =
-  "rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 shadow-sm hover:bg-salvia hover:text-salvia-950";
+  "rounded-lg bg-salvia-900 px-4 py-1.5 text-sm font-semibold text-salvia-200 shadow-sm hover:bg-salvia hover:text-salvia-950";
 const BOTON_SECUNDARIO =
-  "rounded-lg border border-salvia-900/30 bg-white px-5 py-2 text-sm font-semibold text-salvia-950 hover:border-salvia-900 hover:bg-salvia";
+  "rounded-lg border border-salvia-900/30 bg-white px-4 py-1.5 text-sm font-semibold text-salvia-950 hover:border-salvia-900 hover:bg-salvia";
 
-// Días de la persona de la sesión, en tarjetas bajas y a lo ancho para no ocupar mucha pantalla.
-// Los atrasados del año anterior solo salen en enero (después caducan).
+// Días de la persona de la sesión, en tarjetas bajas y a lo ancho para no ocupar mucha pantalla:
+// lo que le queda, cuántos lleva dentro de las ventanas (mínimo: los del año menos los de libre
+// elección) y cuántos fuera (como mucho, los de libre elección). Dentro y fuera cuentan también los
+// pedidos pendientes. Los atrasados del año anterior solo salen en enero (después caducan).
 function MiSaldo({ saldo }) {
+  const v = saldo.ventanas;
+  // Prácticas y becas: sin límite fuera de ventana (maximo_fuera null), ni mínimo dentro
+  const sinLimite = v.maximo_fuera == null;
+  const minimo = sinLimite ? null : Math.max(saldo.cupo - v.maximo_fuera, 0);
+  const faltan = Math.max(minimo - v.en_ventana, 0);
+  const libres = sinLimite ? null : v.maximo_fuera - v.fuera;
+  const cierre = v.cierre ? ` · Cierre: ${v.cierre_cogidos} de ${v.cierre} días` : "";
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <TarjetaKPI
         compacta
         etiqueta={`Te quedan de ${saldo.anio}`}
         icono={IconoPlanificacion}
         valor={textoDias(saldo.restantes)}
-        detalle={`De ${formatearEntero(saldo.cupo)} días · ${textoDias(saldo.disfrutados)} ya aceptados`}
+        detalle={`De ${formatearEntero(saldo.cupo)} · ${formatearEntero(saldo.disfrutados)} aceptados · ${formatearEntero(saldo.pendientes)} pendientes`}
       />
       {saldo.atrasados > 0 && (
         <TarjetaKPI
@@ -64,13 +79,89 @@ function MiSaldo({ saldo }) {
           detalle="Solo se pueden gastar hasta el 31 de enero"
         />
       )}
-      <TarjetaKPI
-        compacta
-        etiqueta="Pendientes de aceptar"
-        icono={IconoDocumento}
-        valor={textoDias(saldo.pendientes)}
-        detalle={`Días de ${saldo.anio} pedidos que aún no se han revisado`}
-      />
+      {v.activas ? (
+        <>
+          <TarjetaKPI
+            compacta
+            etiqueta="En ventana"
+            icono={IconoAceptado}
+            valor={sinLimite ? textoDias(v.en_ventana) : `${v.en_ventana} / ${minimo}`}
+            detalle={`${
+              sinLimite
+                ? "En prácticas: intenta ajustarte a las ventanas"
+                : faltan
+                  ? `Te faltan ${textoDias(faltan)} dentro de ventana`
+                  : "Ya tienes el mínimo dentro"
+            }${cierre}`}
+          />
+          <TarjetaKPI
+            compacta
+            etiqueta="Fuera de ventana"
+            icono={IconoDocumento}
+            valor={sinLimite ? textoDias(v.fuera) : `${v.fuera} / ${v.maximo_fuera}`}
+            detalle={
+              sinLimite
+                ? "En prácticas no hay límite de días fuera de ventana"
+                : libres >= 0
+                  ? `Te quedan ${textoDias(libres)} de libre elección`
+                  : `Te pasas ${textoDias(-libres)}: coméntalo con tu coordinador/a`
+            }
+          />
+        </>
+      ) : (
+        <TarjetaKPI
+          compacta
+          etiqueta="Ventanas"
+          icono={IconoDocumento}
+          valor="—"
+          detalle={`Todavía no hay ventanas de ${saldo.anio}`}
+        />
+      )}
+    </div>
+  );
+}
+
+// "6 abr", "10-23 ago" o "21 dic-10 ene" (con el año si no es el actual)
+function rangoCorto(v) {
+  const [a, b] = [desdeISO(v.fecha_inicio), desdeISO(v.fecha_fin)];
+  const mes = (d) => MESES[d.getMonth()].slice(0, 3);
+  const anio = b.getFullYear() !== new Date().getFullYear() ? ` ${b.getFullYear()}` : "";
+  if (v.fecha_inicio === v.fecha_fin) return `${a.getDate()} ${mes(a)}${anio}`;
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${a.getDate()}-${b.getDate()} ${mes(b)}${anio}`;
+  return `${a.getDate()} ${mes(a)}-${b.getDate()} ${mes(b)}${anio}`;
+}
+
+// Ventanas que aún no han terminado, en una línea de etiquetas (la nota, al pasar el ratón).
+// CEO y Administración tienen además el botón para gestionarlas.
+function ListaVentanas({ ventanas, gestiona, onGestionar }) {
+  const hoy = aISO(new Date());
+  const proximas = ventanas.filter((v) => v.fecha_fin >= hoy);
+  if (!proximas.length && !gestiona) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="mr-1 font-semibold uppercase tracking-wider text-salvia-950/60">Ventanas</span>
+      {proximas.length === 0 && <span className="text-salvia-950/50">Todavía no hay ninguna.</span>}
+      {proximas.map((v) => (
+        <span
+          key={v.name}
+          title={[`${v.tipo}: ${v.nombre}`, v.nota].filter(Boolean).join("\n")}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ring-1 ring-inset ${COLOR_TIPO[v.tipo].etiqueta}`}
+        >
+          <span className={`h-2 w-2 rounded-full ${COLOR_TIPO[v.tipo].marca}`} aria-hidden="true" />
+          <span className="font-semibold">{v.nombre}</span>
+          <span className="opacity-70">{rangoCorto(v)}</span>
+          <span className="sr-only">({TIPO_CORTO[v.tipo]})</span>
+        </span>
+      ))}
+      {gestiona && (
+        <button
+          type="button"
+          onClick={onGestionar}
+          className="ml-1 rounded-full border border-dashed border-salvia-900/30 px-2.5 py-0.5 font-medium text-salvia-950/70 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950"
+        >
+          Gestionar ventanas
+        </button>
+      )}
     </div>
   );
 }
@@ -110,6 +201,9 @@ export default function Vacaciones() {
   // Solicitud abierta en la ventana: {solicitud, modo: "aprobar" | "anular"}
   const [abierta, setAbierta] = useState(null);
   const [mensaje, setMensaje] = useState(null);
+  const [gestionVentanas, setGestionVentanas] = useState(false);
+  // Cierre obligatorio que se va a poner a todo el equipo (se abre desde la gestión de ventanas)
+  const [cierre, setCierre] = useState(null);
   // Filtro de personas del calendario (solo quien aprueba). Vacío: todas.
   const [filtro, setFiltroEstado] = useState(filtroGuardado);
   const setFiltro = (usuarios) => {
@@ -182,23 +276,17 @@ export default function Vacaciones() {
     datos && elegidas.length ? { ...datos, personas: datos.personas.filter((p) => elegidas.includes(p.usuario)) } : datos;
 
   const anioInicio = datos?.anio_inicio ?? info?.anio_inicio;
-  const instrucciones = [
-    puedePedir &&
-      "Para pedir vacaciones, pulsa el primer y el último día en tu fila (la primera) o usa «Pedir vacaciones». Para un solo día, púlsalo dos veces.",
-    asigna && "Para ponérselas a otra persona, pulsa los días en su fila o usa «Poner vacaciones».",
-  ]
-    .filter(Boolean)
-    .join(" ") || "Las vacaciones de todo el equipo.";
+  const ventanas = info?.ventanas ?? [];
+  // Saldo de una persona, para avisar en el formulario: el propio o, para quien aprueba, el del calendario
+  const saldoDe = (usuario) =>
+    usuario === datos?.yo ? info?.saldo : datos?.personas.find((p) => p.usuario === usuario)?.saldo;
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">Vacaciones</h1>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Vacaciones</h1>
         {(asigna || puedePedir) && (
-          <div className="flex flex-wrap items-center gap-3">
-            {asigna && info && !info.pendientes.length && (
-              <span className="text-sm text-salvia-950/50">No hay solicitudes pendientes de revisar.</span>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
             {asigna && (
               <button
                 type="button"
@@ -235,7 +323,6 @@ export default function Vacaciones() {
 
       <BloqueDashboard
         titulo="Calendario"
-        subtitulo={instrucciones}
         acciones={
           asigna &&
           datos?.personas.length > 0 && (
@@ -243,6 +330,11 @@ export default function Vacaciones() {
           )
         }
       >
+        <ListaVentanas
+          ventanas={ventanas}
+          gestiona={Boolean(info?.gestiona_ventanas)}
+          onGestionar={() => setGestionVentanas(true)}
+        />
         {calendario.error && <p className="text-sm text-red-600">{mensajeDeError(calendario.error)}</p>}
         {!datos && calendario.isLoading && <p className="text-sm text-salvia-950/50">Cargando calendario…</p>}
         {datos && (
@@ -252,6 +344,7 @@ export default function Vacaciones() {
             ) : (
               <Calendario
                 datos={datosVisibles}
+                ventanas={ventanas}
                 cargando={!cargado}
                 onElegirPeriodo={elegirPeriodo}
                 onAbrirSolicitud={abrirSolicitud}
@@ -279,10 +372,27 @@ export default function Vacaciones() {
           hoy={datos.hoy}
           anioInicio={anioInicio}
           festivos={new Set(datos.festivos)}
+          ventanas={ventanas}
+          maximoFuera={info.maximo_fuera_ventana}
+          saldoDe={saldoDe}
           onCerrar={() => setFormulario(null)}
           onHecho={mostrar}
         />
       )}
+
+      {gestionVentanas && (
+        <GestionVentanas
+          anioInicial={info?.saldo?.anio ?? Math.max(new Date().getFullYear(), anioInicio ?? 0)}
+          onCerrar={() => setGestionVentanas(false)}
+          onCambiado={recargar}
+          onAplicarCierre={(v) => {
+            setGestionVentanas(false);
+            setCierre(v);
+          }}
+        />
+      )}
+
+      {cierre && <AplicarCierre ventana={cierre} onCerrar={() => setCierre(null)} onHecho={mostrar} />}
 
       {abierta && (
         <ModalSolicitud

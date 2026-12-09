@@ -39,13 +39,58 @@ def dias_laborables(lunes):
 	return DIAS_SEMANA - len(festivos_de_semana(lunes))
 
 
-def horas_maximas(horas_semanales, laborables):
-	"""Las horas semanales del contrato, en proporción a los días laborables de la semana."""
-	return flt(horas_semanales) * laborables / DIAS_SEMANA
+def indices_laborables(lunes, festivos=None):
+	"""Posición (0 = lunes … 4 = viernes) de los días de la semana que no son festivo.
+	`festivos`: conjunto de fechas ya leído, para no consultarlo otra vez."""
+	if festivos is None:
+		festivos = set(festivos_de_semana(lunes))
+	return [i for i, d in enumerate(dias_de_semana(lunes)) if d not in festivos]
+
+
+# --- Jornada de cada día -------------------------------------------------------
+
+# Campos de Datos Laborales con las horas de cada día, de lunes a viernes
+CAMPOS_DIAS = ("horas_lunes", "horas_martes", "horas_miercoles", "horas_jueves", "horas_viernes")
+
+# Reparto habitual de las 40 horas: 8,5 h de lunes a jueves y 6 h el viernes
+REPARTO_40 = (8.5, 8.5, 8.5, 8.5, 6.0)
+
+
+def reparto_por_defecto(horas_semanales):
+	"""Horas de cada día (lunes a viernes) que se proponen para unas horas semanales: el reparto
+	habitual con 40 h y, con cualquier otra cifra, lo mismo cada día (25 h -> 5 h al día). Lo que no
+	cuadre al redondear va al viernes, para que la suma sea siempre la semanal."""
+	h = flt(horas_semanales)
+	if h <= 0:
+		return [0.0] * DIAS_SEMANA
+	if abs(h - 40) < 1e-9:
+		return list(REPARTO_40)
+	cada_dia = flt(h / DIAS_SEMANA, 2)
+	return [cada_dia] * (DIAS_SEMANA - 1) + [flt(h - cada_dia * (DIAS_SEMANA - 1), 2)]
+
+
+def horas_por_dia(datos):
+	"""[lunes, …, viernes] de unos Datos Laborales (o un dict con sus campos). Si no tiene ningún día
+	puesto, el reparto por defecto de sus horas semanales."""
+	dias = [flt(datos.get(c)) for c in CAMPOS_DIAS]
+	return dias if any(dias) else reparto_por_defecto(datos.get("horas_semanales"))
+
+
+def horas_maximas(horas_dia, laborables):
+	"""Lo máximo que se puede planificar a una persona en una semana: la suma de las horas de sus días
+	laborables (`laborables`: posiciones 0-4, ver indices_laborables)."""
+	return sum(flt(horas_dia[i]) for i in laborables)
+
+
+def jornada_del_dia(horas_dia, fecha):
+	"""Horas de trabajo de una persona en una fecha (0 en fin de semana)."""
+	dia = getdate(fecha).weekday()
+	return flt(horas_dia[dia]) if dia < DIAS_SEMANA else 0.0
 
 
 def plantilla():
-	"""Empleados y coordinadores activos con horas semanales: [{usuario, nombre, horas_semanales}],
+	"""Empleados y coordinadores activos con horas semanales:
+	[{usuario, nombre, horas_semanales, horas_dia (lunes a viernes)}],
 	ordenados por nombre."""
 	usuarios = frappe.get_all(
 		"Has Role",
@@ -64,15 +109,16 @@ def plantilla():
 		return []
 
 	equipo = [
-		{"usuario": d.usuario, "nombre": activos[d.usuario] or d.usuario, "horas_semanales": flt(d.horas_semanales)}
+		{
+			"usuario": d.usuario,
+			"nombre": activos[d.usuario] or d.usuario,
+			"horas_semanales": flt(d.horas_semanales),
+			"horas_dia": horas_por_dia(d),
+		}
 		for d in frappe.get_all(
 			"Datos Laborales",
 			filters={"usuario": ["in", list(activos)], "horas_semanales": [">", 0]},
-			fields=["usuario", "horas_semanales"],
+			fields=["usuario", "horas_semanales", *CAMPOS_DIAS],
 		)
 	]
 	return sorted(equipo, key=lambda e: e["nombre"].lower())
-
-def jornada_diaria(horas_semanales):
-	"""Horas de un día de trabajo: las semanales repartidas de lunes a viernes."""
-	return flt(horas_semanales) / DIAS_SEMANA

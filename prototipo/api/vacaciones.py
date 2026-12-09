@@ -11,11 +11,18 @@ import calendar
 from datetime import date
 
 import frappe
-from frappe.utils import cint, get_fullname, today
+from frappe.utils import cint, get_fullname, getdate, today
 
 from prototipo import vacaciones
 from prototipo.planificacion.festivos import festivos_detalle
-from prototipo.roles import ROLES_APP, ROLES_APRUEBAN_VACACIONES, exigir_rol, tiene_rol
+from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import TIPOS
+from prototipo.roles import (
+	ROLES_APP,
+	ROLES_APRUEBAN_VACACIONES,
+	ROLES_CEO_ADMINISTRACION,
+	exigir_rol,
+	tiene_rol,
+)
 
 # Inicial de cada día de la semana (0 = lunes), para la cabecera del calendario
 INICIALES_DIA = ("L", "M", "X", "J", "V", "S", "D")
@@ -32,6 +39,17 @@ CAMPOS_SOLICITUD = ["name", "empleado", "fecha_inicio", "fecha_fin", "dias", "es
 
 def aprueba():
 	return tiene_rol(*ROLES_APRUEBAN_VACACIONES)
+
+
+def gestiona_ventanas():
+	"""CEO y Administración crean, cambian y borran las ventanas de vacaciones; el resto las ve."""
+	return tiene_rol(*ROLES_CEO_ADMINISTRACION)
+
+
+def ventanas_vigentes():
+	"""Ventanas desde el 1 de enero del año pasado: las que se muestran y con las que la SPA calcula
+	los días fuera de ventana al pedir."""
+	return vacaciones.ventanas(date(getdate(today()).year - 1, 1, 1), date(2100, 12, 31))
 
 
 def meses_desde(anio, mes, cuantos):
@@ -152,9 +170,17 @@ def obtener_solicitudes():
 	if aprueba():
 		pendientes = [s for s in vacaciones.solicitudes_pendientes() if s.empleado != yo]
 		de_cada_uno = vacaciones.saldos({s.empleado for s in pendientes})
+		mapas = {}
 		for s in pendientes:
 			s["nombre"] = get_fullname(s.empleado)
 			s["saldo"] = de_cada_uno.get(s.empleado)
+			# Días de la solicitud fuera de las ventanas (solo en los años que tienen ventanas)
+			fuera = 0
+			for d in vacaciones.dias_laborables(s.fecha_inicio, s.fecha_fin):
+				if d.year not in mapas:
+					mapas[d.year] = vacaciones.mapa_ventanas(d.year)
+				fuera += 1 if mapas[d.year] and d not in mapas[d.year] else 0
+			s["fuera_ventana"] = fuera
 
 	return {
 		"puede_solicitar": puede_solicitar,
@@ -166,16 +192,20 @@ def obtener_solicitudes():
 		if aprueba()
 		else [],
 		"anio_inicio": vacaciones.ANIO_INICIO,
+		"ventanas": ventanas_vigentes(),
+		"gestiona_ventanas": gestiona_ventanas(),
+		"maximo_fuera_ventana": vacaciones.MAXIMO_FUERA_VENTANA,
 	}
 
 
 @frappe.whitelist(methods=["POST"])
 def solicitar(fecha_inicio, fecha_fin):
 	"""La persona de la sesión pide vacaciones de fecha_inicio a fecha_fin (ambas incluidas). Cuentan
-	solo los días laborables."""
+	solo los días laborables. Si con ellas pasa de los días fuera de ventana, se pide igual y se avisa."""
 	exigir_rol(*ROLES_APP)
 	doc = vacaciones.crear_solicitud(frappe.session.user, fecha_inicio, fecha_fin)
-	return {"solicitud": doc.name, "dias": doc.dias}
+	aviso = vacaciones.aviso_fuera_de_ventana(frappe.session.user, doc.fecha_inicio, doc.fecha_fin)
+	return {"solicitud": doc.name, "dias": doc.dias, "avisos": [aviso] if aviso else []}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -205,3 +235,64 @@ def rechazar(solicitud, motivo):
 	"""Rechaza una solicitud pendiente de otra persona con un motivo, que se le envía por correo."""
 	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
 	return vacaciones.rechazar_solicitud(solicitud, motivo)
+
+
+# --- Ventanas -----------------------------------------------------------------
+
+@frappe.whitelist()
+def listar_ventanas(anio):
+	"""Ventanas que tocan algún día de un año. Las ven todos los roles de la aplicación."""
+	exigir_rol(*ROLES_APP)
+	anio = cint(anio)
+	if not 2000 <= anio <= 2100:
+		frappe.throw("Año no válido.")
+	return vacaciones.ventanas(date(anio, 1, 1), date(anio, 12, 31))
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_ventana(nombre, tipo, fecha_inicio, fecha_fin, nota=None, ventana=None):
+	"""Crea una ventana o, con `ventana`, cambia una que ya existe. Solo CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	if tipo not in TIPOS:
+		frappe.throw("Tipo de ventana no válido.")
+	if ventana:
+		if not frappe.db.exists("Ventana Vacaciones", ventana):
+			frappe.throw("La ventana ya no existe.")
+		doc = frappe.get_doc("Ventana Vacaciones", ventana)
+	else:
+		doc = frappe.new_doc("Ventana Vacaciones")
+	doc.update(
+		{
+			"nombre": nombre,
+			"tipo": tipo,
+			"fecha_inicio": getdate(fecha_inicio),
+			"fecha_fin": getdate(fecha_fin),
+			"nota": (nota or "").strip() or None,
+		}
+	)
+	doc.save(ignore_permissions=True)
+	return {"ventana": doc.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def eliminar_ventana(ventana):
+	"""Borra una ventana. Solo CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	if frappe.db.exists("Ventana Vacaciones", ventana):
+		frappe.delete_doc("Ventana Vacaciones", ventana, ignore_permissions=True)
+	return {"ok": True}
+
+
+@frappe.whitelist()
+def estado_cierre(ventana):
+	"""Quién tiene ya las vacaciones de un cierre obligatorio y cuántos días se le pondrían a cada uno.
+	Solo CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	return vacaciones.estado_cierre(ventana)
+
+
+@frappe.whitelist(methods=["POST"])
+def aplicar_cierre(ventana, empleados):
+	"""Pone las vacaciones de un cierre obligatorio a las personas elegidas. Solo CEO y Administración."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	return vacaciones.aplicar_cierre(ventana, frappe.parse_json(empleados) or [])
