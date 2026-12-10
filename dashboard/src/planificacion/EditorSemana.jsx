@@ -332,6 +332,16 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
             {copiando ? "Copiando…" : "Copiar semana anterior"}
           </button>
         )}
+        {personas.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onSeleccion([])}
+            title="Quitar a todas las personas de la tabla (no borra horas)"
+            className={BOTON_SECUNDARIO}
+          >
+            Quitar selección ({personas.length})
+          </button>
+        )}
         {editable && hayCambios && (
           <button type="button" onClick={descartar} className={BOTON_SECUNDARIO}>
             Descartar
@@ -392,8 +402,8 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
               <div className="rounded-xl border border-dashed border-salvia-900/20 bg-white px-6 py-10 text-center">
                 <p className="font-semibold">¿A quién quieres planificar?</p>
                 <p className="mx-auto mt-1 max-w-md text-sm text-salvia-950/60">
-                  Elige en el equipo: pulsa un nombre para ver solo a esa persona o marca varias casillas para
-                  planificarlas a la vez.
+                  Elige en el equipo: cada persona que pulses se añade a la tabla, así puedes planificar a varias
+                  a la vez. Si la vuelves a pulsar, se quita.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   {yoEnPlantilla && (

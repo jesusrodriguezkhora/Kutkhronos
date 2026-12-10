@@ -1,5 +1,5 @@
 """Módulo Estados: buscador de proyectos aceptados y estado de cada uno (gastos reales, márgenes frente
-al fee y evolución mes a mes). Para los mismos roles que veían la pestaña Gastos."""
+al fee y evolución mes a mes). Para coordinación, CEO y Administración (ROLES_GESTION)."""
 import frappe
 from frappe.utils import flt, get_fullname
 
@@ -12,7 +12,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_BRUTO_OBJETIVO,
 	MARGEN_NETO_OBJETIVO,
 )
-from prototipo.roles import ROLES_CEO_ADMINISTRACION, exigir_rol
+from prototipo.roles import ROLES_GESTION, exigir_rol
 
 
 def porcentaje(valor, base):
@@ -75,7 +75,7 @@ def evolucion_mensual(proyectos):
 def buscar_proyectos(texto=None):
 	"""Proyectos aceptados cuyo código, descripción o cliente contienen el texto (máximo 20).
 	Sin texto, los últimos modificados."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	texto = (texto or "").strip()
 	o_filtros = None
 	if texto:
@@ -95,7 +95,7 @@ def buscar_proyectos(texto=None):
 def obtener_estado(proyecto):
 	"""Estado de un proyecto aceptado: cabecera, gastos (la misma tabla que la antigua pestaña Gastos),
 	márgenes real y previsto frente al objetivo, y evolución mes a mes."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	gastos = calcular_gastos(proyecto)  # también comprueba que existe y que está aceptado
 
 	cabecera = frappe.db.get_value(

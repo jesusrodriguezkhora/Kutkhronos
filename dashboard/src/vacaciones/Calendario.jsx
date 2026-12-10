@@ -116,6 +116,7 @@ export default function Calendario({
   onAbrirSolicitud,
   onCargarAntes,
   onCargarDespues,
+  extra,
 }) {
   const { dias, meses, personas, celdas, yo, hoy, puede_solicitar: puedeSolicitar, aprueba } = datos;
   const enVentana = mapaVentanas(ventanas);
@@ -193,7 +194,7 @@ export default function Calendario({
   const disponibles = (fecha) => activas.filter((p) => celdas[p.usuario]?.[fecha]?.estado !== "aceptada").length;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BOTON} onClick={() => moverSemanas(-1)} aria-label="Semana anterior">
           ‹<span className="hidden sm:inline"> Semana anterior</span>
@@ -204,6 +205,13 @@ export default function Calendario({
         <button type="button" className={BOTON} onClick={() => moverSemanas(1)} aria-label="Semana siguiente">
           <span className="hidden sm:inline">Semana siguiente </span>›
         </button>
+        {/* Lo que pone la página a continuación (los grupos de personas) */}
+        {extra && (
+          <>
+            <span className="mx-2 hidden h-6 w-px bg-salvia-900/15 sm:block" aria-hidden="true" />
+            {extra}
+          </>
+        )}
         {cargando && <span className="text-xs text-salvia-950/50">Cargando…</span>}
       </div>
 

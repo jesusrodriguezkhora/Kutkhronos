@@ -6,6 +6,7 @@ import { BloqueDashboard } from "../dashboard/PlantillaDashboard";
 import { mensajeDeError } from "../lib/errores";
 import { formatearEntero } from "../lib/formato";
 import Calendario, { Leyenda } from "./Calendario";
+import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import FiltroPersonas from "./FiltroPersonas";
 import FormularioVacaciones from "./FormularioVacaciones";
 import AplicarCierre from "./AplicarCierre";
@@ -25,6 +26,8 @@ import { COLOR_TIPO, TIPO_CORTO } from "./ventanas";
 //   vacaciones directamente a otra persona (botón «Poner vacaciones» o eligiendo días en su fila).
 // - Ventanas: CEO y Administración las crean («Gestionar ventanas»); todos las ven en el calendario y
 //   cada uno ve cuántos días lleva dentro y fuera de ellas (como mucho 5 fuera al año).
+// - Grupos de personas (coordinación, CEO y Administración): debajo de «Calendario», junto a los botones
+//   de semana; pulsar uno deja el calendario con sus personas (ver componentes/grupos).
 // - Todo compacto para que quepa en pantallas pequeñas.
 
 // Meses que se cargan al principio (desde el anterior al actual) y los que se añaden al llegar a un extremo
@@ -321,20 +324,21 @@ export default function Vacaciones() {
         </BloqueDashboard>
       )}
 
-      <BloqueDashboard
-        titulo="Calendario"
-        acciones={
-          asigna &&
-          datos?.personas.length > 0 && (
-            <FiltroPersonas personas={datos.personas} seleccion={elegidas} yo={datos.yo} onChange={setFiltro} />
-          )
-        }
-      >
-        <ListaVentanas
-          ventanas={ventanas}
-          gestiona={Boolean(info?.gestiona_ventanas)}
-          onGestionar={() => setGestionVentanas(true)}
-        />
+      <section aria-label="Calendario" className="space-y-3 pt-2">
+        {/* Título y ventanas en la misma línea; el filtro de personas, a la derecha */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <h2 className="text-lg font-bold">Calendario</h2>
+          <ListaVentanas
+            ventanas={ventanas}
+            gestiona={Boolean(info?.gestiona_ventanas)}
+            onGestionar={() => setGestionVentanas(true)}
+          />
+          {asigna && datos?.personas.length > 0 && (
+            <div className="ml-auto">
+              <FiltroPersonas personas={datos.personas} seleccion={elegidas} yo={datos.yo} onChange={setFiltro} />
+            </div>
+          )}
+        </div>
         {calendario.error && <p className="text-sm text-red-600">{mensajeDeError(calendario.error)}</p>}
         {!datos && calendario.isLoading && <p className="text-sm text-salvia-950/50">Cargando calendario…</p>}
         {datos && (
@@ -350,12 +354,22 @@ export default function Vacaciones() {
                 onAbrirSolicitud={abrirSolicitud}
                 onCargarAntes={cargarAntes}
                 onCargarDespues={cargarDespues}
+                extra={
+                  asigna && (
+                    <BarraGrupos
+                      personas={datos.personas.filter((p) => p.activa)}
+                      seleccion={elegidas}
+                      yo={datos.yo}
+                      onSeleccion={setFiltro}
+                    />
+                  )
+                }
               />
             )}
             <Leyenda />
           </>
         )}
-      </BloqueDashboard>
+      </section>
 
       {puedePedir && (
         <BloqueDashboard titulo="Mis solicitudes">

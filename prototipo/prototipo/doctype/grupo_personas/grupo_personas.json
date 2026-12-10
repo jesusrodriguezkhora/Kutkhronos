@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-10 12:00:00.000000",
+ "description": "Grupo de personas con nombre y color (p. ej. «Fondos»). Lo crean coordinación, CEO y Administración desde Planificación de horas o Vacaciones; al elegirlo, esas páginas muestran solo a sus personas. Es compartido: todos los que gestionan lo ven.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "nombre",
+  "color",
+  "miembros"
+ ],
+ "fields": [
+  {
+   "fieldname": "nombre",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Nombre",
+   "reqd": 1,
+   "unique": 1,
+   "length": 60
+  },
+  {
+   "fieldname": "color",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Color",
+   "reqd": 1,
+   "options": "salvia\nazul\nvioleta\nrosa\nnaranja\nambar\nturquesa\ngris",
+   "default": "salvia"
+  },
+  {
+   "fieldname": "miembros",
+   "fieldtype": "Table",
+   "label": "Personas",
+   "options": "Miembro Grupo Personas",
+   "reqd": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Prototipo",
+ "name": "Grupo Personas",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "read": 1,
+   "role": "Administracion"
+  },
+  {
+   "read": 1,
+   "role": "CEO"
+  },
+  {
+   "read": 1,
+   "role": "Coordinador"
+  }
+ ],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "nombre",
+ "sort_order": "ASC",
+ "states": [],
+ "title_field": "nombre",
+ "track_changes": 1
+}

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
+import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import EditorSemana from "./EditorSemana";
 import ResumenHoras, { SelectorPeriodo } from "./ResumenHoras";
 import { BarraSemana, NavegadorSemana } from "./NavegadorSemana";
@@ -89,7 +90,15 @@ export default function Planificacion() {
     if (nuevoMes) setMes(nuevoMes);
   };
 
-  const navegador = <NavegadorSemana lunes={lunes} objetivo={objetivo} onCambiar={elegirSemana} />;
+  // La semana y, a su lado, los grupos de personas (pulsar uno filtra la tabla por sus personas)
+  const navegador = (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <NavegadorSemana lunes={lunes} objetivo={objetivo} onCambiar={elegirSemana} />
+      {info && (
+        <BarraGrupos personas={info.empleados} seleccion={seleccion} yo={info.yo} onSeleccion={setSeleccion} />
+      )}
+    </div>
+  );
   // Mientras llega la semana (o al cambiar a otra) se ve la anterior; el editor solo con la suya
   const infoDeLaSemana = info && info.semana.lunes === lunes ? info : null;
 

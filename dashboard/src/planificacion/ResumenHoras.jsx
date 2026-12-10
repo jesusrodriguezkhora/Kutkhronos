@@ -1,5 +1,6 @@
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
+import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import FiltroPersonas from "../vacaciones/FiltroPersonas";
 import { MESES, anchoOcupacion, colorOcupacion, horasCortas } from "./calculo";
 
@@ -65,6 +66,7 @@ export default function ResumenHoras({ anio, mes, seleccion = [], onSeleccion, s
       <div className="flex flex-wrap items-center gap-3">
         {selectorPeriodo}
         <FiltroPersonas personas={info?.personas ?? []} seleccion={seleccion} yo={info?.yo} onChange={onSeleccion} />
+        {info && <BarraGrupos personas={info.personas} seleccion={seleccion} yo={info.yo} onSeleccion={onSeleccion} />}
       </div>
       <TablaResumen
         info={info}

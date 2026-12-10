@@ -16,7 +16,8 @@ function estadoDe(total, maximo) {
 }
 
 // Equipo de la semana: cada persona con lo que lleva planificado frente a su máximo. Es también el
-// filtro de la tabla: la casilla añade o quita a la persona; el nombre la deja sola en la tabla.
+// filtro de la tabla: pulsar en cualquier parte de la fila de una persona la añade a la tabla (o la quita
+// si ya estaba). Para quitarlas a todas, «Ninguna» o «Quitar selección» junto a Guardar.
 export default function PanelEquipo({ empleados, totales, seleccion, yo, onChange }) {
   const [texto, setTexto] = useState("");
   const [soloLibres, setSoloLibres] = useState(false);
@@ -94,20 +95,26 @@ export default function PanelEquipo({ empleados, totales, seleccion, yo, onChang
           const total = totales[e.usuario] || 0;
           const estado = estadoDe(total, e.maximo);
           return (
-            <li key={e.usuario} className={`flex items-center gap-2 px-3 py-1.5 ${marcada ? "bg-salvia-100" : "hover:bg-salvia-50"}`}>
-              <input
-                type="checkbox"
-                checked={marcada}
-                onChange={() => alternar(e.usuario)}
-                aria-label={`Mostrar a ${e.nombre} en la tabla`}
-                className="h-4 w-4 shrink-0 accent-salvia-900"
-              />
+            <li key={e.usuario}>
               <button
                 type="button"
-                onClick={() => onChange([e.usuario])}
-                title={`Ver solo a ${e.nombre}`}
-                className="min-w-0 flex-1 text-left"
+                aria-pressed={marcada}
+                onClick={() => alternar(e.usuario)}
+                title={marcada ? `Quitar a ${e.nombre} de la tabla` : `Añadir a ${e.nombre} a la tabla`}
+                className={`flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-salvia-700 ${
+                  marcada ? "bg-salvia-100 hover:bg-salvia-200/70" : "hover:bg-salvia-50"
+                }`}
               >
+                {/* Solo indica si está elegida: el clic es de toda la fila */}
+                <span
+                  aria-hidden="true"
+                  className={`grid h-4 w-4 shrink-0 place-items-center rounded border text-[0.65rem] leading-none ${
+                    marcada ? "border-salvia-900 bg-salvia-900 text-white" : "border-salvia-900/30 bg-white"
+                  }`}
+                >
+                  {marcada && "✓"}
+                </span>
+                <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2 text-sm">
                   <span className={`truncate ${marcada ? "font-semibold" : ""}`}>
                     {e.nombre}
@@ -123,6 +130,7 @@ export default function PanelEquipo({ empleados, totales, seleccion, yo, onChang
                     className={`block h-full rounded-full ${colorOcupacion(total, e.maximo ?? total)}`}
                     style={{ width: `${anchoOcupacion(total, e.maximo ?? total)}%` }}
                   />
+                </span>
                 </span>
               </button>
             </li>
