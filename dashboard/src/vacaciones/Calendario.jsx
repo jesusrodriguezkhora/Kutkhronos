@@ -52,9 +52,10 @@ function tituloDia(dia, ventana) {
 function textoSaldo(saldo) {
   if (!saldo) return null;
   const atrasados = saldo.atrasados ? ` + ${formatearEntero(saldo.atrasados)} de ${saldo.anio_atrasados}` : "";
+  const acumulados = saldo.acumulados ? ` + ${formatearEntero(saldo.acumulados)} acum.` : "";
   const v = saldo.ventanas;
   const fuera = v?.activas ? ` · ${v.fuera}${v.maximo_fuera == null ? "" : `/${v.maximo_fuera}`} fuera` : "";
-  return `Le quedan ${formatearEntero(saldo.restantes)}${atrasados} de ${saldo.anio}${fuera}`;
+  return `Le quedan ${formatearEntero(saldo.restantes)} de ${saldo.anio}${atrasados}${acumulados}${fuera}`;
 }
 
 // Separador entre semanas y entre meses

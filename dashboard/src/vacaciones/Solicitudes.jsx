@@ -34,6 +34,7 @@ export function SolicitudesPendientes({ solicitudes, onRevisar }) {
               <p className="text-xs text-salvia-950/50">
                 Le quedan {formatearEntero(s.saldo.restantes)} días de {s.saldo.anio}
                 {s.saldo.atrasados ? ` y ${formatearEntero(s.saldo.atrasados)} de ${s.saldo.anio_atrasados}` : ""}
+                {s.saldo.acumulados ? ` y ${formatearEntero(s.saldo.acumulados)} acumulados` : ""}
                 {s.saldo.ventanas?.activas &&
                   (s.saldo.ventanas.maximo_fuera == null
                     ? ` · ${s.saldo.ventanas.fuera} fuera de ventana (prácticas: sin límite)`

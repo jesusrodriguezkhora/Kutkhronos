@@ -20,7 +20,9 @@
   "horas_viernes",
   "seccion_coste",
   "coste_hora",
-  "dias_vacaciones"
+  "dias_vacaciones",
+  "dias_acumulados",
+  "vacaciones_2026"
  ],
  "fields": [
   {
@@ -117,11 +119,27 @@
    "fieldtype": "Int",
    "label": "D\u00edas de vacaciones al a\u00f1o",
    "non_negative": 1
+  },
+  {
+   "default": "0",
+   "description": "D\u00edas de vacaciones de a\u00f1os anteriores que a\u00fan tiene. Se suman a su saldo, no caducan y se gastan antes que los del a\u00f1o.",
+   "fieldname": "dias_acumulados",
+   "fieldtype": "Int",
+   "label": "D\u00edas de vacaciones acumulados",
+   "non_negative": 1
+  },
+  {
+   "default": "0",
+   "description": "TEMPORAL (transici\u00f3n a Khronos en diciembre de 2026): d\u00edas de vacaciones que le quedan de 2026, contando ya lo arrastrado de 2025. Son sus d\u00edas de 2026; lo que le sobre pasa a \u00abD\u00edas acumulados\u00bb en 2027. A partir de 2027 no se usa.",
+   "fieldname": "vacaciones_2026",
+   "fieldtype": "Int",
+   "label": "Vacaciones que le quedan de 2026",
+   "non_negative": 1
   }
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-09 12:00:00.000000",
+ "modified": "2026-12-10 13:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Datos Laborales",

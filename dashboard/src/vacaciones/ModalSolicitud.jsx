@@ -31,8 +31,9 @@ function textoSaldo(saldo) {
   const atrasados = saldo.atrasados
     ? ` y ${textoDias(saldo.atrasados)} de ${saldo.anio_atrasados} (hasta el 31 de enero)`
     : "";
+  const acumulados = saldo.acumulados ? ` y ${textoDias(saldo.acumulados)} acumulados (no caducan)` : "";
   const pendientes = saldo.pendientes ? ` · ${textoDias(saldo.pendientes)} de ${saldo.anio} pedidos sin aceptar` : "";
-  return `${formatearEntero(saldo.restantes)} de ${formatearEntero(saldo.cupo)} días de ${saldo.anio}${atrasados}${pendientes}`;
+  return `${formatearEntero(saldo.restantes)} de ${formatearEntero(saldo.cupo)} días de ${saldo.anio}${atrasados}${acumulados}${pendientes}`;
 }
 
 // Ventana de una solicitud pendiente.

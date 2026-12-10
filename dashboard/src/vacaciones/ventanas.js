@@ -47,8 +47,14 @@ export function aniosConVentanas(ventanas) {
 }
 
 // Días laborables de un periodo que quedan fuera de las ventanas, en los años que tienen ventanas
+// Año de transición: sin regla de ventanas (mismo valor que prototipo.vacaciones.ANIO_TRANSICION)
+export const ANIO_TRANSICION = 2026;
+
 export function diasFueraDeVentana(inicio, fin, festivos, ventanas) {
   const mapa = mapaVentanas(ventanas);
   const anios = aniosConVentanas(ventanas);
-  return diasLaborables(inicio, fin, festivos).filter((d) => anios.has(Number(d.slice(0, 4))) && !mapa[d]);
+  return diasLaborables(inicio, fin, festivos).filter((d) => {
+    const anio = Number(d.slice(0, 4));
+    return anio > ANIO_TRANSICION && anios.has(anio) && !mapa[d];
+  });
 }

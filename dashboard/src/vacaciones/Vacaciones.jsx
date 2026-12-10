@@ -14,7 +14,7 @@ import GestionVentanas from "./GestionVentanas";
 import ModalSolicitud from "./ModalSolicitud";
 import { MisSolicitudes, SolicitudesPendientes } from "./Solicitudes";
 import { MESES, aISO, desdeISO, textoDias } from "./fechas";
-import { COLOR_TIPO, TIPO_CORTO } from "./ventanas";
+import { ANIO_TRANSICION, COLOR_TIPO, TIPO_CORTO } from "./ventanas";
 
 // Planificación > Vacaciones (prototipo.api.vacaciones).
 // - Todos ven las vacaciones de todo el equipo en un calendario continuo que se abre en hoy y se
@@ -73,6 +73,15 @@ function MiSaldo({ saldo }) {
         valor={textoDias(saldo.restantes)}
         detalle={`De ${formatearEntero(saldo.cupo)} · ${formatearEntero(saldo.disfrutados)} aceptados · ${formatearEntero(saldo.pendientes)} pendientes`}
       />
+      {saldo.acumulados > 0 && (
+        <TarjetaKPI
+          compacta
+          etiqueta="Acumulados"
+          icono={IconoAceptado}
+          valor={textoDias(saldo.acumulados)}
+          detalle="De años anteriores: no caducan y se gastan primero"
+        />
+      )}
       {saldo.atrasados > 0 && (
         <TarjetaKPI
           compacta
@@ -117,7 +126,11 @@ function MiSaldo({ saldo }) {
           etiqueta="Ventanas"
           icono={IconoDocumento}
           valor="—"
-          detalle={`Todavía no hay ventanas de ${saldo.anio}`}
+          detalle={
+            saldo.anio <= ANIO_TRANSICION
+              ? `En ${saldo.anio} no se aplica la regla de ventanas`
+              : `Todavía no hay ventanas de ${saldo.anio}`
+          }
         />
       )}
     </div>

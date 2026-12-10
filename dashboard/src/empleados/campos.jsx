@@ -145,6 +145,35 @@ export function CamposLaborales({ datos, onCambiar }) {
         Días laborables. Lo habitual son 23; lo que sobre de un año se puede gastar hasta el 31 de enero del siguiente.
       </p>
 
+      <Campo
+        etiqueta="Días de vacaciones acumulados"
+        type="number"
+        min="0"
+        max="366"
+        step="1"
+        inputMode="numeric"
+        value={datos.dias_acumulados}
+        onChange={(e) => onCambiar("dias_acumulados", e.target.value)}
+      />
+      <p className="self-end pb-2 text-xs text-salvia-950/50">
+        Días de años anteriores que aún tiene. Se suman a su saldo, no caducan y se gastan antes que los del año.
+      </p>
+
+      <Campo
+        etiqueta="Vacaciones que le quedan de 2026"
+        type="number"
+        min="0"
+        max="366"
+        step="1"
+        inputMode="numeric"
+        value={datos.vacaciones_2026}
+        onChange={(e) => onCambiar("vacaciones_2026", e.target.value)}
+      />
+      <p className="self-end pb-2 text-xs text-salvia-950/50">
+        Temporal: días que le quedaban de 2026 al empezar con Khronos (ya con lo arrastrado de 2025). Lo que no gaste
+        pasa a acumulados en 2027.
+      </p>
+
       <div className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm sm:col-span-2">
         <span className="font-semibold">Coste por hora: </span>
         {coste === null ? (

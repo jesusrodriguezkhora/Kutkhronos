@@ -6,12 +6,18 @@
   pueden cambiar con un Cupo Vacaciones (desde el Desk).
 - Lo que sobra de un año se puede gastar hasta el 31 de enero del siguiente. Los días de enero gastan
   primero esos atrasados y después los del año nuevo.
+- Días acumulados (Datos Laborales, dias_acumulados): días de años anteriores que una persona aún
+  tiene. Se suman al saldo, no caducan y se gastan antes que los del año (después de los atrasados).
+- 2026 es el año de transición (ANIO_TRANSICION): el cómputo empezó en diciembre de 2026 y los días de
+  2026 de cada uno son los que le quedaban entonces (Datos Laborales, vacaciones_2026, temporal; 0 si
+  no se ha puesto). Lo que sobre de 2026 no caduca en enero: pasa a los acumulados. Ese año no tiene
+  regla de ventanas.
 - Las vacaciones aceptadas son las de la planificación (fila Vacaciones de Planificacion Semana): las
   de las solicitudes aceptadas y las que Administración pone a mano allí. Así la carga de horas y los
   máximos de la planificación siguen funcionando igual que siempre. Quien no tiene horas semanales no
   sale en la planificación: sus vacaciones aceptadas son las de sus solicitudes (en_planificacion = 0).
-- Las vacaciones de antes de ANIO_INICIO se pueden pedir y poner (p. ej., para probar en diciembre de
-  2026), pero no gastan días.
+- Las vacaciones de antes de ANIO_INICIO se pueden poner (p. ej., para apuntar las de 2025), pero no
+  gastan días.
 - Cada persona pide las suyas (quedan pendientes) y coordinación, CEO y Administración
   (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan. También pueden ponérselas directamente a
   cualquiera (asignar_vacaciones). Nadie acepta, rechaza ni se pone sus propias vacaciones.
@@ -50,7 +56,10 @@ from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import TI
 
 CUPO_ANUAL = 23
 # Primer año con cómputo de vacaciones: lo anterior lo llevaba Administración a mano
-ANIO_INICIO = 2027
+ANIO_INICIO = 2026
+# Año de transición: sus días son los de Datos Laborales.vacaciones_2026 (lo que le quedaba a cada uno
+# en diciembre de 2026), lo que sobra pasa a los acumulados y no tiene regla de ventanas
+ANIO_TRANSICION = 2026
 # Los días que sobran de un año se gastan hasta el final de este mes del año siguiente
 MES_ATRASADOS = 1
 # De los días de vacaciones de un año, como mucho estos pueden ir fuera de las ventanas (de libre
@@ -221,17 +230,33 @@ dias_pendientes = dias_de_solicitudes
 
 
 def cupos_de(empleados):
-	"""{empleado: (días al año, {año: (días del año, días atrasados añadidos)})}: los días de sus datos
-	laborales y los de sus Cupo Vacaciones, que mandan en su año."""
+	"""{empleado: (días al año, {año: (días del año, días atrasados añadidos)}, días acumulados)}: los
+	días de sus datos laborales y los de sus Cupo Vacaciones, que mandan en su año. En el año de
+	transición mandan los de Datos Laborales.vacaciones_2026 (0 si no tiene datos laborales)."""
+	empleados = list(empleados)
 	base = {p["usuario"]: p["dias_vacaciones"] for p in personas()}
 	por_anio = {}
 	for c in frappe.get_all(
 		"Cupo Vacaciones",
-		filters={"empleado": ["in", list(empleados) or [""]]},
+		filters={"empleado": ["in", empleados or [""]]},
 		fields=["empleado", "anio", "dias", "dias_atrasados"],
 	):
 		por_anio.setdefault(c.empleado, {})[int(c.anio)] = (int(c.dias or 0), int(c.dias_atrasados or 0))
-	return {e: (base.get(e, CUPO_ANUAL), por_anio.get(e, {})) for e in empleados}
+	laborales = {
+		d.usuario: d
+		for d in frappe.get_all(
+			"Datos Laborales",
+			filters={"usuario": ["in", empleados or [""]]},
+			fields=["usuario", "dias_acumulados", "vacaciones_2026"],
+		)
+	}
+	resultado = {}
+	for e in empleados:
+		d = laborales.get(e)
+		anios = dict(por_anio.get(e, {}))
+		anios[ANIO_TRANSICION] = (cint(d.vacaciones_2026) if d else 0, 0)
+		resultado[e] = (base.get(e, CUPO_ANUAL), anios, cint(d.dias_acumulados) if d else 0)
+	return resultado
 
 
 # --- Ventanas -----------------------------------------------------------------
@@ -254,7 +279,10 @@ def ventanas(inicio=None, fin=None, tipos=None):
 
 def mapa_ventanas(anio):
 	"""{fecha: tipo} de los días de un año que caen en una ventana o en el cierre (si se solapan, manda
-	el cierre). Vacío si ese año no tiene ventanas."""
+	el cierre). Vacío si ese año no tiene ventanas, y en el año de transición (sin regla de ventanas:
+	sus días ya se habían repartido antes de llevarlos en Khronos)."""
+	if anio <= ANIO_TRANSICION:
+		return {}
 	inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
 	resultado = {}
 	for v in ventanas(inicio, fin, TIPOS_EN_VENTANA):
@@ -324,23 +352,29 @@ def aviso_fuera_de_ventana(empleado, inicio, fin, sujeto="tendrás", final=": co
 
 # --- Saldo --------------------------------------------------------------------
 
-def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL):
+def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL, acumulados=0):
 	"""Saldo de cada año desde ANIO_INICIO hasta `hasta`, gastando `fechas` (días de vacaciones):
-	{año: {cupo, usados, restantes, atrasados, atrasados_usados, atrasados_restantes}}.
+	{año: {cupo, usados, restantes, atrasados, atrasados_usados, atrasados_restantes, acumulados,
+	acumulados_usados, acumulados_restantes}}.
 
 	- cupos: {año: (días del año, atrasados añadidos)}; los años sin cupo tienen `base` días.
 	- atrasados: días que sobraron del año anterior (más los añadidos a mano), gastables en enero.
+	- acumulados: días que no caducan (los de Datos Laborales y lo que sobró del año de transición).
+	  Los días de cada año gastan primero los atrasados, después los acumulados y después los del año.
 	- usados / restantes: días del cupo del año gastados y los que quedan (puede ser negativo si
 	  se han puesto más vacaciones de la cuenta)."""
 	por_anio = Counter(f.year for f in fechas)
 	en_enero = Counter(f.year for f in fechas if f.month <= MES_ATRASADOS)
 	resultado = {}
 	sobrantes = 0
+	bolsa = acumulados
 	for anio in range(ANIO_INICIO, hasta + 1):
 		cupo, anadidos = cupos.get(anio, (base, 0))
 		atrasados = sobrantes + anadidos
 		de_atrasados = min(en_enero[anio], atrasados)
-		usados = por_anio[anio] - de_atrasados
+		resto = por_anio[anio] - de_atrasados
+		de_acumulados = min(resto, bolsa)
+		usados = resto - de_acumulados
 		resultado[anio] = {
 			"cupo": cupo,
 			"usados": usados,
@@ -348,8 +382,16 @@ def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL):
 			"atrasados": atrasados,
 			"atrasados_usados": de_atrasados,
 			"atrasados_restantes": atrasados - de_atrasados,
+			"acumulados": bolsa,
+			"acumulados_usados": de_acumulados,
+			"acumulados_restantes": bolsa - de_acumulados,
 		}
+		bolsa -= de_acumulados
 		sobrantes = max(0, cupo - usados)
+		if anio == ANIO_TRANSICION:
+			# Lo que sobra del año de transición no caduca en enero: pasa a los acumulados
+			bolsa += sobrantes
+			sobrantes = 0
 	return resultado
 
 
@@ -365,7 +407,8 @@ def saldos(empleados, hoy=None):
 	- restantes: días del año que le quedan (sin contar las solicitudes pendientes).
 	- atrasados: días del año anterior que aún puede gastar; solo durante enero, después caducan.
 	- pendientes: días del año pedidos y aún sin aceptar.
-	- disponibles: restantes + atrasados (lo que puede gastar ahora mismo).
+	- acumulados: días que no caducan que aún le quedan (ver saldo_por_anio).
+	- disponibles: restantes + atrasados + acumulados (lo que puede gastar ahora mismo).
 	- ventanas: cómo reparte los días del año (aceptados y pendientes) entre las ventanas y el cierre
 	  (ver cuenta_ventanas)."""
 	empleados = list(empleados)
@@ -383,8 +426,8 @@ def saldos(empleados, hoy=None):
 
 	resultado = {}
 	for e in empleados:
-		base, por_anio = cupos[e]
-		del_anio = saldo_por_anio(aceptadas.get(e, set()), por_anio, anio, base)[anio]
+		base, por_anio, acumulados = cupos[e]
+		del_anio = saldo_por_anio(aceptadas.get(e, set()), por_anio, anio, base, acumulados)[anio]
 		en_enero = hoy.year == anio and hoy.month <= MES_ATRASADOS
 		atrasados = del_anio["atrasados_restantes"] if en_enero else 0
 		resultado[e] = {
@@ -395,7 +438,8 @@ def saldos(empleados, hoy=None):
 			"pendientes": sum(1 for d in pendientes.get(e, {}) if d.year == anio),
 			"atrasados": atrasados,
 			"anio_atrasados": anio - 1,
-			"disponibles": del_anio["restantes"] + atrasados,
+			"acumulados": del_anio["acumulados_restantes"],
+			"disponibles": del_anio["restantes"] + atrasados + del_anio["acumulados_restantes"],
 			"ventanas": cuenta_ventanas(
 				aceptadas.get(e, set()) | set(pendientes.get(e, {})), anio, mapa, cierre, posiciones.get(e)
 			),
@@ -461,8 +505,8 @@ def crear_solicitud(empleado, fecha_inicio, fecha_fin, por_direccion=False):
 		# Saldo contando lo aceptado, lo pendiente y lo nuevo: no puede quedar en negativo ningún año que
 		# toque la solicitud
 		usados = [d for d in aceptadas | set(pedidas) | set(dias) if d.year >= ANIO_INICIO]
-		base, por_anio = cupos_de([empleado])[empleado]
-		cuenta = saldo_por_anio(usados, por_anio, fin.year, base)
+		base, por_anio, acumulados = cupos_de([empleado])[empleado]
+		cuenta = saldo_por_anio(usados, por_anio, fin.year, base, acumulados)
 		# Los años de antes de ANIO_INICIO no tienen saldo: sus días no gastan
 		for anio in sorted({d.year for d in dias if d.year >= ANIO_INICIO}):
 			if cuenta[anio]["restantes"] < 0:

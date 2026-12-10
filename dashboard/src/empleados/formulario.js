@@ -65,6 +65,8 @@ export function laboralesIniciales(empleado) {
     horas_semanales: horasSemanales,
     horas_dia: guardadas.some(Boolean) ? guardadas : repartoPorDefecto(horasSemanales),
     dias_vacaciones: String(empleado?.dias_vacaciones ?? DIAS_VACACIONES_POR_DEFECTO),
+    dias_acumulados: String(empleado?.dias_acumulados ?? 0),
+    vacaciones_2026: String(empleado?.vacaciones_2026 ?? 0),
   };
 }
 
@@ -86,6 +88,8 @@ export function laboralesParaEnviar(datos) {
     salario_anual: datos.salario_anual,
     horas_semanales: datos.horas_semanales,
     dias_vacaciones: datos.dias_vacaciones,
+    dias_acumulados: datos.dias_acumulados,
+    vacaciones_2026: datos.vacaciones_2026,
     horas_dia: Number(datos.horas_semanales) ? JSON.stringify(datos.horas_dia.map((h) => Number(h) || 0)) : null,
   };
 }

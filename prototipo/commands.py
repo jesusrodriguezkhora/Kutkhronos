@@ -2,6 +2,7 @@
 
     bench importar-proyectos <excel> [--hoja Hoja1] [--guardar]
     bench borrar-proyectos [--dependientes] [--guardar]
+    bench limpiar-horas-vacaciones [--guardar]
 
 Sin --guardar, todo es una simulación. Ayuda: bench <comando> --help
 """
@@ -68,4 +69,20 @@ def borrar_proyectos(context, dependientes, guardar):
 	_ejecutar(context, borrar, simular=not guardar, dependientes=dependientes)
 
 
-commands = [importar_proyectos, borrar_proyectos]
+@click.command("limpiar-horas-vacaciones")
+@click.option("--guardar", is_flag=True, help="Borra y guarda de verdad. Sin esta opción solo simula.")
+@pass_context
+def limpiar_horas_vacaciones(context, guardar):
+	"""Borra horas imputadas, planificadas y vacaciones, y apunta las vacaciones que quedan de 2026."""
+	from prototipo.migracion.limpiar_horas_vacaciones import limpiar
+
+	if guardar:
+		click.confirm(
+			f"Se van a BORRAR todas las horas imputadas, planificadas y las vacaciones de {get_site(context)}. "
+			"¿Continuar?",
+			abort=True,
+		)
+	_ejecutar(context, limpiar, simular=not guardar)
+
+
+commands = [importar_proyectos, borrar_proyectos, limpiar_horas_vacaciones]
