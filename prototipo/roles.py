@@ -10,8 +10,8 @@ ROLES_APP = (ROL_EMPLEADO, ROL_COORDINADOR, ROL_CEO, ROL_ADMINISTRACION)
 # Roles que gestionan proyectos, clientes y empleados
 ROLES_GESTION = (ROL_COORDINADOR, ROL_CEO, ROL_ADMINISTRACION)
 
-# CEO y Administración: los únicos que entran en Recursos > Empleados, toda Facturación y el panel
-# del CEO. Coordinación tiene Pipeline, Estado, Clientes y Planificación (ROLES_GESTION).
+# CEO y Administración: los únicos que entran en Recursos > Empleados y el panel
+# del CEO. Coordinación tiene Pipeline, Estado, Clientes, Planificación y Facturación (ROLES_GESTION).
 ROLES_CEO_ADMINISTRACION = (ROL_CEO, ROL_ADMINISTRACION)
 
 # Quién acepta o rechaza las solicitudes de vacaciones y puede ponérselas directamente a otros

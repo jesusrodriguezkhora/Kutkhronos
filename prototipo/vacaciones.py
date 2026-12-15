@@ -18,6 +18,8 @@
   sale en la planificación: sus vacaciones aceptadas son las de sus solicitudes (en_planificacion = 0).
 - Las vacaciones de antes de ANIO_INICIO se pueden poner (p. ej., para apuntar las de 2025), pero no
   gastan días.
+- Quien aprueba puede borrar vacaciones de los demás (solicitudes en cualquier estado y días puestos a
+  mano en la planificación): borrar_vacaciones.
 - Cada persona pide las suyas (quedan pendientes) y coordinación, CEO y Administración
   (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan. También pueden ponérselas directamente a
   cualquiera (asignar_vacaciones). Nadie acepta, rechaza ni se pone sus propias vacaciones.
@@ -60,6 +62,10 @@ ANIO_INICIO = 2026
 # Año de transición: sus días son los de Datos Laborales.vacaciones_2026 (lo que le quedaba a cada uno
 # en diciembre de 2026), lo que sobra pasa a los acumulados y no tiene regla de ventanas
 ANIO_TRANSICION = 2026
+
+# Años por delante que se miran al calcular lo que le queda a alguien (sus días pueden gastar lo que
+# sobre del año actual)
+ANIOS_POR_DELANTE = 5
 # Los días que sobran de un año se gastan hasta el final de este mes del año siguiente
 MES_ATRASADOS = 1
 # De los días de vacaciones de un año, como mucho estos pueden ir fuera de las ventanas (de libre
@@ -395,6 +401,33 @@ def saldo_por_anio(fechas, cupos, hasta, base=CUPO_ANUAL, acumulados=0):
 	return resultado
 
 
+def saldo_previsto(fechas, cupos, anio, base=CUPO_ANUAL, acumulados=0):
+	"""Lo que le queda a alguien de `anio` gastando `fechas` (aceptadas y pedidas, de cualquier año):
+	{quedan, atrasados, acumulados, siguientes}. Los días de los años siguientes que se pagan con lo
+	que sobra de `anio` (los de enero del siguiente o, en el año de transición, los que gastan los
+	acumulados) se descuentan primero de lo que sobra del año y después de los acumulados."""
+	fechas = {f for f in fechas if f.year >= ANIO_INICIO}
+	hasta = max([anio] + [f.year for f in fechas])
+	cuenta = saldo_por_anio(fechas, cupos, hasta, base, acumulados)
+	este = cuenta[anio]
+	sobran = max(0, este["restantes"])
+	despues = [cuenta[a] for a in range(anio + 1, hasta + 1)]
+	de_bolsa = sum(c["acumulados_usados"] for c in despues)
+	if anio == ANIO_TRANSICION:
+		# Lo que sobra del año pasó a la bolsa: los días de después gastan primero eso
+		del_anio = min(de_bolsa, sobran)
+		de_acumulados = de_bolsa - del_anio
+	else:
+		del_anio = min(despues[0]["atrasados_usados"], sobran) if despues else 0
+		de_acumulados = de_bolsa
+	return {
+		"quedan": este["restantes"] - del_anio,
+		"atrasados": este["atrasados_restantes"],
+		"acumulados": max(0, este["acumulados_restantes"] - de_acumulados),
+		"siguientes": del_anio,
+	}
+
+
 def anio_del_saldo(hoy=None):
 	"""Año cuyo saldo se enseña: el actual o, antes de empezar el cómputo, el primero."""
 	return max(getdate(hoy or today()).year, ANIO_INICIO)
@@ -409,6 +442,12 @@ def saldos(empleados, hoy=None):
 	- pendientes: días del año pedidos y aún sin aceptar.
 	- acumulados: días que no caducan que aún le quedan (ver saldo_por_anio).
 	- disponibles: restantes + atrasados + acumulados (lo que puede gastar ahora mismo).
+	- quedan / atrasados_quedan / acumulados_quedan: lo mismo, pero descontando también lo pedido sin
+	  aceptar y los días de años siguientes que se pagan con ellos (los de enero del año siguiente con
+	  los que sobran del año; en el año de transición, todos los que gastan lo que pasa a acumulados).
+	  Es lo que la persona aún puede pedir, y lo que ve en su tarjeta "Te quedan".
+	- siguientes / anio_siguiente: días de años siguientes (aceptados o pedidos) que se pagan con los
+	  que sobran del año.
 	- ventanas: cómo reparte los días del año (aceptados y pendientes) entre las ventanas y el cierre
 	  (ver cuenta_ventanas)."""
 	empleados = list(empleados)
@@ -416,7 +455,8 @@ def saldos(empleados, hoy=None):
 		return {}
 	hoy = getdate(hoy or today())
 	anio = anio_del_saldo(hoy)
-	inicio, fin = date(ANIO_INICIO, 1, 1), date(anio, 12, 31)
+	# Con los años siguientes: sus días pueden gastar lo que sobre de este
+	inicio, fin = date(ANIO_INICIO, 1, 1), date(anio + ANIOS_POR_DELANTE, 12, 31)
 	aceptadas = vacaciones_aceptadas(empleados, inicio, fin)
 	pendientes = dias_pendientes(solicitudes_pendientes(empleados, inicio, fin))
 	cupos = cupos_de(empleados)
@@ -427,9 +467,12 @@ def saldos(empleados, hoy=None):
 	resultado = {}
 	for e in empleados:
 		base, por_anio, acumulados = cupos[e]
-		del_anio = saldo_por_anio(aceptadas.get(e, set()), por_anio, anio, base, acumulados)[anio]
+		suyas = {d for d in aceptadas.get(e, set()) if d.year <= anio}
+		del_anio = saldo_por_anio(suyas, por_anio, anio, base, acumulados)[anio]
 		en_enero = hoy.year == anio and hoy.month <= MES_ATRASADOS
 		atrasados = del_anio["atrasados_restantes"] if en_enero else 0
+		previsto = saldo_previsto(aceptadas.get(e, set()) | set(pendientes.get(e, {})), por_anio, anio, base, acumulados)
+		atrasados_quedan = previsto["atrasados"] if en_enero else 0
 		resultado[e] = {
 			"anio": anio,
 			"cupo": del_anio["cupo"],
@@ -440,6 +483,11 @@ def saldos(empleados, hoy=None):
 			"anio_atrasados": anio - 1,
 			"acumulados": del_anio["acumulados_restantes"],
 			"disponibles": del_anio["restantes"] + atrasados + del_anio["acumulados_restantes"],
+			"quedan": previsto["quedan"],
+			"atrasados_quedan": atrasados_quedan,
+			"acumulados_quedan": previsto["acumulados"],
+			"siguientes": previsto["siguientes"],
+			"anio_siguiente": anio + 1,
 			"ventanas": cuenta_ventanas(
 				aceptadas.get(e, set()) | set(pendientes.get(e, {})), anio, mapa, cierre, posiciones.get(e)
 			),
@@ -506,11 +554,19 @@ def crear_solicitud(empleado, fecha_inicio, fecha_fin, por_direccion=False):
 		# toque la solicitud
 		usados = [d for d in aceptadas | set(pedidas) | set(dias) if d.year >= ANIO_INICIO]
 		base, por_anio, acumulados = cupos_de([empleado])[empleado]
-		cuenta = saldo_por_anio(usados, por_anio, fin.year, base, acumulados)
-		# Los años de antes de ANIO_INICIO no tienen saldo: sus días no gastan
-		for anio in sorted({d.year for d in dias if d.year >= ANIO_INICIO}):
+		hasta = max(d.year for d in usados) if usados else fin.year
+		cuenta = saldo_por_anio(usados, por_anio, hasta, base, acumulados)
+		# Los años de antes de ANIO_INICIO no tienen saldo: sus días no gastan. Se miran también los
+		# años siguientes a la solicitud: si ya hay días pedidos allí, puede que contaran con lo que sobraba
+		desde = max(inicio.year, ANIO_INICIO)
+		for anio in range(desde, hasta + 1):
 			if cuenta[anio]["restantes"] < 0:
 				pedidos = sum(1 for d in dias if d.year == anio)
+				if not pedidos:
+					frappe.throw(
+						f"No te quedan días suficientes: con estas vacaciones te faltarían {-cuenta[anio]['restantes']} "
+						f"para las que ya tienes en {anio} (contando las solicitudes pendientes)."
+					)
 				quedan = cuenta[anio]["restantes"] + pedidos
 				frappe.throw(
 					f"No te quedan días suficientes de {anio}: pides {pedidos} y te quedan {max(quedan, 0)} "
@@ -676,6 +732,151 @@ def asignar_vacaciones(empleado, fecha_inicio, fecha_fin):
 			f"corresponden en {s['anio']}.",
 		)
 	return resultado
+
+
+# --- Borrar vacaciones --------------------------------------------------------
+
+# Máximo de vacaciones que se borran de una vez
+MAXIMO_A_BORRAR = 500
+
+
+def vacaciones_borrables(anio):
+	"""Lo que quien aprueba puede borrar de un año (todo menos lo suyo), de la más reciente a la más
+	antigua: [{clave, tipo, solicitud, empleado, nombre, fecha_inicio, fecha_fin, dias, estado}].
+
+	- tipo "solicitud": una solicitud pendiente, aceptada (pedida o puesta por quien aprueba) o rechazada.
+	- tipo "planificacion": días seguidos de vacaciones que Administración puso a mano en la
+	  planificación, sin solicitud (estado "Aceptada")."""
+	inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
+	yo = frappe.session.user
+	lista = frappe.get_all(
+		"Solicitud Vacaciones",
+		filters={"fecha_inicio": ["<=", fin], "fecha_fin": [">=", inicio], "empleado": ["!=", yo]},
+		fields=["name", "empleado", "fecha_inicio", "fecha_fin", "dias", "estado", "en_planificacion"],
+	)
+	resultado = []
+	cubiertos = {}
+	for s in lista:
+		resultado.append(
+			{
+				"clave": s.name,
+				"tipo": "solicitud",
+				"solicitud": s.name,
+				"empleado": s.empleado,
+				"fecha_inicio": getdate(s.fecha_inicio),
+				"fecha_fin": getdate(s.fecha_fin),
+				"dias": s.dias,
+				"estado": s.estado,
+			}
+		)
+		if s.estado == ESTADO_ACEPTADA and s.en_planificacion:
+			cubiertos.setdefault(s.empleado, []).append((getdate(s.fecha_inicio), getdate(s.fecha_fin)))
+
+	# Días de la planificación que no vienen de ninguna solicitud aceptada
+	sueltos = {}
+	for a in frappe.get_all(
+		"Asignacion Planificacion",
+		filters={
+			"parenttype": "Planificacion Semana",
+			"concepto": CONCEPTO_VACACIONES,
+			"horas": [">", 0],
+			"fecha": ["between", [inicio, fin]],
+			"empleado": ["!=", yo],
+		},
+		fields=["empleado", "fecha"],
+	):
+		f = getdate(a.fecha)
+		if not any(i <= f <= j for i, j in cubiertos.get(a.empleado, [])):
+			sueltos.setdefault(a.empleado, set()).add(f)
+	for empleado, dias in sueltos.items():
+		for i, j in tramos(dias):
+			resultado.append(
+				{
+					"clave": f"{empleado}|{i}|{j}",
+					"tipo": "planificacion",
+					"solicitud": None,
+					"empleado": empleado,
+					"fecha_inicio": i,
+					"fecha_fin": j,
+					"dias": sum(1 for d in dias if i <= d <= j),
+					"estado": ESTADO_ACEPTADA,
+				}
+			)
+
+	nombres = {e: get_fullname(e) for e in {r["empleado"] for r in resultado}}
+	for r in resultado:
+		r["nombre"] = nombres[r["empleado"]]
+	resultado.sort(key=lambda r: (r["fecha_inicio"], r["nombre"].lower()), reverse=True)
+	return resultado
+
+
+def quitar_de_planificacion(empleado, inicio, fin):
+	"""Quita de la planificación los días de vacaciones de una persona entre dos fechas (también en
+	semanas pasadas o cerradas, como al aceptarlas). Devuelve cuántos días ha quitado."""
+	inicio, fin = getdate(inicio), getdate(fin)
+	semanas = frappe.get_all(
+		"Asignacion Planificacion",
+		filters={
+			"parenttype": "Planificacion Semana",
+			"concepto": CONCEPTO_VACACIONES,
+			"empleado": empleado,
+			"fecha": ["between", [inicio, fin]],
+		},
+		pluck="parent",
+		distinct=True,
+	)
+	quitados = 0
+	for nombre in semanas:
+		doc = frappe.get_doc("Planificacion Semana", nombre)
+		quedan = [
+			a
+			for a in doc.asignaciones
+			if not (
+				a.concepto == CONCEPTO_VACACIONES and a.empleado == empleado and a.fecha and inicio <= getdate(a.fecha) <= fin
+			)
+		]
+		quitados += len(doc.asignaciones) - len(quedan)
+		doc.set("asignaciones", quedan)
+		frappe.flags[FLAG_VACACIONES_ACEPTADAS] = True
+		try:
+			doc.save(ignore_permissions=True)
+		finally:
+			frappe.flags[FLAG_VACACIONES_ACEPTADAS] = False
+	return quitados
+
+
+def borrar_vacaciones(elementos):
+	"""Quien aprueba borra vacaciones de otras personas (nunca las suyas):
+	elementos: [{"solicitud": nombre}] (la solicitud, en cualquier estado, y si estaba aceptada sus días
+	de la planificación) o [{"empleado", "fecha_inicio", "fecha_fin"}] (días puestos a mano en la
+	planificación). No se avisa por correo. Devuelve {"borradas": cuántas}."""
+	if not elementos:
+		frappe.throw("Elige qué vacaciones quieres borrar.")
+	if len(elementos) > MAXIMO_A_BORRAR:
+		frappe.throw(f"Como mucho se pueden borrar {MAXIMO_A_BORRAR} de una vez.")
+	yo = frappe.session.user
+
+	def no_es_propia(empleado):
+		if empleado == yo:
+			frappe.throw("No puedes borrar tus propias vacaciones: pídeselo a otra persona que las gestione.")
+
+	for e in elementos:
+		if e.get("solicitud"):
+			if not frappe.db.exists("Solicitud Vacaciones", e["solicitud"]):
+				continue  # ya la ha borrado otra persona
+			frappe.db.get_value("Solicitud Vacaciones", e["solicitud"], "name", for_update=True)
+			doc = frappe.get_doc("Solicitud Vacaciones", e["solicitud"])
+			no_es_propia(doc.empleado)
+			if doc.estado == ESTADO_ACEPTADA and doc.en_planificacion:
+				quitar_de_planificacion(doc.empleado, doc.fecha_inicio, doc.fecha_fin)
+			frappe.delete_doc("Solicitud Vacaciones", doc.name, ignore_permissions=True)
+		else:
+			empleado, inicio, fin = e.get("empleado"), e.get("fecha_inicio"), e.get("fecha_fin")
+			if not (empleado and inicio and fin):
+				frappe.throw("Faltan datos de las vacaciones que quieres borrar.")
+			no_es_propia(empleado)
+			quitar_de_planificacion(empleado, inicio, fin)
+	return {"borradas": len(elementos)}
 
 
 # --- Cierre obligatorio para todo el equipo -----------------------------------

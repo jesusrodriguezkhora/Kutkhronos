@@ -9,15 +9,13 @@ from prototipo.prototipo.doctype.factura.factura import (
 	anio_editable,
 )
 from prototipo.roles import (
-	ROL_ADMINISTRACION,
-	ROL_CEO,
-	ROLES_CEO_ADMINISTRACION,
+	ROLES_GESTION,
 	exigir_rol,
 	tiene_rol,
 )
 
-# Ven las facturas todos los roles de gestión; las editan Administración y CEO
-ROLES_EDITAN_FACTURAS = (ROL_ADMINISTRACION, ROL_CEO)
+# Ven las facturas y las editan coordinación, CEO y Administración (los roles de gestión)
+ROLES_EDITAN_FACTURAS = ROLES_GESTION
 
 CAMPOS = [
 	"name",
@@ -50,7 +48,7 @@ def limpiar(campo, valor):
 def anios_facturas():
 	"""Años con facturas, más el año en curso (y el anterior durante enero, que aún se edita).
 	De más reciente a más antiguo."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	anios = {
 		cint(a)
 		for a in frappe.db.sql_list(
@@ -71,7 +69,7 @@ def obtener_facturas(anio):
 	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)
 	- previsto: importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
 	  facturación real (base de las facturas enviadas o cobradas)"""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	anio = cint(anio)
 
 	facturas = frappe.get_all(
@@ -149,7 +147,7 @@ def guardar_facturas(anio, facturas):
 def proyectos_de_cliente(cliente):
 	"""Proyectos aceptados de un cliente (incluidos sus contratos basados), para el desplegable de
 	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	if not cliente:
 		return []
 	return frappe.get_all(

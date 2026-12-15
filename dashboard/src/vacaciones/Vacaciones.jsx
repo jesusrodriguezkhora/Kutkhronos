@@ -10,6 +10,7 @@ import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import FiltroPersonas from "./FiltroPersonas";
 import FormularioVacaciones from "./FormularioVacaciones";
 import AplicarCierre from "./AplicarCierre";
+import BorrarVacaciones from "./BorrarVacaciones";
 import GestionVentanas from "./GestionVentanas";
 import ModalSolicitud from "./ModalSolicitud";
 import { MisSolicitudes, SolicitudesPendientes } from "./Solicitudes";
@@ -49,13 +50,28 @@ function filtroGuardado() {
 
 const BOTON_PRINCIPAL =
   "rounded-lg bg-salvia-900 px-4 py-1.5 text-sm font-semibold text-salvia-200 shadow-sm hover:bg-salvia hover:text-salvia-950";
+const BOTON_BORRAR =
+  "rounded-lg px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50";
 const BOTON_SECUNDARIO =
   "rounded-lg border border-salvia-900/30 bg-white px-4 py-1.5 text-sm font-semibold text-salvia-950 hover:border-salvia-900 hover:bg-salvia";
+
+// "De 9 · 2 aceptados · 2 pendientes · 4 para enero de 2027": de dónde sale lo que le queda (ya
+// descontados los pendientes y los días del año siguiente que se pagan con los de este)
+function detalleQuedan(saldo) {
+  const partes = [
+    `De ${formatearEntero(saldo.cupo)}`,
+    `${formatearEntero(saldo.disfrutados)} aceptados`,
+    `${formatearEntero(saldo.pendientes)} pendientes`,
+  ];
+  if (saldo.siguientes) partes.push(`${formatearEntero(saldo.siguientes)} para ${saldo.anio_siguiente}`);
+  return partes.join(" · ");
+}
 
 // Días de la persona de la sesión, en tarjetas bajas y a lo ancho para no ocupar mucha pantalla:
 // lo que le queda, cuántos lleva dentro de las ventanas (mínimo: los del año menos los de libre
 // elección) y cuántos fuera (como mucho, los de libre elección). Dentro y fuera cuentan también los
-// pedidos pendientes. Los atrasados del año anterior solo salen en enero (después caducan).
+// pedidos pendientes. Lo que le queda descuenta lo aceptado, lo pedido sin aceptar y los días del año
+// siguiente que se pagan con los de este. Los atrasados del año anterior solo salen en enero.
 function MiSaldo({ saldo }) {
   const v = saldo.ventanas;
   // Prácticas y becas: sin límite fuera de ventana (maximo_fuera null), ni mínimo dentro
@@ -70,24 +86,24 @@ function MiSaldo({ saldo }) {
         compacta
         etiqueta={`Te quedan de ${saldo.anio}`}
         icono={IconoPlanificacion}
-        valor={textoDias(saldo.restantes)}
-        detalle={`De ${formatearEntero(saldo.cupo)} · ${formatearEntero(saldo.disfrutados)} aceptados · ${formatearEntero(saldo.pendientes)} pendientes`}
+        valor={textoDias(saldo.quedan)}
+        detalle={detalleQuedan(saldo)}
       />
-      {saldo.acumulados > 0 && (
+      {saldo.acumulados_quedan > 0 && (
         <TarjetaKPI
           compacta
           etiqueta="Acumulados"
           icono={IconoAceptado}
-          valor={textoDias(saldo.acumulados)}
+          valor={textoDias(saldo.acumulados_quedan)}
           detalle="De años anteriores: no caducan y se gastan primero"
         />
       )}
-      {saldo.atrasados > 0 && (
+      {saldo.atrasados_quedan > 0 && (
         <TarjetaKPI
           compacta
           etiqueta={`Atrasados de ${saldo.anio_atrasados}`}
           icono={IconoAceptado}
-          valor={textoDias(saldo.atrasados)}
+          valor={textoDias(saldo.atrasados_quedan)}
           detalle="Solo se pueden gastar hasta el 31 de enero"
         />
       )}
@@ -218,6 +234,7 @@ export default function Vacaciones() {
   const [abierta, setAbierta] = useState(null);
   const [mensaje, setMensaje] = useState(null);
   const [gestionVentanas, setGestionVentanas] = useState(false);
+  const [borrando, setBorrando] = useState(false);
   // Cierre obligatorio que se va a poner a todo el equipo (se abre desde la gestión de ventanas)
   const [cierre, setCierre] = useState(null);
   // Filtro de personas del calendario (solo quien aprueba). Vacío: todas.
@@ -303,6 +320,11 @@ export default function Vacaciones() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Vacaciones</h1>
         {(asigna || puedePedir) && (
           <div className="flex flex-wrap items-center gap-2">
+            {asigna && (
+              <button type="button" onClick={() => setBorrando(true)} className={BOTON_BORRAR}>
+                Borrar vacaciones
+              </button>
+            )}
             {asigna && (
               <button
                 type="button"
@@ -416,6 +438,15 @@ export default function Vacaciones() {
             setGestionVentanas(false);
             setCierre(v);
           }}
+        />
+      )}
+
+      {borrando && (
+        <BorrarVacaciones
+          anioInicial={info?.saldo?.anio ?? Math.max(new Date().getFullYear(), anioInicio ?? 0)}
+          anioInicio={anioInicio}
+          onCerrar={() => setBorrando(false)}
+          onHecho={mostrar}
         />
       )}
 

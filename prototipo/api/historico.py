@@ -10,15 +10,13 @@ from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
 	anio_editable,
 )
 from prototipo.roles import (
-	ROL_ADMINISTRACION,
-	ROL_CEO,
-	ROLES_CEO_ADMINISTRACION,
+	ROLES_GESTION,
 	exigir_rol,
 	tiene_rol,
 )
 
-# Ven el histórico todos los roles de gestión; lo editan Administración y CEO
-ROLES_EDITAN_HISTORICO = (ROL_ADMINISTRACION, ROL_CEO)
+# Ven el histórico y lo editan coordinación, CEO y Administración (los roles de gestión)
+ROLES_EDITAN_HISTORICO = ROLES_GESTION
 
 CAMPOS_PROYECTO = ["name", "descripcion", "cliente", "tipo", "estado", "acuerdo_marco", "iva_porcentaje"]
 
@@ -61,7 +59,7 @@ def facturado_del_anio(anio):
 @frappe.whitelist()
 def anios_historico():
 	"""Años con importes asignados o con algo facturado, más el actual. De más reciente a más antiguo."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	anios = set(frappe.get_all("Importe Anual", filters={"parenttype": "Proyecto"}, pluck="anio", distinct=True))
 	anios |= set(frappe.get_all("Facturacion Anual", pluck="anio", distinct=True))
 	anios.add(getdate(nowdate()).year)
@@ -75,7 +73,7 @@ def obtener_historico(anio):
 	- y cualquier proyecto con algo facturado ese año, aunque no tenga importe o ya no esté aceptado
 	Y `previsto`: el importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
 	suma de lo facturado."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_GESTION)
 	anio = cint(anio)
 
 	asignado = importes_del_anio(anio)

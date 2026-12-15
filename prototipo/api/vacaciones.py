@@ -4,7 +4,7 @@
 - Los empleados y la coordinación piden las suyas y pueden retirar sus solicitudes pendientes.
 - Coordinación, CEO y Administración (ROLES_APRUEBAN_VACACIONES) las aceptan o las rechazan con un
   motivo, y pueden ponérselas directamente a otros (nunca a sí mismos). La persona recibe un correo en
-  todos los casos.
+  todos los casos. También pueden borrar las de los demás (sin correo).
 
 Las reglas (días de cada uno, atrasados, días libres) están en prototipo.vacaciones."""
 import calendar
@@ -235,6 +235,29 @@ def rechazar(solicitud, motivo):
 	"""Rechaza una solicitud pendiente de otra persona con un motivo, que se le envía por correo."""
 	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
 	return vacaciones.rechazar_solicitud(solicitud, motivo)
+
+
+@frappe.whitelist()
+def listar_borrables(anio):
+	"""Vacaciones de los demás de un año que quien aprueba puede borrar (ver
+	prototipo.vacaciones.vacaciones_borrables)."""
+	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
+	anio = cint(anio)
+	if not 2000 <= anio <= 2100:
+		frappe.throw("Año no válido.")
+	return {"anio": anio, "vacaciones": vacaciones.vacaciones_borrables(anio)}
+
+
+@frappe.whitelist(methods=["POST"])
+def borrar(elementos):
+	"""Borra vacaciones de otras personas: solicitudes (en cualquier estado; si estaban aceptadas, también
+	sus días de la planificación) y días puestos a mano en la planificación. No se avisa por correo."""
+	exigir_rol(*ROLES_APRUEBAN_VACACIONES)
+	if isinstance(elementos, str):
+		elementos = frappe.parse_json(elementos)
+	if not isinstance(elementos, list):
+		frappe.throw("Lista de vacaciones no válida.")
+	return vacaciones.borrar_vacaciones(elementos)
 
 
 # --- Ventanas -----------------------------------------------------------------

@@ -7,7 +7,7 @@ const ESTILO_ESTADO = {
   Rechazada: "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200",
 };
 
-function Estado({ estado }) {
+export function Estado({ estado }) {
   return (
     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ESTILO_ESTADO[estado] ?? ""}`}>{estado}</span>
   );

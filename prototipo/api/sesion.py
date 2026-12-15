@@ -19,7 +19,7 @@ from prototipo.roles import (
 def mi_perfil():
 	"""Datos del usuario de la sesión y los módulos de la SPA a los que tiene acceso."""
 	es_gestion = tiene_rol(*ROLES_GESTION)
-	# CEO y Administración. Coordinación tiene Pipeline, Estado, Clientes y Planificación
+	# CEO y Administración. Coordinación tiene Pipeline, Estado, Clientes, Planificación y Facturación
 	es_direccion = tiene_rol(*ROLES_CEO_ADMINISTRACION)
 	imputa_horas = tiene_rol(ROL_EMPLEADO)
 
@@ -39,12 +39,12 @@ def mi_perfil():
 			# Planificación > Planificación de horas. Los empleados no la ven: solo ven lo suyo (su carga
 			# de horas, con lo que tienen planificado) y las vacaciones de todos.
 			"planificacion",
+			"historico",  # Facturación > Histórico
+			"facturas",  # Facturación > Facturas
 		]
 	if es_direccion:
 		modulos += [
 			"empleados",  # Recursos > Empleados
-			"historico",  # Facturación > Histórico
-			"facturas",  # Facturación > Facturas
 		]
 	if imputa_horas or es_gestion:
 		# Carga: empleados y coordinadores imputan sus horas; la gestión entra también para supervisar
