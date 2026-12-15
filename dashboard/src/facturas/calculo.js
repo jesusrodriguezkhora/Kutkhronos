@@ -39,8 +39,12 @@ export const aTexto = (numero) => (numero === null || numero === undefined ? "" 
 
 const redondear = (valor) => Math.round(valor * 100) / 100;
 
-// IVA y total de una fila a partir de lo escrito (null si la base no es válida)
+// IVA y total de una fila a partir de lo escrito (null si la base no es válida). Las importadas del
+// Excel conservan el IVA y el total del Excel mientras no se cambien la base ni el % (como en el servidor).
 export function importes(fila) {
+  if (fila.importada && fila.base === fila.base_original && fila.iva_porcentaje === fila.porcentaje_original) {
+    return { iva: fila.iva_guardado, total: fila.total_guardado };
+  }
   const base = aNumero(fila.base);
   const porcentaje = aNumero(fila.iva_porcentaje) ?? 0;
   if (base === null) return { iva: null, total: null };
@@ -70,6 +74,17 @@ export function filaDeFactura(f) {
     iva_porcentaje: aTexto(f.iva_porcentaje),
     estado: f.estado ?? ESTADOS_FACTURA[0],
     fecha_pago: f.fecha_pago ?? "",
+    // Solo lectura en la tabla
+    fecha_envio: f.fecha_envio ?? "",
+    comentario: f.comentario ?? "",
+    informe: f.informe ?? "",
+    modificado_por: f.modificado_por ?? "",
+    editable: Boolean(f.editable),
+    importada: Boolean(f.importada),
+    iva_guardado: f.iva,
+    total_guardado: f.total,
+    base_original: aTexto(f.base),
+    porcentaje_original: aTexto(f.iva_porcentaje),
   };
 }
 
@@ -89,6 +104,12 @@ export function filaNueva() {
     iva_porcentaje: aTexto(IVA_POR_DEFECTO),
     estado: ESTADOS_FACTURA[0],
     fecha_pago: "",
+    fecha_envio: "",
+    comentario: "",
+    informe: "",
+    modificado_por: "",
+    editable: true,
+    importada: false,
   };
 }
 
@@ -115,8 +136,9 @@ export function paraGuardar(fila) {
   };
 }
 
-// Primer problema que impide guardar una fila (null si está bien). anio: el de la tabla.
-export function problemaDe(fila, anio) {
+// Primer problema que impide guardar una fila (null si está bien). anio: el de la tabla (null con todos
+// los años: entonces la fecha de emisión tiene que seguir en su año).
+export function problemaDe(fila, anio, original) {
   const quien = fila.numero.trim() ? `La factura ${fila.numero.trim()}` : "Una factura sin número";
   const faltan = [
     !fila.numero.trim() && "número",
@@ -128,12 +150,18 @@ export function problemaDe(fila, anio) {
   ].filter(Boolean);
   if (faltan.length) return `${quien}: falta ${faltan.join(", ")}.`;
 
+  // Negativa en los abonos y las rectificativas
   const base = aNumero(fila.base);
-  if (base === null || base <= 0) return `${quien}: la base tiene que ser un importe mayor que cero.`;
+  if (base === null) return `${quien}: la base no es un importe válido.`;
+  if (base === 0 && !fila.importada) return `${quien}: la base no puede ser cero.`;
   const porcentaje = aNumero(fila.iva_porcentaje);
   if (porcentaje === null || porcentaje < 0 || porcentaje > 100) return `${quien}: el IVA tiene que estar entre 0 y 100 %.`;
-  if (!fila.fecha_emision.startsWith(`${anio}-`)) return `${quien}: la fecha de emisión tiene que ser de ${anio}.`;
-  if (fila.estado === ESTADO_COBRADA && !fila.fecha_pago) return `${quien}: está cobrada, indica la fecha de pago.`;
+  const anioFila = anio ?? original?.fecha_emision?.slice(0, 4);
+  if (anioFila && !fila.fecha_emision.startsWith(`${anioFila}-`))
+    return `${quien}: la fecha de emisión tiene que ser de ${anioFila}.`;
+  // Las importadas pueden estar cobradas sin fecha de pago (en el Excel no siempre se apuntaba)
+  if (fila.estado === ESTADO_COBRADA && !fila.fecha_pago && !fila.importada)
+    return `${quien}: está cobrada, indica la fecha de pago.`;
   if (fila.fecha_pago && fila.fecha_pago < fila.fecha_emision)
     return `${quien}: la fecha de pago no puede ser anterior a la de emisión.`;
   return null;
@@ -158,7 +186,13 @@ const normalizar = (texto) =>
 export function coincide(fila, busqueda) {
   const buscado = normalizar(busqueda.trim());
   if (!buscado || !fila.name) return true;
-  return [fila.numero, fila.cliente, fila.proyecto, fila.proyecto_descripcion, fila.concepto].some((campo) =>
-    normalizar(campo).includes(buscado)
+  return [fila.numero, fila.cliente, fila.proyecto, fila.proyecto_descripcion, fila.concepto, fila.comentario].some(
+    (campo) => normalizar(campo).includes(buscado)
   );
 }
+
+export { normalizar };
+
+// Comparación "natural" de números de factura: "2.2026" antes que "10.2026", y R5 junto a las R
+const COMPARAR_TEXTO = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+export const compararTexto = (a, b) => COMPARAR_TEXTO.compare(a ?? "", b ?? "");

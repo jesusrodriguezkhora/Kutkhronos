@@ -5,10 +5,17 @@ import IconoBuscar from "../componentes/IconoBuscar";
 import { ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 
-// Facturación > Facturas: tabla editable de las facturas emitidas en un año
+// Valor del desplegable de año para ver las facturas de todos los años juntas
+const TODOS = "todos";
+
+// Filtros y orden de la tabla: viven aquí para que no se pierdan al guardar ni al cambiar de año
+const VISTA_INICIAL = { clientes: [], estados: [], proyecto: "", ajustar: false, orden: { clave: "fecha_emision", dir: "asc" } };
+
+// Facturación > Facturas: tabla editable de las facturas emitidas en un año (o en todos)
 export default function Facturas() {
   const [anio, setAnio] = useState(() => new Date().getFullYear());
   const [busqueda, setBusqueda] = useState("");
+  const [vista, setVista] = useState(VISTA_INICIAL);
   const [cambiosPendientes, setCambiosPendientes] = useState(false);
   // Sube en cada guardado: la tabla se monta de nuevo con lo que devuelve el servidor
   const [version, setVersion] = useState(0);
@@ -28,7 +35,7 @@ export default function Facturas() {
   const cambiarAnio = (valor) => {
     if (cambiosPendientes && !window.confirm(`Hay cambios sin guardar en ${anio}. ¿Descartarlos?`)) return;
     setCambiosPendientes(false);
-    setAnio(Number(valor));
+    setAnio(valor === TODOS ? TODOS : Number(valor));
   };
 
   // Al eliminar una factura: se vuelve a pedir la tabla (y los años, por si era la última del suyo)
@@ -59,6 +66,7 @@ export default function Facturas() {
                 {a}
               </option>
             ))}
+            <option value={TODOS}>Todos los años</option>
           </select>
           {cambiosPendientes && (
             <span
@@ -77,7 +85,7 @@ export default function Facturas() {
           <input
             type="search"
             aria-label="Buscar facturas"
-            placeholder="Buscar por número, cliente, proyecto o concepto"
+            placeholder="Buscar por número, cliente, proyecto, concepto o comentario"
             className={`${ESTILOS.claro.campo} pl-9`}
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
@@ -93,6 +101,8 @@ export default function Facturas() {
           key={`${anio}|${version}`}
           info={info}
           busqueda={busqueda}
+          vista={vista}
+          onVista={setVista}
           onGuardado={alGuardar}
           onEliminado={alEliminar}
           onCambiosPendientes={setCambiosPendientes}

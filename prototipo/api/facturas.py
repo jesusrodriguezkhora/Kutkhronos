@@ -30,6 +30,10 @@ CAMPOS = [
 	"total",
 	"estado",
 	"fecha_pago",
+	"fecha_envio",
+	"comentario",
+	"informe",
+	"importada",
 	"modified",
 	"modified_by",
 ]
@@ -62,22 +66,36 @@ def anios_facturas():
 	return sorted(anios, reverse=True)
 
 
+# Valor de `anio` para ver las facturas de todos los años juntas
+TODOS_LOS_ANIOS = "todos"
+
+
+def anio_pedido(anio):
+	"""El año de la tabla (int) o None si son todos los años."""
+	return None if str(anio) == TODOS_LOS_ANIOS else cint(anio)
+
+
 @frappe.whitelist()
 def obtener_facturas(anio):
-	"""Facturas emitidas en un año, por fecha de emisión, y qué se puede editar de ellas:
-	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas
-	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)
+	"""Facturas emitidas en un año (o en todos, con anio = "todos"), por fecha de emisión, y qué se
+	puede editar de ellas:
+	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas. Con todos
+	  los años, False (no se añaden facturas) y cada factura trae `editable` (su año es editable).
+	- edita_estado: rol que edita facturas (estado, fecha de pago y proyecto se cambian aunque el año
+	  esté cerrado)
 	- elimina: rol que puede eliminar facturas (de cualquier año, ver eliminar_factura)
 	- previsto: importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
-	  facturación real (base de las facturas enviadas o cobradas)"""
+	  facturación real (base de las facturas enviadas o cobradas). None con todos los años."""
 	exigir_rol(*ROLES_GESTION)
-	anio = cint(anio)
+	anio = anio_pedido(anio)
 
+	filtros = {"fecha_emision": ["between", [f"{anio}-01-01", f"{anio}-12-31"]]} if anio else {}
 	facturas = frappe.get_all(
 		"Factura",
-		filters={"fecha_emision": ["between", [f"{anio}-01-01", f"{anio}-12-31"]]},
+		filters=filtros,
 		fields=CAMPOS,
 		order_by="fecha_emision asc, numero asc",
+		limit_page_length=0,
 	)
 
 	# Descripción de cada proyecto, para mostrarla junto al código
@@ -87,19 +105,23 @@ def obtener_facturas(anio):
 			"Proyecto", filters={"name": ["in", codigos]}, fields=["name", "descripcion"], as_list=True
 		)
 	) if codigos else {}
+	edita = tiene_rol(*ROLES_EDITAN_FACTURAS)
+	nombres = {}
 	for f in facturas:
 		f.proyecto_descripcion = descripciones.get(f.proyecto)
-		f.modificado_por = get_fullname(f.pop("modified_by"))
+		quien = f.pop("modified_by")
+		if quien not in nombres:
+			nombres[quien] = get_fullname(quien)
+		f.modificado_por = nombres[quien]
 		f.modificado = str(f.pop("modified"))
-
-	edita = tiene_rol(*ROLES_EDITAN_FACTURAS)
+		f.editable = edita and anio_editable(getdate(f.fecha_emision).year)
 	return {
-		"anio": anio,
+		"anio": anio or TODOS_LOS_ANIOS,
 		"facturas": facturas,
-		"edita_todo": edita and anio_editable(anio),
+		"edita_todo": bool(anio) and edita and anio_editable(anio),
 		"edita_estado": edita,
 		"elimina": edita,
-		"previsto": ingresos_previstos(anio),
+		"previsto": ingresos_previstos(anio) if anio else None,
 	}
 
 
@@ -109,17 +131,18 @@ def guardar_facturas(anio, facturas):
 	no se guarda nada). Cada factura existente trae su "modificado" para detectar si otra persona la ha
 	cambiado mientras tanto. Devuelve la tabla del año ya guardada."""
 	exigir_rol(*ROLES_EDITAN_FACTURAS)
-	anio = cint(anio)
+	anio = anio_pedido(anio)
 	facturas = frappe.parse_json(facturas) or []
-	edita_todo = anio_editable(anio)
 
 	for fila in facturas:
 		numero = (fila.get("numero") or "").strip() or "sin número"
 
 		if fila.get("name"):
 			doc = frappe.get_doc("Factura", fila["name"])
-			if getdate(doc.fecha_emision).year != anio:
+			anio_fila = getdate(doc.fecha_emision).year
+			if anio and anio_fila != anio:
 				frappe.throw(f"La factura {doc.numero} no es de {anio}.")
+			edita_todo = anio_editable(anio_fila)
 			if str(doc.modified) != str(fila.get("modificado") or ""):
 				frappe.throw(
 					f"{get_fullname(doc.modified_by)} ha modificado la factura {doc.numero} mientras "
@@ -127,6 +150,9 @@ def guardar_facturas(anio, facturas):
 				)
 			campos = (*CAMPOS_DEL_ANIO, *CAMPOS_SIEMPRE_EDITABLES) if edita_todo else CAMPOS_SIEMPRE_EDITABLES
 		else:
+			if not anio:
+				frappe.throw("Para añadir una factura, elige antes su año.")
+			edita_todo = anio_editable(anio)
 			if not edita_todo:
 				frappe.throw(f"No se pueden añadir facturas a {anio}: ese año ya no es editable.")
 			doc = frappe.new_doc("Factura")
@@ -136,9 +162,10 @@ def guardar_facturas(anio, facturas):
 			if campo in fila:
 				doc.set(campo, limpiar(campo, fila[campo]))
 
-		# La fecha de emisión decide el año: tiene que ser el de la tabla
-		if not doc.fecha_emision or getdate(doc.fecha_emision).year != anio:
-			frappe.throw(f"La fecha de emisión de la factura {numero} tiene que ser de {anio}.")
+		# La fecha de emisión decide el año: tiene que ser el de la tabla (o, con todos los años, el que tenía)
+		anio_tabla = anio or anio_fila
+		if not doc.fecha_emision or getdate(doc.fecha_emision).year != anio_tabla:
+			frappe.throw(f"La fecha de emisión de la factura {numero} tiene que ser de {anio_tabla}.")
 
 		doc.save()
 
@@ -160,15 +187,20 @@ def eliminar_factura(factura, confirmacion=None):
 
 
 @frappe.whitelist()
-def proyectos_de_cliente(cliente):
+def proyectos_de_cliente(cliente=None, todos=0):
 	"""Proyectos aceptados de un cliente (incluidos sus contratos basados), para el desplegable de
-	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos."""
+	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos.
+	todos: todos los aceptados (para las facturas importadas, cuyo cliente está escrito como en el Excel
+	y no coincide con la lista de clientes)."""
 	exigir_rol(*ROLES_GESTION)
-	if not cliente:
+	if not cliente and not cint(todos):
 		return []
+	filtros = {"estado": ESTADO_PROYECTO_FACTURABLE}
+	if not cint(todos):
+		filtros["cliente"] = cliente
 	return frappe.get_all(
 		"Proyecto",
-		filters={"cliente": cliente, "estado": ESTADO_PROYECTO_FACTURABLE},
+		filters=filtros,
 		fields=["name", "descripcion", "tipo", "canarias"],
 		order_by="name desc",
 	)
