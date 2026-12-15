@@ -17,7 +17,11 @@
   "iva",
   "total",
   "estado",
-  "fecha_pago"
+  "fecha_pago",
+  "fecha_envio",
+  "comentario",
+  "informe",
+  "importada"
  ],
  "fields": [
   {
@@ -92,12 +96,36 @@
    "fieldname": "fecha_pago",
    "fieldtype": "Date",
    "label": "Fecha de pago"
+  },
+  {
+   "description": "La columna \u00abFecha emisi\u00f3n\u00bb del Excel de facturaci\u00f3n (cu\u00e1ndo se envi\u00f3 o present\u00f3)",
+   "fieldname": "fecha_envio",
+   "fieldtype": "Date",
+   "label": "Fecha de env\u00edo"
+  },
+  {
+   "fieldname": "comentario",
+   "fieldtype": "Small Text",
+   "label": "Estado en FACe o comentario"
+  },
+  {
+   "fieldname": "informe",
+   "fieldtype": "Small Text",
+   "label": "Informe"
+  },
+  {
+   "default": "0",
+   "description": "Importada del Excel de facturaci\u00f3n (Facturaci\u00f3n > Importar facturas)",
+   "fieldname": "importada",
+   "fieldtype": "Check",
+   "label": "Importada",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-15 10:00:00.000000",
+ "modified": "2026-12-15 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Factura",

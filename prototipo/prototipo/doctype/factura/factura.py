@@ -10,10 +10,16 @@ ESTADO_PROYECTO_FACTURABLE = "Aceptado"
 ESTADOS_FACTURACION_REAL = ("Enviada", ESTADO_COBRADA)
 IVA_POR_DEFECTO = 21
 
-# Campos que se pueden cambiar aunque el año de la factura ya esté cerrado (cobros tardíos)
-CAMPOS_SIEMPRE_EDITABLES = ("estado", "fecha_pago")
+# Campos que se pueden cambiar aunque el año de la factura ya esté cerrado (cobros tardíos y el
+# proyecto, para enlazar las facturas antiguas importadas del Excel)
+CAMPOS_SIEMPRE_EDITABLES = ("estado", "fecha_pago", "proyecto")
 # El resto de campos que rellena el usuario (iva y total se calculan)
-CAMPOS_DEL_ANIO = ("numero", "fecha_emision", "cliente", "proyecto", "concepto", "base", "iva_porcentaje")
+CAMPOS_DEL_ANIO = ("numero", "fecha_emision", "cliente", "concepto", "base", "iva_porcentaje")
+
+# Flag con el que prototipo.facturas_excel guarda las facturas del Excel de facturación: son de
+# cualquier año, traen el IVA y el total ya calculados (se respetan) y pueden estar cobradas sin
+# fecha de pago o con datos que hoy no se aceptarían (se avisa al importarlas, no se bloquean).
+FLAG_IMPORTANDO = "importando_facturas"
 
 
 def anio_editable(anio, hoy=None):
@@ -26,6 +32,9 @@ def anio_editable(anio, hoy=None):
 class Factura(Document):
 	def validate(self):
 		self.normalizar()
+		if frappe.flags.get(FLAG_IMPORTANDO):
+			self.validar_numero()
+			return
 		self.calcular_importes()
 		self.validar_anio()
 		self.validar_numero()
@@ -43,6 +52,10 @@ class Factura(Document):
 			self.iva_porcentaje = IVA_POR_DEFECTO
 
 	def calcular_importes(self):
+		"""IVA y total a partir de la base y el %. Las importadas conservan los del Excel mientras no se
+		cambien su base ni su %."""
+		if self.importada and not (self.has_value_changed("base") or self.has_value_changed("iva_porcentaje")):
+			return
 		self.iva = flt(flt(self.base) * flt(self.iva_porcentaje) / 100, 2)
 		self.total = flt(flt(self.base) + self.iva, 2)
 
@@ -80,13 +93,15 @@ class Factura(Document):
 			frappe.throw(f"Ya existe una factura con el número {self.numero}.")
 
 	def validar_importes(self):
-		if flt(self.base) <= 0:
-			frappe.throw(f"La base de la factura {self.numero} tiene que ser mayor que cero.")
+		# Negativa en los abonos y las rectificativas
+		if not flt(self.base) and not self.importada:
+			frappe.throw(f"La base de la factura {self.numero} no puede ser cero.")
 		if not 0 <= flt(self.iva_porcentaje) <= 100:
 			frappe.throw(f"El IVA de la factura {self.numero} tiene que estar entre 0 % y 100 %.")
 
 	def validar_fecha_pago(self):
-		if self.estado == ESTADO_COBRADA and not self.fecha_pago:
+		# Las importadas pueden estar cobradas sin fecha de pago (en el Excel no siempre se apuntaba)
+		if self.estado == ESTADO_COBRADA and not self.fecha_pago and not self.importada:
 			frappe.throw(f"La factura {self.numero} está cobrada: indica su fecha de pago.")
 		if self.fecha_pago and getdate(self.fecha_pago) < getdate(self.fecha_emision):
 			frappe.throw(f"La fecha de pago de la factura {self.numero} no puede ser anterior a su emisión.")
@@ -104,5 +119,7 @@ class Factura(Document):
 			frappe.throw(f"El proyecto {self.proyecto} no existe.")
 		if proyecto.estado != ESTADO_PROYECTO_FACTURABLE:
 			frappe.throw(f"El proyecto {self.proyecto} no está aceptado.")
-		if proyecto.cliente != self.cliente:
+		# Las importadas traen el cliente escrito como en el Excel ("Ayto Mogán 33"), no el de la lista
+		# de clientes: no se puede comparar
+		if not self.importada and proyecto.cliente != self.cliente:
 			frappe.throw(f"El proyecto {self.proyecto} no es del cliente {self.cliente}.")

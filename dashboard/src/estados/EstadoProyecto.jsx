@@ -1,6 +1,9 @@
 import { Link, useParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import TablaGastos from "./TablaGastos";
+import FacturasProyecto from "./FacturasProyecto";
+import TarjetaKPI from "../componentes/TarjetaKPI";
+import { IconoAceptado, IconoDocumento, IconoFacturacion, IconoReloj } from "../componentes/Iconos";
 import { GraficoGasto, GraficoHoras } from "./GraficosMensuales";
 import { mensajeDeError } from "../lib/errores";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
@@ -81,10 +84,52 @@ function Margenes({ margenes }) {
   );
 }
 
-// Estado de un proyecto (/estados/<código>): cabecera, gastos, márgenes y evolución mensual
+// Lo esencial de un vistazo: importe, facturado, cobrado y margen bruto real
+function Indicadores({ estado }) {
+  const r = estado.facturas.resumen;
+  const real = estado.margenes.real;
+  const objetivo = estado.margenes.objetivo.bruto_pct;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <TarjetaKPI
+        etiqueta="Importe del proyecto"
+        icono={IconoDocumento}
+        valor={formatearImporte(r.importe)}
+        detalle="Sin IVA"
+      />
+      <TarjetaKPI
+        etiqueta="Facturado"
+        icono={IconoFacturacion}
+        valor={formatearImporte(r.facturado)}
+        detalle={
+          r.importe
+            ? `${pct(r.facturado_pct)} del importe · ${
+                r.por_facturar >= 0 ? `quedan ${formatearImporte(r.por_facturar)}` : "por encima del importe"
+              }`
+            : "El proyecto no tiene importe"
+        }
+      />
+      <TarjetaKPI
+        etiqueta="Cobrado"
+        icono={IconoAceptado}
+        valor={formatearImporte(r.cobrado)}
+        detalle={`Pendiente de cobro: ${formatearImporte(r.pendiente)}${r.pendiente ? ` (${formatearImporte(r.pendiente_total)} con IVA)` : ""}`}
+      />
+      <TarjetaKPI
+        etiqueta="Margen bruto real"
+        icono={IconoReloj}
+        valor={real ? pct(real.bruto_pct) : "—"}
+        detalle={real ? `${formatearImporte(real.bruto)} · objetivo ${objetivo} %` : "Sin fee estimate"}
+      />
+    </div>
+  );
+}
+
+// Estado de un proyecto (/estados/<código>): cabecera, indicadores, facturas, gastos, márgenes y
+// evolución mensual
 export default function EstadoProyecto() {
   const { codigo } = useParams();
-  const { data, error, isLoading } = useFrappeGetCall("prototipo.api.estados.obtener_estado", { proyecto: codigo });
+  const { data, error, isLoading, mutate } = useFrappeGetCall("prototipo.api.estados.obtener_estado", { proyecto: codigo });
   const estado = data?.message;
   const p = estado?.proyecto;
 
@@ -112,9 +157,18 @@ export default function EstadoProyecto() {
                   {formatearFecha(p.fecha_inicio)} → {formatearFecha(p.fecha_fin)}
                 </span>
               )}
-              <span>Importe sin IVA: {formatearImporte(p.importe)}</span>
             </p>
           </div>
+
+          <Indicadores estado={estado} />
+
+          <FacturasProyecto
+            proyecto={p.name}
+            cliente={p.cliente}
+            facturas={estado.facturas}
+            enlaza={estado.enlaza_facturas}
+            onCambiado={() => mutate()}
+          />
 
           {/* Gastos y márgenes */}
           <div className="grid gap-6 lg:grid-cols-5">

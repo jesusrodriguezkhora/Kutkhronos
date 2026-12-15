@@ -45,6 +45,7 @@ def mi_perfil():
 	if es_direccion:
 		modulos += [
 			"empleados",  # Recursos > Empleados
+			"importar_facturas",  # Facturación > Importar facturas (temporal, ver prototipo.api.importar_facturas)
 		]
 	if imputa_horas or es_gestion:
 		# Carga: empleados y coordinadores imputan sus horas; la gestión entra también para supervisar

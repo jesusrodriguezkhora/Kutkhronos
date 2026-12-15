@@ -7,6 +7,7 @@ import Imputacion from "./imputacion/Imputacion";
 import Estados from "./estados/Estados";
 import Facturas from "./facturas/Facturas";
 import Historico from "./historico/Historico";
+import ImportarFacturas from "./facturas/ImportarFacturas";
 import CargaArchivos from "./carga/CargaArchivos";
 import Vacaciones from "./vacaciones/Vacaciones";
 import {
@@ -108,6 +109,14 @@ export const NAVEGACION = [
         modulo: "facturas",
         ruta: "/facturacion/facturas",
         Componente: Facturas,
+      },
+      {
+        // Temporal: para subir las facturas del Excel de facturación (CEO y Administración)
+        clave: "importar_facturas",
+        etiqueta: "Importar facturas",
+        modulo: "importar_facturas",
+        ruta: "/facturacion/importar",
+        Componente: ImportarFacturas,
       },
     ],
   },

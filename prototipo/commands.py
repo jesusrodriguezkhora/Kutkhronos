@@ -3,6 +3,7 @@
     bench importar-proyectos <excel> [--hoja Hoja1] [--guardar]
     bench borrar-proyectos [--dependientes] [--guardar]
     bench limpiar-horas-vacaciones [--guardar]
+    bench importar-facturas <excel> [--guardar]
 
 Sin --guardar, todo es una simulación. Ayuda: bench <comando> --help
 """
@@ -85,4 +86,41 @@ def limpiar_horas_vacaciones(context, guardar):
 	_ejecutar(context, limpiar, simular=not guardar)
 
 
-commands = [importar_proyectos, borrar_proyectos, limpiar_horas_vacaciones]
+@click.command("importar-facturas")
+@click.argument("excel")
+@click.option("--guardar", is_flag=True, help="Guarda las facturas. Sin esta opción solo simula.")
+@pass_context
+def importar_facturas(context, excel, guardar):
+	"""Importa las facturas del Excel de facturación (todas sus hojas). Lo mismo que Facturación >
+	Importar facturas en la aplicación."""
+	ruta = _ruta(excel)
+
+	def ejecutar():
+		from prototipo import facturas_excel
+
+		with open(ruta, "rb") as f:
+			lectura = facturas_excel.leer_excel(f.read())
+		r = facturas_excel.resumen(lectura)
+		for h in r["hojas"]:
+			estado = "sin cabecera reconocible" if h["sin_cabecera"] else f"{h['facturas']} facturas, {h['errores']} con errores"
+			print(f"Hoja {h['hoja']}: {estado}")
+		for a in r["por_anio"]:
+			estados = ", ".join(f"{e} {n}" for e, n in sorted(a["por_estado"].items()))
+			print(f"  {a['anio']}: {a['facturas']} facturas, base {a['base']:,.2f} € ({estados})")
+		print(f"\n{r['facturas']} facturas: {r['nuevas']} nuevas y {r['existentes']} que ya existen (se actualizan).")
+		for e in r["errores"]:
+			print(f"  ERROR hoja {e['hoja']} fila {e['fila']} {e['numero']}: {e['error']}")
+		for a in r["avisos"]:
+			print(f"  aviso hoja {a['hoja']} fila {a['fila']} {a['numero']}: {a['aviso']}")
+		if not guardar:
+			print("\nSimulación: no se ha guardado nada. Para importar, repite con --guardar.")
+			return {}
+		resultado = facturas_excel.importar(lectura)
+		frappe.db.commit()
+		print(f"\nImportadas: {resultado['creadas']} nuevas y {resultado['actualizadas']} actualizadas.")
+		return {}
+
+	_ejecutar(context, ejecutar)
+
+
+commands = [importar_proyectos, borrar_proyectos, limpiar_horas_vacaciones, importar_facturas]
