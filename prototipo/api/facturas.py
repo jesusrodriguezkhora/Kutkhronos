@@ -67,6 +67,7 @@ def obtener_facturas(anio):
 	"""Facturas emitidas en un año, por fecha de emisión, y qué se puede editar de ellas:
 	- edita_todo: año editable (hasta el 31 de enero del siguiente) y rol que edita facturas
 	- edita_estado: rol que edita facturas (estado y fecha de pago se cambian aunque el año esté cerrado)
+	- elimina: rol que puede eliminar facturas (de cualquier año, ver eliminar_factura)
 	- previsto: importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
 	  facturación real (base de las facturas enviadas o cobradas)"""
 	exigir_rol(*ROLES_GESTION)
@@ -97,6 +98,7 @@ def obtener_facturas(anio):
 		"facturas": facturas,
 		"edita_todo": edita and anio_editable(anio),
 		"edita_estado": edita,
+		"elimina": edita,
 		"previsto": ingresos_previstos(anio),
 	}
 
@@ -141,6 +143,20 @@ def guardar_facturas(anio, facturas):
 		doc.save()
 
 	return obtener_facturas(anio)
+
+
+@frappe.whitelist(methods=["POST"])
+def eliminar_factura(factura, confirmacion=None):
+	"""Borra una factura, de cualquier año (p. ej., una importada por error o repetida). Hay que
+	confirmar escribiendo su número (`confirmacion`), sin distinguir mayúsculas."""
+	exigir_rol(*ROLES_EDITAN_FACTURAS)
+	numero = frappe.db.get_value("Factura", factura, "numero")
+	if numero is None:
+		frappe.throw("La factura ya no existe.")
+	if (confirmacion or "").strip().upper() != numero.strip().upper():
+		frappe.throw("Para eliminar la factura, escribe su número exactamente.")
+	frappe.delete_doc("Factura", factura, ignore_permissions=True)
+	return {"ok": True}
 
 
 @frappe.whitelist()

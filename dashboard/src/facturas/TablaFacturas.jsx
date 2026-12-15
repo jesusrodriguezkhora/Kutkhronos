@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import AvisoPipeline from "../componentes/AvisoPipeline";
+import ConfirmarEliminacion from "../componentes/ConfirmarEliminacion";
 import CampoFecha from "../componentes/CampoFecha";
 import { useDebounced } from "../hooks/useDebounced";
 import { ESTILOS } from "../lib/estilos";
@@ -83,7 +84,7 @@ function Proyecto({ fila }) {
   );
 }
 
-function Fila({ fila, anio, editaTodo, editaEstado, onCambiar, onQuitar }) {
+function Fila({ fila, anio, editaTodo, editaEstado, eliminable, onCambiar, onQuitar, onEliminar }) {
   const { iva, total } = importes(fila);
   const cambiar = (campo) => (valor) => onCambiar(fila.clave, { [campo]: valor });
   const texto = (campo) => (e) => onCambiar(fila.clave, { [campo]: e.target.value });
@@ -202,7 +203,24 @@ function Fila({ fila, anio, editaTodo, editaEstado, onCambiar, onQuitar }) {
         )}
       </td>
       <td className={`${CELDA} w-10`}>
-        {/* Solo se quitan las filas nuevas: una factura guardada no se borra, se anula */}
+        {/* Las filas nuevas se quitan sin más; las guardadas se eliminan después de confirmar */}
+        {fila.name && eliminable && (
+          <button
+            type="button"
+            onClick={() => onEliminar(fila)}
+            aria-label={`Eliminar la factura ${fila.numero}`}
+            title="Eliminar esta factura"
+            className="grid h-9 w-9 place-items-center rounded-lg text-salvia-950/30 opacity-0 hover:bg-red-50 hover:text-red-700 focus:opacity-100 group-hover:opacity-100"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-4 w-4" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
+              />
+            </svg>
+          </button>
+        )}
         {!fila.name && (
           <button
             type="button"
@@ -221,8 +239,10 @@ function Fila({ fila, anio, editaTodo, editaEstado, onCambiar, onQuitar }) {
 
 // Tabla editable de las facturas de un año. info: respuesta de prototipo.api.facturas.obtener_facturas.
 // Se monta de nuevo (key) al cambiar de año y después de guardar.
-export default function TablaFacturas({ info, busqueda, onGuardado, onCambiosPendientes }) {
-  const { anio, edita_todo: editaTodo, edita_estado: editaEstado } = info;
+export default function TablaFacturas({ info, busqueda, onGuardado, onEliminado, onCambiosPendientes }) {
+  const { anio, edita_todo: editaTodo, edita_estado: editaEstado, elimina } = info;
+  // Factura guardada que se va a eliminar (pide confirmación)
+  const [aEliminar, setAEliminar] = useState(null);
   const originales = useMemo(
     () => Object.fromEntries(info.facturas.map((f) => [f.name, filaDeFactura(f)])),
     [info]
@@ -329,8 +349,14 @@ export default function TablaFacturas({ info, busqueda, onGuardado, onCambiosPen
                 anio={anio}
                 editaTodo={editaTodo}
                 editaEstado={editaEstado}
+                eliminable={elimina}
                 onCambiar={cambiarFila}
                 onQuitar={quitarFila}
+                onEliminar={(factura) =>
+                  hayCambios
+                    ? setError("Guarda o descarta los cambios de la tabla antes de eliminar una factura.")
+                    : setAEliminar(factura)
+                }
               />
             ))}
             {visibles.length === 0 && (
@@ -355,6 +381,22 @@ export default function TablaFacturas({ info, busqueda, onGuardado, onCambiosPen
         <p className="whitespace-pre-line rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm text-salvia-950">
           {error}
         </p>
+      )}
+
+      {aEliminar && (
+        <ConfirmarEliminacion
+          titulo="Eliminar factura"
+          metodo="prototipo.api.facturas.eliminar_factura"
+          argumentos={{ factura: aEliminar.name }}
+          textoConfirmacion={aEliminar.numero}
+          onCerrar={() => setAEliminar(null)}
+          onEliminado={onEliminado}
+        >
+          Se borrará de la base de datos la factura <strong className="text-salvia-950">{aEliminar.numero}</strong>
+          {aEliminar.cliente && <> de {aEliminar.cliente}</>} ({formatearEuros(aNumero(aEliminar.base))} de base)
+          {aEliminar.proyecto && <>, enlazada al proyecto {aEliminar.proyecto}</>}. Si solo no es válida, puedes
+          marcarla como anulada en vez de eliminarla.
+        </ConfirmarEliminacion>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-salvia-900/10 pt-4">

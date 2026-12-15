@@ -13,7 +13,7 @@ export default function Facturas() {
   // Sube en cada guardado: la tabla se monta de nuevo con lo que devuelve el servidor
   const [version, setVersion] = useState(0);
 
-  const { data: datosAnios } = useFrappeGetCall("prototipo.api.facturas.anios_facturas");
+  const { data: datosAnios, mutate: recargarAnios } = useFrappeGetCall("prototipo.api.facturas.anios_facturas");
   const anios = datosAnios?.message ?? [anio];
 
   // Sin recargar al volver a la pestaña: si otra persona guarda mientras editas, al guardar se te avisa
@@ -29,6 +29,13 @@ export default function Facturas() {
     if (cambiosPendientes && !window.confirm(`Hay cambios sin guardar en ${anio}. ¿Descartarlos?`)) return;
     setCambiosPendientes(false);
     setAnio(Number(valor));
+  };
+
+  // Al eliminar una factura: se vuelve a pedir la tabla (y los años, por si era la última del suyo)
+  const alEliminar = async () => {
+    await mutate();
+    recargarAnios();
+    setVersion((v) => v + 1);
   };
 
   const alGuardar = (nueva) => {
@@ -87,6 +94,7 @@ export default function Facturas() {
           info={info}
           busqueda={busqueda}
           onGuardado={alGuardar}
+          onEliminado={alEliminar}
           onCambiosPendientes={setCambiosPendientes}
         />
       )}
