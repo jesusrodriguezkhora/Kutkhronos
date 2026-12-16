@@ -1,13 +1,14 @@
 import BotonesAccion from "../componentes/BotonesAccion";
 import { GRID } from "./tabla";
 import { formatearImporte } from "../lib/formato";
-import { ESTADOS_ACUERDO_CON_BASADOS } from "./opciones";
+import { ESTADOS_ACUERDO_CON_BASADOS, ESTADO_CERRADO, nombreDe, textoCoordinadores } from "./opciones";
 
 const ESTILOS_ESTADO = {
   Oportunidad: "border border-salvia-900/30 text-salvia-950",
   Propuesta: "bg-salvia/40 text-salvia-950",
   Aceptado: "bg-salvia text-salvia-950",
   Rechazado: "border border-salvia-900/15 text-salvia-950/40 line-through",
+  Cerrado: "bg-salvia-900 text-salvia-200",
 };
 
 function Estado({ valor }) {
@@ -17,6 +18,7 @@ function Estado({ valor }) {
         ESTILOS_ESTADO[valor] || "bg-salvia-900/5"
       }`}
     >
+      {valor === ESTADO_CERRADO && <span aria-hidden="true">🔒 </span>}
       {valor || "—"}
     </span>
   );
@@ -78,8 +80,18 @@ function Fila({ datos, flecha, indicador, esBasado, atenuada, acciones, anio }) 
       </div>
 
       <div className={celda}>{datos.cliente || "—"}</div>
-      <div className={`${celda} line-clamp-2 text-salvia-950/70`} title={datos.descripcion || undefined}>
-        {datos.descripcion || "—"}
+      <div className={celda} title={datos.descripcion || undefined}>
+        <div className="line-clamp-2 font-medium text-salvia-950">{nombreDe(datos) || "—"}</div>
+        {textoCoordinadores(datos) && (
+          <div className="mt-0.5 truncate text-xs text-salvia-950/50" title={textoCoordinadores(datos)}>
+            {textoCoordinadores(datos)}
+          </div>
+        )}
+        {datos.codigos_anteriores && (
+          <div className="mt-0.5 truncate text-xs text-salvia-950/40">
+            Antes: <span className="font-mono">{datos.codigos_anteriores.split("\n").join(", ")}</span>
+          </div>
+        )}
       </div>
       <div className={celda}>{datos.tipo}</div>
 
@@ -98,8 +110,8 @@ function Fila({ datos, flecha, indicador, esBasado, atenuada, acciones, anio }) 
 
       <BotonesAccion
         onVer={() => acciones.onVerDetalle(datos)}
-        onEditar={() => acciones.onEditar(datos)}
-        onEliminar={() => acciones.onEliminar(datos)}
+        onEditar={datos.estado === ESTADO_CERRADO ? undefined : () => acciones.onEditar(datos)}
+        onEliminar={datos.estado === ESTADO_CERRADO ? undefined : () => acciones.onEliminar(datos)}
       />
     </div>
   );

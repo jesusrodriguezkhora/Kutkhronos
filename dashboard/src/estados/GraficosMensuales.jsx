@@ -12,12 +12,12 @@ const formatoEjeHoras = (v) => `${numeroEje.format(v)} h`;
 // "AAAA-MM" -> fecha del día 1 (a mediodía, para que la zona horaria no la mueva al mes anterior)
 const fechaDeMes = (mes) => new Date(`${mes}-01T12:00:00`);
 
-// Series de cada gráfico. En el de gasto, personal y directos son partes del mismo total: dos tonos
+// Series de cada gráfico. En el de coste, personal y directos son partes del mismo total: dos tonos
 // de la rampa salvia (el oscuro abajo, el que más pesa) separados por un hueco de 2 px.
 const SERIES_HORAS = [{ clave: "horas", etiqueta: "Horas", fondo: "bg-salvia-700" }];
-const SERIES_GASTO = [
+const SERIES_COSTE = [
   { clave: "personal", etiqueta: "Personal", fondo: "bg-salvia-700" },
-  { clave: "directos", etiqueta: "Gastos directos", fondo: "bg-salvia-300" },
+  { clave: "directos", etiqueta: "Costes directos", fondo: "bg-salvia-300" },
 ];
 
 // Techo "redondo" del eje: 1, 2, 2,5 o 5 por una potencia de 10, igual o mayor que el valor
@@ -174,17 +174,17 @@ export function GraficoHoras({ mensual }) {
   );
 }
 
-export function GraficoGasto({ mensual }) {
+export function GraficoCoste({ mensual }) {
   return (
     <Tarjeta
-      titulo="Gasto por mes"
-      subtitulo="Personal y gastos directos (los indirectos no se reparten por meses)."
-      leyenda={mensual.length ? <Leyenda series={SERIES_GASTO} /> : undefined}
-      tabla={mensual.length ? tabla(mensual, SERIES_GASTO, formatearImporte) : undefined}
+      titulo="Coste por mes"
+      subtitulo="Personal y costes directos (los indirectos no se reparten por meses)."
+      leyenda={mensual.length ? <Leyenda series={SERIES_COSTE} /> : undefined}
+      tabla={mensual.length ? tabla(mensual, SERIES_COSTE, formatearImporte) : undefined}
     >
       <BarrasMensuales
         meses={mensual}
-        series={SERIES_GASTO}
+        series={SERIES_COSTE}
         formato={formatearImporte}
         formatoEje={formatearImporteCompacto}
       />

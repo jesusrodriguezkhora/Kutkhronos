@@ -6,7 +6,7 @@ import Planificacion from "./planificacion/Planificacion";
 import Imputacion from "./imputacion/Imputacion";
 import Estados from "./estados/Estados";
 import Facturas from "./facturas/Facturas";
-import Historico from "./historico/Historico";
+import PlanFacturacion from "./plan_facturacion/PlanFacturacion";
 import ImportarFacturas from "./facturas/ImportarFacturas";
 import CargaArchivos from "./carga/CargaArchivos";
 import Vacaciones from "./vacaciones/Vacaciones";
@@ -97,11 +97,13 @@ export const NAVEGACION = [
     ruta: "/facturacion",
     hijos: [
       {
-        clave: "historico",
-        etiqueta: "Histórico",
-        modulo: "historico",
-        ruta: "/facturacion/historico",
-        Componente: Historico,
+        // Antes «Histórico»: sobre todo para planificar la facturación futura de los proyectos
+        clave: "plan_facturacion",
+        etiqueta: "Plan de facturación",
+        modulo: "plan_facturacion",
+        ruta: "/facturacion/plan",
+        antiguas: ["/facturacion/historico"],
+        Componente: PlanFacturacion,
       },
       {
         clave: "facturas",

@@ -201,8 +201,11 @@ export default function EditorSemana({
     setAnadidas((a) => a.filter((f) => f !== fila));
   };
 
-  // Vacaciones: solo Administración. El resto de filas, cualquier rol de gestión. Las semanas cerradas no se editan.
-  const puedeEditar = (fila) => editable && (fila !== CONCEPTO_VACACIONES || info.puede_editar_vacaciones);
+  // Vacaciones: solo Administración. El resto de filas, cualquier rol de gestión. Las semanas cerradas no se
+  // editan, ni las filas de proyectos cerrados (se ven, pero sus horas ya no cambian).
+  const cerrados = new Set(estado.filas.filter((f) => f.estado === "Cerrado").map((f) => f.name));
+  const puedeEditar = (fila) =>
+    editable && !cerrados.has(fila) && (fila !== CONCEPTO_VACACIONES || info.puede_editar_vacaciones);
 
   const renderCelda = (fila, empleado, horas) => {
     if (fila === CONCEPTO_VACACIONES) {
@@ -284,7 +287,7 @@ export default function EditorSemana({
 
   // Proyectos que se ven: los que tienen horas (o comentario) de alguna persona elegida y los añadidos.
   // Con la carga cerrada, también los que tienen horas cargadas sin planificar y, con «Mis proyectos»,
-  // solo aquellos de los que se es responsable.
+  // solo los que coordina.
   const sinPlanificar = cargado ? info.cargado.filas.filter((f) => !estado.filas.some((g) => g.name === f.name)) : [];
   const visibles = [...estado.filas, ...sinPlanificar].filter(
     (f) =>
@@ -492,7 +495,7 @@ export default function EditorSemana({
                 />
                 {cargado && (
                   <LeyendaComparado conBarra>
-                    {soloMios && <span>· Solo los proyectos de los que eres responsable.</span>}
+                    {soloMios && <span>· Solo los proyectos que coordinas.</span>}
                   </LeyendaComparado>
                 )}
               </>

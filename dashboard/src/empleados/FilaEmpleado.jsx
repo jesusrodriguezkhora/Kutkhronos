@@ -1,6 +1,6 @@
 import BotonesAccion from "../componentes/BotonesAccion";
 import { GRID, GRID_LABORAL } from "./tabla";
-import { formatearCosteHora, formatearFecha } from "../lib/formato";
+import { formatearFecha } from "../lib/formato";
 
 function iniciales(nombre) {
   return (nombre || "?")
@@ -49,9 +49,6 @@ export default function FilaEmpleado({ empleado, veLaborales, onEditar, onElimin
       {veLaborales && (
         <>
           <div className="text-salvia-950/70">{empleado.posicion || "—"}</div>
-          <div className="tabular-nums text-salvia-950/70">
-            {formatearCosteHora(empleado.coste_hora)}
-          </div>
         </>
       )}
 

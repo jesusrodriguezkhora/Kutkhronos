@@ -14,3 +14,6 @@ prototipo.patches.crear_subtipos_subvencion
 prototipo.patches.rellenar_iva_proyectos
 prototipo.patches.clientes_en_mayusculas
 prototipo.patches.rellenar_jornada_por_dia
+prototipo.patches.proyecto_nombre_y_coordinadores
+prototipo.patches.subvenciones_sin_iva
+prototipo.patches.coste_hora_por_posicion

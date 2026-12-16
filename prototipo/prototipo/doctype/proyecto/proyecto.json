@@ -6,6 +6,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "nombre",
   "cliente",
   "tipo",
   "subtipo",
@@ -18,9 +19,10 @@
   "fecha_alta",
   "fecha_inicio",
   "fecha_fin",
+  "coordinadores",
+  "responsable",
   "duracion",
   "unidad_duracion",
-  "responsable",
   "canarias",
   "iva_porcentaje",
   "motivo_rechazo",
@@ -30,7 +32,8 @@
   "comentarios",
   "lider_proyecto",
   "miembros_consorcio",
-  "horas_planificadas"
+  "horas_planificadas",
+  "codigos_anteriores"
  ],
  "fields": [
   {
@@ -46,14 +49,14 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Estado",
-   "options": "Oportunidad\nPropuesta\nAceptado\nRechazado"
+   "options": "Oportunidad\nPropuesta\nAceptado\nRechazado\nCerrado"
   },
   {
    "fieldname": "tipo",
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Tipo ",
-   "options": "Licitaci\u00f3n\nContrato menor\nAcuerdo marco\nSubvenci\u00f3n\nContrato basado",
+   "options": "Licitaci\u00f3n\nContrato menor\nContrato privado\nAcuerdo marco\nSubvenci\u00f3n\nContrato basado",
    "read_only_depends_on": "eval:doc.acuerdo_marco",
    "reqd": 1
   },
@@ -110,10 +113,13 @@
    "label": "Fecha de fin esperado"
   },
   {
+   "description": "El primero de Coordinadores (se rellena solo). Los proyectos pueden tener varios: ver Coordinadores.",
    "fieldname": "responsable",
    "fieldtype": "Link",
-   "label": "Responsable",
-   "options": "User"
+   "hidden": 1,
+   "label": "Coordinador principal",
+   "options": "User",
+   "read_only": 1
   },
   {
    "fieldname": "descripcion",
@@ -193,6 +199,27 @@
    "fieldname": "iva_porcentaje",
    "fieldtype": "Percent",
    "label": "IVA (%)"
+  },
+  {
+   "description": "Nombre con el que se identifica el proyecto en toda la aplicaci\u00f3n (junto con su c\u00f3digo).",
+   "fieldname": "nombre",
+   "fieldtype": "Small Text",
+   "in_list_view": 1,
+   "label": "Nombre",
+   "reqd": 1
+  },
+  {
+   "fieldname": "coordinadores",
+   "fieldtype": "Table",
+   "label": "Coordinadores",
+   "options": "Coordinador Proyecto"
+  },
+  {
+   "description": "C\u00f3digos que tuvo el proyecto antes de cambiar de tipo (ya no est\u00e1n vigentes).",
+   "fieldname": "codigos_anteriores",
+   "fieldtype": "Small Text",
+   "label": "C\u00f3digos anteriores",
+   "read_only": 1
   }
  ],
  "grid_page_length": 50,
@@ -204,7 +231,7 @@
    "link_fieldname": "acuerdo_marco"
   }
  ],
- "modified": "2026-12-01 10:00:00.000000",
+ "modified": "2026-12-16 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Proyecto",
@@ -262,7 +289,11 @@
  ],
  "row_format": "Dynamic",
  "rows_threshold_for_grid_search": 20,
+ "search_fields": "nombre,cliente",
+ "show_title_field_in_link": 1,
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "title_field": "nombre",
+ "track_changes": 1
 }

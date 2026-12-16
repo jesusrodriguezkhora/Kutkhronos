@@ -111,7 +111,7 @@ def calcular_gastos(proyecto):
 	if not datos:
 		frappe.throw("El proyecto no existe.")
 	if datos.estado not in ESTADOS_CON_GASTOS:
-		frappe.throw("Los gastos solo están disponibles en proyectos aceptados.")
+		frappe.throw("Los costes solo están disponibles en proyectos aceptados o cerrados.")
 
 	es_acuerdo = datos.tipo == "Acuerdo marco"
 	proyectos = proyectos_incluidos(proyecto, datos.tipo)

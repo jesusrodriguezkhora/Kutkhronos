@@ -151,7 +151,7 @@ export default function Proyectos() {
             <input
               type="search"
               aria-label="Buscar en el pipeline"
-              placeholder="Buscar por descripción, código o cliente"
+              placeholder="Buscar por nombre, código o cliente"
               className={`${ESTILOS.claro.campo} pl-9`}
               value={busqueda}
               onChange={(e) => cambiarBusqueda(e.target.value)}
@@ -199,7 +199,7 @@ export default function Proyectos() {
             <span />
             <span>Código</span>
             <span>Cliente</span>
-            <span>Descripción</span>
+            <span>Nombre · coordinadores</span>
             <span>Tipo</span>
             <span className="text-right">
               {anioFiltro ? `Importe ${anioFiltro}` : "Importe"}

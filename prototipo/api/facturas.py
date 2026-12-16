@@ -5,17 +5,20 @@ from prototipo.api.panel import ingresos_previstos
 from prototipo.prototipo.doctype.factura.factura import (
 	CAMPOS_DEL_ANIO,
 	CAMPOS_SIEMPRE_EDITABLES,
-	ESTADO_PROYECTO_FACTURABLE,
+	ESTADOS_PROYECTO_FACTURABLES,
 	anio_editable,
 )
 from prototipo.roles import (
-	ROLES_GESTION,
+	ROLES_CEO_ADMINISTRACION,
 	exigir_rol,
 	tiene_rol,
 )
 
-# Ven las facturas y las editan coordinación, CEO y Administración (los roles de gestión)
-ROLES_EDITAN_FACTURAS = ROLES_GESTION
+# Facturación › Facturas (las facturas reales): solo CEO y Administración las ven y las editan.
+# Coordinación planifica la facturación (Plan de facturación) y ve el resumen de facturas de cada proyecto
+# en Proyectos › Estado, pero no entra en este módulo.
+ROLES_VEN_FACTURAS = ROLES_CEO_ADMINISTRACION
+ROLES_EDITAN_FACTURAS = ROLES_CEO_ADMINISTRACION
 
 CAMPOS = [
 	"name",
@@ -52,7 +55,7 @@ def limpiar(campo, valor):
 def anios_facturas():
 	"""Años con facturas, más el año en curso (y el anterior durante enero, que aún se edita).
 	De más reciente a más antiguo."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_VEN_FACTURAS)
 	anios = {
 		cint(a)
 		for a in frappe.db.sql_list(
@@ -86,7 +89,7 @@ def obtener_facturas(anio):
 	- elimina: rol que puede eliminar facturas (de cualquier año, ver eliminar_factura)
 	- previsto: importe previsto de ingresos de ese año en el pipeline, con el que la SPA compara la
 	  facturación real (base de las facturas enviadas o cobradas). None con todos los años."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_VEN_FACTURAS)
 	anio = anio_pedido(anio)
 
 	filtros = {"fecha_emision": ["between", [f"{anio}-01-01", f"{anio}-12-31"]]} if anio else {}
@@ -98,13 +101,12 @@ def obtener_facturas(anio):
 		limit_page_length=0,
 	)
 
-	# Descripción de cada proyecto, para mostrarla junto al código
+	# Nombre de cada proyecto, para mostrarlo junto al código
 	codigos = list({f.proyecto for f in facturas if f.proyecto})
-	descripciones = dict(
-		frappe.get_all(
-			"Proyecto", filters={"name": ["in", codigos]}, fields=["name", "descripcion"], as_list=True
-		)
-	) if codigos else {}
+	descripciones = {
+		p.name: p.nombre or p.descripcion
+		for p in frappe.get_all("Proyecto", filters={"name": ["in", codigos]}, fields=["name", "nombre", "descripcion"])
+	} if codigos else {}
 	edita = tiene_rol(*ROLES_EDITAN_FACTURAS)
 	nombres = {}
 	for f in facturas:
@@ -192,15 +194,15 @@ def proyectos_de_cliente(cliente=None, todos=0):
 	proyecto de una factura. Con "canarias" para poner el IVA a 0 % al elegirlos.
 	todos: todos los aceptados (para las facturas importadas, cuyo cliente está escrito como en el Excel
 	y no coincide con la lista de clientes)."""
-	exigir_rol(*ROLES_GESTION)
+	exigir_rol(*ROLES_VEN_FACTURAS)
 	if not cliente and not cint(todos):
 		return []
-	filtros = {"estado": ESTADO_PROYECTO_FACTURABLE}
+	filtros = {"estado": ["in", ESTADOS_PROYECTO_FACTURABLES]}
 	if not cint(todos):
 		filtros["cliente"] = cliente
 	return frappe.get_all(
 		"Proyecto",
 		filters=filtros,
-		fields=["name", "descripcion", "tipo", "canarias"],
+		fields=["name", "nombre", "descripcion", "tipo", "estado", "canarias"],
 		order_by="name desc",
 	)

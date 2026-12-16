@@ -6,7 +6,9 @@
 - Los contratos basados se enlazan con su acuerdo marco a través de la columna ACUERDO PADRE,
   que contiene el ID_ORIGEN del acuerdo. El ID_ORIGEN no se guarda en Khronos: solo sirve para
   enlazar durante la importación y para el informe.
-- El responsable se busca entre los empleados y coordinadores activos por "Nombre Apellido".
+- El nombre del proyecto es la columna PROYECTO.
+- Los coordinadores (columna RESPONSABLES, uno o varios separados por comas, «/», «;» o « y ») se buscan
+  entre los coordinadores activos por "Nombre Apellido".
 - TODO O NADA: si hay un solo error no se guarda nada. Corrige el Excel y vuelve a lanzarlo.
 
 Uso (desde frappe-bench). Por defecto es una SIMULACIÓN: lo hace todo y al final deshace los cambios.
@@ -49,13 +51,16 @@ COLUMNAS = {
 OBLIGATORIAS = ("id_origen", "tipo", "cliente", "proyecto")
 
 # Campos que tiene que tener el DocType Proyecto para poder importar
-CAMPOS_NECESARIOS = ("descripcion", "fecha_fin", "responsable")
+CAMPOS_NECESARIOS = ("nombre", "fecha_fin", "coordinadores")
 
 # Valor de la columna TIPO -> tipo en Khronos
 TIPOS = {
 	"contrato": None,  # Licitación o Contrato menor, según la columna VIA (ver tipo_de_contrato)
 	"acuerdo marco": "Acuerdo marco",
 	"contrato basado": "Contrato basado",
+	"contrato privado": "Contrato privado",
+	"subvención": "Subvención",
+	"subvencion": "Subvención",
 }
 
 # Estado que se pone a los contratos basados que no tienen estado en el Excel.
@@ -63,13 +68,16 @@ TIPOS = {
 ESTADO_BASADO_SIN_ESTADO = None
 
 # Estados del Excel que ya no existen en Khronos -> estado actual
-ESTADOS_ANTIGUOS = {"En curso": "Aceptado", "Cerrado": "Aceptado"}
+ESTADOS_ANTIGUOS = {"En curso": "Aceptado"}
 
 
 def tipo_de_contrato(via):
-	"""Tipo de un "contrato" del Excel según su VIA: contrato menor o, si no, licitación (también la
-	contratación directa y las filas sin vía)."""
-	return "Contrato menor" if (via or "").strip().lower() == "contrato menor" else "Licitación"
+	"""Tipo de un "contrato" del Excel según su VIA: contrato menor, contrato privado o, si no, licitación
+	(también la contratación directa y las filas sin vía)."""
+	via = (via or "").strip().lower()
+	if via == "contrato privado":
+		return "Contrato privado"
+	return "Contrato menor" if via == "contrato menor" else "Licitación"
 
 
 # Qué hacer si el nombre de RESPONSABLES no corresponde a ningún empleado activo:
@@ -174,6 +182,25 @@ def indice_responsables():
 	return indice
 
 
+def separar_nombres(texto):
+	"""«Ana López, Juan Pérez / Laura Gil y Sonia Garrido» -> ["Ana López", "Juan Pérez", …]."""
+	import re
+
+	return [n.strip() for n in re.split(r"\s*(?:,|/|;|\s+y\s+)\s*", str(texto or "")) if n.strip()]
+
+
+def buscar_coordinadores(texto, indice):
+	"""([usuarios], aviso) de los coordinadores de la columna RESPONSABLES (uno o varios)."""
+	usuarios, avisos = [], []
+	for nombre in separar_nombres(texto):
+		usuario, aviso = buscar_responsable(nombre, indice)
+		if usuario and usuario not in usuarios:
+			usuarios.append(usuario)
+		if aviso:
+			avisos.append(aviso)
+	return usuarios, "; ".join(avisos)
+
+
 def buscar_responsable(nombre, indice):
 	"""Usuario del responsable, o (None, aviso) si se ignora un desconocido. Lanza ValueError si no."""
 	if not nombre:
@@ -207,7 +234,7 @@ def preparar(registro, responsables):
 	if not estado and tipo == "Contrato basado":
 		estado = ESTADO_BASADO_SIN_ESTADO
 
-	responsable, aviso = buscar_responsable(registro.get("responsable"), responsables)
+	coordinadores, aviso = buscar_coordinadores(registro.get("responsable"), responsables)
 
 	return {
 		"tipo": tipo,
@@ -216,25 +243,25 @@ def preparar(registro, responsables):
 		"fecha_alta": getdate(nowdate()),
 		"fecha_inicio": a_fecha(registro.get("fecha_inicio")),
 		"fecha_fin": a_fecha(registro.get("fecha_fin")),
-		"responsable": responsable,
-		"descripcion": str(registro["proyecto"]),
+		"coordinadores": [{"usuario": u} for u in coordinadores],
+		"nombre": " ".join(str(registro["proyecto"]).split()),
 	}, aviso
 
 
-def clave_duplicado(tipo, descripcion, fecha_inicio):
+def clave_duplicado(tipo, nombre, fecha_inicio):
 	"""Para detectar proyectos que ya están en Khronos (p. ej. si se lanza la importación dos veces).
 	Por fecha de inicio: la de alta es el día de la importación y cambia de una ejecución a otra."""
-	return (tipo, normalizar(descripcion), getdate(fecha_inicio) if fecha_inicio else None)
+	return (tipo, normalizar(nombre), getdate(fecha_inicio) if fecha_inicio else None)
 
 def pares_repetidos(validos):
-	"""Filas que comparten cliente y descripción (sin tildes, mayúsculas ni espacios repetidos):
+	"""Filas que comparten cliente y nombre (sin tildes, mayúsculas ni espacios repetidos):
 	{fila: [las otras filas con el mismo par]}. En un contrato basado sin CLIENTE se usa el de su
 	acuerdo padre. Solo es un aviso: los proyectos se importan igual."""
 	cliente_de = {registro["id_origen"]: registro.get("cliente") for registro, _, _ in validos}
 	grupos = {}
 	for registro, datos, _ in validos:
 		cliente = registro.get("cliente") or cliente_de.get(registro.get("acuerdo_padre"))
-		clave = (normalizar(str(cliente or "")), normalizar(datos["descripcion"]))
+		clave = (normalizar(str(cliente or "")), normalizar(datos["nombre"]))
 		grupos.setdefault(clave, []).append(registro["fila"])
 	return {
 		fila: [otra for otra in filas if otra != fila]
@@ -303,8 +330,8 @@ def importar(ruta, hoja=None, simular=True):
 	clientes = {normalizar(c.customer_name): c.name for c in frappe.get_all("Customer", fields=["name", "customer_name"])}
 	responsables = indice_responsables()
 	existentes = {
-		clave_duplicado(p.tipo, p.descripcion, p.fecha_inicio): p.name
-		for p in frappe.get_all("Proyecto", fields=["name", "tipo", "descripcion", "fecha_inicio"])
+		clave_duplicado(p.tipo, p.nombre or p.descripcion, p.fecha_inicio): p.name
+		for p in frappe.get_all("Proyecto", fields=["name", "tipo", "nombre", "descripcion", "fecha_inicio"])
 	}
 
 	informe = []
@@ -333,7 +360,7 @@ def importar(ruta, hoja=None, simular=True):
 				raise ValueError("ID_ORIGEN repetido en el Excel")
 			vistos.add(id_origen)
 			datos, aviso = preparar(registro, responsables)
-			duplicado = existentes.get(clave_duplicado(datos["tipo"], datos["descripcion"], datos["fecha_inicio"]))
+			duplicado = existentes.get(clave_duplicado(datos["tipo"], datos["nombre"], datos["fecha_inicio"]))
 			if duplicado:
 				raise ValueError(f"ya existe en Khronos como {duplicado} (¿importación repetida?)")
 			validos.append((registro, datos, aviso))

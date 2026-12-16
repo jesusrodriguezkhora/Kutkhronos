@@ -1,8 +1,9 @@
 import frappe
 from frappe.model.document import Document
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, getdate, nowdate
 
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_CON_FEE, TIPOS_CON_FEE
+from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import AVISO_CONFIGURAR, costes_hora
+from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_CON_FEE, TIPOS_CON_FEE, comprobar_no_cerrado
 
 # Categorías de personal de la propuesta, en el orden de la tabla. Son posiciones de Datos Laborales:
 # de ellas sale el coste/hora medio. Director existe como posición de los empleados, pero no entra
@@ -20,18 +21,13 @@ MARGEN_NETO_OBJETIVO = 25
 IMPORTES = ("honorarios", "viajes", "otros_costes_directos", "subcontratacion")
 
 
-def coste_hora_medio():
-	"""{posición: coste/hora medio} de los empleados activos que tienen posición y coste/hora."""
-	activos = set(frappe.get_all("User", filters={"enabled": 1}, pluck="name"))
-	por_posicion = {}
-	for d in frappe.get_all(
-		"Datos Laborales",
-		filters={"posicion": ["in", POSICIONES], "coste_hora": [">", 0]},
-		fields=["usuario", "posicion", "coste_hora"],
-	):
-		if d.usuario in activos:
-			por_posicion.setdefault(d.posicion, []).append(flt(d.coste_hora))
-	return {p: sum(costes) / len(costes) for p, costes in por_posicion.items()}
+def anio_actual():
+	return getdate(nowdate()).year
+
+
+def coste_hora_actual():
+	"""{posición: coste/hora} del año en curso (Recursos › Empleados › Coste hora)."""
+	return costes_hora(anio_actual())
 
 
 def porcentaje(valor, base):
@@ -40,6 +36,7 @@ def porcentaje(valor, base):
 
 class Propuesta(Document):
 	def validate(self):
+		comprobar_no_cerrado(self.proyecto, "modificar su fee estimate")
 		self.validar_honorarios_obligatorios()
 		self.validar_importes()
 		self.completar_lineas()
@@ -51,10 +48,10 @@ class Propuesta(Document):
 				frappe.throw(f"{self.meta.get_label(campo)} no puede ser negativo.")
 
 	def completar_lineas(self):
-		"""Rehace la tabla de personal: una fila por posición, en orden fijo, con el coste/hora medio
-		de hoy. Así el coste queda congelado hasta la próxima vez que se guarde la propuesta."""
+		"""Rehace la tabla de personal: una fila por posición, en orden fijo, con el coste/hora de esa
+		posición del año en curso. Así el coste queda congelado hasta la próxima vez que se guarde."""
 		horas = {l.categoria: cint(l.horas) for l in self.lineas}
-		medias = coste_hora_medio()
+		medias = coste_hora_actual()
 
 		self.set("lineas", [])
 		for posicion in POSICIONES:
@@ -64,8 +61,8 @@ class Propuesta(Document):
 			coste_hora = flt(medias.get(posicion), 2)
 			if h and not coste_hora:
 				frappe.throw(
-					f"No hay empleados activos con posición {posicion} y coste/hora: "
-					"no se puede calcular el coste de sus horas."
+					f"No hay coste por hora de {posicion} para {anio_actual()}: no se puede calcular el coste "
+					f"de sus horas. {AVISO_CONFIGURAR}"
 				)
 			self.append(
 				"lineas",

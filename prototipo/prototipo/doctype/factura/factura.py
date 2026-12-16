@@ -1,12 +1,17 @@
 import frappe
 from frappe.model.document import Document
-from frappe.utils import flt, getdate, nowdate
+from frappe.utils import cint, flt, getdate, nowdate
 
 ESTADO_COBRADA = "Cobrada"
-ESTADO_PROYECTO_FACTURABLE = "Aceptado"
+# Proyectos a los que se puede asignar una factura: los aceptados y los cerrados (un proyecto se
+# puede cerrar con la facturación todavía pendiente)
+ESTADOS_PROYECTO_FACTURABLES = ("Aceptado", "Cerrado")
 
 # Facturación real: las facturas emitidas que siguen vigentes (enviadas o ya cobradas). Las anuladas y
 # las abonadas no cuentan. Se suma la base (sin IVA), como el resto de importes de la aplicación.
+# No cuentan las anuladas (también las rechazadas en FACe, que el Excel marca así) ni las de estado Abono
+# (abonos y rectificativas del Excel). Una rectificativa guardada como Enviada o Cobrada con base negativa
+# resta.
 ESTADOS_FACTURACION_REAL = ("Enviada", ESTADO_COBRADA)
 IVA_POR_DEFECTO = 21
 
@@ -20,6 +25,25 @@ CAMPOS_DEL_ANIO = ("numero", "fecha_emision", "cliente", "concepto", "base", "iv
 # cualquier año, traen el IVA y el total ya calculados (se respetan) y pueden estar cobradas sin
 # fecha de pago o con datos que hoy no se aceptarían (se avisa al importarlas, no se bloquean).
 FLAG_IMPORTANDO = "importando_facturas"
+
+
+def facturacion_real(proyectos, anio=None):
+	"""Facturación real de unos proyectos, la única fuente del Dashboard, Estado y Plan de facturación:
+	{proyecto: {(año, mes): {"importe": base, "facturas": n}}} según la fecha de emisión (no la de cobro),
+	sin IVA y solo con ESTADOS_FACTURACION_REAL. Con anio, solo los meses de ese año."""
+	resultado = {}
+	if not proyectos:
+		return resultado
+	filtro_anio = "and year(fecha_emision) = %(anio)s" if anio else ""
+	for proyecto, a, mes, base, facturas in frappe.db.sql(
+		f"""select proyecto, year(fecha_emision), month(fecha_emision), sum(base), count(*)
+		from `tabFactura`
+		where proyecto in %(proyectos)s and estado in %(estados)s and fecha_emision is not null {filtro_anio}
+		group by proyecto, year(fecha_emision), month(fecha_emision)""",
+		{"proyectos": tuple(proyectos), "estados": ESTADOS_FACTURACION_REAL, "anio": cint(anio)},
+	):
+		resultado.setdefault(proyecto, {})[(cint(a), cint(mes))] = {"importe": flt(base, 2), "facturas": cint(facturas)}
+	return resultado
 
 
 def anio_editable(anio, hoy=None):
@@ -117,8 +141,8 @@ class Factura(Document):
 		proyecto = frappe.db.get_value("Proyecto", self.proyecto, ["estado", "cliente"], as_dict=True)
 		if not proyecto:
 			frappe.throw(f"El proyecto {self.proyecto} no existe.")
-		if proyecto.estado != ESTADO_PROYECTO_FACTURABLE:
-			frappe.throw(f"El proyecto {self.proyecto} no está aceptado.")
+		if proyecto.estado not in ESTADOS_PROYECTO_FACTURABLES:
+			frappe.throw(f"El proyecto {self.proyecto} no está aceptado ni cerrado.")
 		# Las importadas traen el cliente escrito como en el Excel ("Ayto Mogán 33"), no el de la lista
 		# de clientes: no se puede comparar
 		if not self.importada and proyecto.cliente != self.cliente:

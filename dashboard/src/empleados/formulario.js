@@ -15,15 +15,6 @@ export function generarContrasena(longitud = 14) {
 // Opciones del campo Posición (DocType Datos Laborales)
 export const POSICIONES = ["Beca", "Prácticas", "Consultor", "Consultor Senior", "Coordinador", "Director"];
 
-// Igual que calcular_coste_hora en datos_laborales.py, para mostrarlo mientras se escribe
-export const SEMANAS_ANIO = 52;
-
-export function calcularCosteHora(salarioAnual, horasSemanales) {
-  const horasAnio = Number(horasSemanales) * SEMANAS_ANIO;
-  if (!(Number(salarioAnual) > 0) || !(horasAnio > 0)) return null;
-  return Number(salarioAnual) / horasAnio;
-}
-
 // Días de vacaciones al año si no se indican otros (mismo valor que prototipo.vacaciones.CUPO_ANUAL)
 export const DIAS_VACACIONES_POR_DEFECTO = 23;
 

@@ -20,6 +20,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 )
 from prototipo.api.facturas import ROLES_EDITAN_FACTURAS
 from prototipo.prototipo.doctype.factura.factura import ESTADO_COBRADA
+from prototipo.prototipo.doctype.proyecto.proyecto import ESTADO_CERRADO, coordinadores_de
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
 
 # Situación de cada factura en el estado del proyecto
@@ -217,19 +218,26 @@ def desenlazar_factura(factura):
 
 @frappe.whitelist()
 def buscar_proyectos(texto=None):
-	"""Proyectos aceptados cuyo código, descripción o cliente contienen el texto (máximo 20).
+	"""Proyectos aceptados o cerrados cuyo código (también uno anterior), nombre, descripción o cliente
+	contienen el texto (máximo 20).
 	Sin texto, los últimos modificados."""
 	exigir_rol(*ROLES_GESTION)
 	texto = (texto or "").strip()
 	o_filtros = None
 	if texto:
 		patron = f"%{texto}%"
-		o_filtros = [["name", "like", patron], ["descripcion", "like", patron], ["cliente", "like", patron]]
+		o_filtros = [
+			["name", "like", patron],
+			["codigos_anteriores", "like", patron],
+			["nombre", "like", patron],
+			["descripcion", "like", patron],
+			["cliente", "like", patron],
+		]
 	return frappe.get_all(
 		"Proyecto",
 		filters={"estado": ["in", ESTADOS_CON_GASTOS]},
 		or_filters=o_filtros,
-		fields=["name", "descripcion", "cliente", "tipo", "acuerdo_marco"],
+		fields=["name", "nombre", "descripcion", "cliente", "tipo", "estado", "acuerdo_marco"],
 		order_by="modified desc",
 		limit_page_length=20,
 	)
@@ -246,10 +254,14 @@ def obtener_estado(proyecto):
 	cabecera = frappe.db.get_value(
 		"Proyecto",
 		proyecto,
-		["name", "descripcion", "cliente", "tipo", "estado", "responsable", "fecha_inicio", "fecha_fin", "importe"],
+		["name", "nombre", "descripcion", "cliente", "tipo", "estado", "fecha_inicio", "fecha_fin", "importe"],
 		as_dict=True,
 	)
-	cabecera["responsable_nombre"] = get_fullname(cabecera.responsable) if cabecera.responsable else None
+	# Uno o varios coordinadores. responsable_nombre: todos, separados por comas
+	cabecera["coordinadores"] = [get_fullname(u) for u in coordinadores_de(proyecto)]
+	cabecera["responsable_nombre"] = ", ".join(cabecera["coordinadores"]) or None
+	# Un proyecto cerrado se consulta en solo lectura (las facturas sí se pueden seguir enlazando)
+	cabecera["cerrado"] = cabecera.estado == ESTADO_CERRADO
 
 	ingresos = gastos["honorarios"]
 	real_bruto = ingresos - gastos["personal"]["coste"] - gastos["directos"]["coste"]

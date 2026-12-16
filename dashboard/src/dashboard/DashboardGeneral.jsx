@@ -90,7 +90,7 @@ function ListaProyectos({ proyectos }) {
         <tbody className="divide-y divide-salvia-900/10">
           {proyectos.map((p) => (
             <tr key={p.name} className="hover:bg-salvia-50">
-              <td className="px-4 py-3 font-medium">{p.descripcion || "Sin descripción"}</td>
+              <td className="px-4 py-3 font-medium">{p.nombre || p.descripcion || "Sin nombre"}</td>
               <td className="px-4 py-3 tabular-nums text-salvia-950/70">{formatearFecha(p.fecha_inicio)}</td>
               <td className="px-4 py-3 tabular-nums text-salvia-950/70">{formatearFecha(p.fecha_fin)}</td>
             </tr>
@@ -101,7 +101,7 @@ function ListaProyectos({ proyectos }) {
       <ul className="divide-y divide-salvia-900/10 sm:hidden">
         {proyectos.map((p) => (
           <li key={p.name} className="px-4 py-3">
-            <p className="font-medium">{p.descripcion || "Sin descripción"}</p>
+            <p className="font-medium">{p.nombre || p.descripcion || "Sin nombre"}</p>
             <p className="mt-0.5 text-xs tabular-nums text-salvia-950/60">
               Inicio: {formatearFecha(p.fecha_inicio)} · Fin: {formatearFecha(p.fecha_fin)}
             </p>

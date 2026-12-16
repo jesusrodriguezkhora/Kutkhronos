@@ -3,7 +3,7 @@ import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeV
 
 const th = "pb-2 text-xs font-semibold uppercase tracking-wider text-salvia-950/60";
 
-// Flecha del desplegable de gastos directos
+// Flecha del desplegable de costes directos
 function Flecha({ abierta }) {
   return (
     <svg
@@ -17,25 +17,51 @@ function Flecha({ abierta }) {
   );
 }
 
-function Fila({ categoria, detalle, planificadas, horas, gasto, previsto }) {
+// Modos de la tabla: horas de personal o importes. Las horas solo existen en el personal: los costes
+// directos e indirectos se ven solo en Euros (sin inventar equivalencias entre horas y euros).
+const MODOS = [
+  ["horas", "Horas"],
+  ["euros", "Euros"],
+];
+
+const vacio = <span className="text-salvia-950/30">—</span>;
+const horasTexto = (h) => `${formatearNumero(h)} h`;
+
+// Real − fee, con signo. En rojo si el real supera al fee.
+// Sin fee estimate no hay con qué comparar: «—».
+function Diferencia({ real, fee, formato, negrita = false, sinFee = false }) {
+  const diferencia = Math.round((real - fee) * 100) / 100;
+  if (sinFee || (!real && !fee)) return vacio;
+  const signo = diferencia > 0 ? "+" : diferencia < 0 ? "−" : "";
+  return (
+    <span
+      className={`${diferencia > 0 ? "text-red-700" : "text-salvia-950/70"} ${negrita ? "font-bold" : ""}`}
+      title={diferencia > 0 ? "Por encima del fee" : diferencia < 0 ? "Por debajo del fee" : "Igual que el fee"}
+    >
+      {signo}
+      {formato(Math.abs(diferencia))}
+    </span>
+  );
+}
+
+function Fila({ categoria, detalle, columnas }) {
   return (
     <tr>
       <td className="py-2 pr-3">
         <div className="font-medium text-salvia-950">{categoria}</div>
         {detalle && <div className="text-xs text-salvia-950/50">{detalle}</div>}
       </td>
-      <td className="py-2 px-2 text-center tabular-nums text-salvia-950/60">
-        {planificadas ?? <span className="text-salvia-950/30">—</span>}
-      </td>
-      <td className="py-2 px-2 text-center tabular-nums">{horas ?? <span className="text-salvia-950/30">—</span>}</td>
-      <td className="py-2 px-2 text-center tabular-nums">{gasto}</td>
-      <td className="py-2 px-2 text-center tabular-nums text-salvia-950/50">{previsto}</td>
+      {columnas.map((c, i) => (
+        <td key={i} className={`py-2 px-2 text-center tabular-nums ${c.className ?? ""}`}>
+          {c.valor ?? vacio}
+        </td>
+      ))}
     </tr>
   );
 }
 
-// Fila de gastos directos con su desplegable de registros
-function FilaDirectos({ directos, mostrarProyecto }) {
+// Fila de costes directos (solo en Euros) con su desplegable de registros
+function FilaDirectos({ directos, mostrarProyecto, sinFee }) {
   const [abierta, setAbierta] = useState(false);
   const n = directos.gastos.length;
   return (
@@ -49,24 +75,25 @@ function FilaDirectos({ directos, mostrarProyecto }) {
             className="inline-flex items-center gap-1.5 font-medium text-salvia-950 hover:text-salvia-700"
           >
             <Flecha abierta={abierta} />
-            Gastos directos
+            Costes directos
           </button>
           <div className="pl-5 text-xs text-salvia-950/50">
-            {n === 0 ? "Sin gastos registrados" : `${n} ${n === 1 ? "gasto registrado" : "gastos registrados"}`}
+            {n === 0 ? "Sin costes registrados" : `${n} ${n === 1 ? "coste registrado" : "costes registrados"}`}
           </div>
         </td>
-        <td className="py-2 px-2 text-center text-salvia-950/30">—</td>
-        <td className="py-2 px-2 text-center text-salvia-950/30">—</td>
-        <td className="py-2 px-2 text-center tabular-nums">{formatearImporte(directos.coste)}</td>
         <td className="py-2 px-2 text-center tabular-nums text-salvia-950/50">{formatearImporte(directos.coste_previsto)}</td>
+        <td className="py-2 px-2 text-center tabular-nums">{formatearImporte(directos.coste)}</td>
+        <td className="py-2 px-2 text-center tabular-nums">
+          <Diferencia real={directos.coste} fee={directos.coste_previsto} formato={formatearImporte} sinFee={sinFee} />
+        </td>
       </tr>
 
       {abierta && (
         <tr>
-          <td colSpan={5} className="pb-3">
+          <td colSpan={4} className="pb-3">
             {n === 0 ? (
               <p className="rounded-lg bg-salvia-900/[0.03] px-3 py-2 text-xs text-salvia-950/50">
-                Todavía no se ha registrado ningún gasto directo en este proyecto.
+                Todavía no se ha registrado ningún coste directo en este proyecto.
               </p>
             ) : (
               <table className="w-full rounded-lg bg-salvia-900/[0.03] text-xs">
@@ -85,7 +112,7 @@ function FilaDirectos({ directos, mostrarProyecto }) {
                       <td className="whitespace-nowrap px-3 py-1.5">{g.tipo}</td>
                       <td className="px-3 py-1.5">
                         {g.concepto}
-                        {/* En un acuerdo marco, de qué contrato basado es cada gasto */}
+                        {/* En un acuerdo marco, de qué contrato basado es cada coste */}
                         {mostrarProyecto && <span className="ml-1.5 font-mono text-salvia-950/40">{g.proyecto}</span>}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-right tabular-nums">{formatearImporte(g.coste)}</td>
@@ -101,15 +128,58 @@ function FilaDirectos({ directos, mostrarProyecto }) {
   );
 }
 
-// Tabla de gastos de un proyecto: personal por posición (horas planificadas hasta hoy, horas cargadas y
-// su coste congelado), gastos directos (desplegables), indirectos y total, frente a lo previsto en el fee.
-// `gastos` es la parte "gastos" de prototipo.api.estados.obtener_estado.
+// Tabla de costes de un proyecto frente a su fee estimate, en dos modos que se alternan sin recargar:
+// - Horas: personal por posición: horas del fee, planificadas hasta hoy, cargadas y diferencia con el fee.
+// - Euros: personal por posición (horas cargadas × coste/hora congelado al cargarlas: el de su posición y
+//   el año de cada hora), costes directos (desplegables), indirectos y total, frente al fee.
+// `gastos` es la parte "gastos" de prototipo.api.estados.obtener_estado (los nombres internos se conservan).
 export default function TablaGastos({ gastos: g }) {
-  // Las posiciones del fee siempre (la API las devuelve primero); las demás solo si tienen horas
-  const filas = g.personal.filas.filter((f, i) => i < 5 || f.horas || f.horas_previstas || f.horas_planificadas);
+  const [modo, setModo] = useState("euros");
+  // Las posiciones del fee siempre (la API las devuelve primero); las demás solo si tienen algo
+  const filas = g.personal.filas.filter(
+    (f, i) => i < 5 || f.horas || f.horas_previstas || f.horas_planificadas || f.coste || f.coste_previsto
+  );
+  const enHoras = modo === "horas";
+  const sinFee = !g.total.previsto;
+  const columnas = enHoras
+    ? [
+        ["Fee", "Horas previstas en el fee estimate"],
+        ["Planificadas", "Horas planificadas hasta hoy"],
+        ["Cargadas", "Horas reales cargadas en la carga de horas"],
+        ["Diferencia", "Cargadas − fee: en rojo, por encima del fee"],
+      ]
+    : [
+        ["Fee", "Coste previsto en el fee estimate"],
+        ["Coste", "Coste real"],
+        ["Diferencia", "Coste real − fee: en rojo, por encima del fee"],
+      ];
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Ver en" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-1">
+          {MODOS.map(([clave, etiqueta]) => (
+            <button
+              key={clave}
+              type="button"
+              role="tab"
+              aria-selected={modo === clave}
+              onClick={() => setModo(clave)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                modo === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        {enHoras && (
+          <p className="text-xs text-salvia-950/50">
+            Solo personal: los costes directos e indirectos no tienen horas (están en Euros).
+          </p>
+        )}
+      </div>
+
       {g.acuerdo_marco && (
         <p className="rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm text-salvia-950">
           {g.basados.length
@@ -122,14 +192,11 @@ export default function TablaGastos({ gastos: g }) {
         <thead>
           <tr className="border-b border-salvia-900/10 text-left">
             <th className={th}>Categoría</th>
-            <th className={`${th} w-28 px-2 text-center`} title="Horas planificadas hasta hoy">
-              Planificadas
-            </th>
-            <th className={`${th} w-28 px-2 text-center`} title="Horas cargadas en la carga de horas">
-              Cargadas
-            </th>
-            <th className={`${th} w-28 px-2 text-center`}>Gasto</th>
-            <th className={`${th} w-28 px-2 text-center`}>Previsto</th>
+            {columnas.map(([etiqueta, titulo]) => (
+              <th key={etiqueta} className={`${th} w-28 px-2 text-center`} title={titulo}>
+                {etiqueta}
+              </th>
+            ))}
           </tr>
         </thead>
 
@@ -138,45 +205,79 @@ export default function TablaGastos({ gastos: g }) {
             <Fila
               key={f.posicion}
               categoria={f.posicion}
-              detalle={f.horas_previstas ? `Fee: ${formatearNumero(f.horas_previstas)} h` : undefined}
-              planificadas={f.horas_planificadas ? `${formatearNumero(f.horas_planificadas)} h` : undefined}
-              horas={f.horas ? `${formatearNumero(f.horas)} h` : undefined}
-              gasto={formatearImporte(f.coste)}
-              previsto={formatearImporte(f.coste_previsto)}
+              columnas={
+                enHoras
+                  ? [
+                      { valor: f.horas_previstas ? horasTexto(f.horas_previstas) : undefined, className: "text-salvia-950/50" },
+                      { valor: f.horas_planificadas ? horasTexto(f.horas_planificadas) : undefined, className: "text-salvia-950/60" },
+                      { valor: f.horas ? horasTexto(f.horas) : undefined },
+                      { valor: <Diferencia real={f.horas} fee={f.horas_previstas} formato={horasTexto} sinFee={sinFee} /> },
+                    ]
+                  : [
+                      { valor: formatearImporte(f.coste_previsto), className: "text-salvia-950/50" },
+                      { valor: formatearImporte(f.coste) },
+                      { valor: <Diferencia real={f.coste} fee={f.coste_previsto} formato={formatearImporte} sinFee={sinFee} /> },
+                    ]
+              }
             />
           ))}
 
-          <FilaDirectos directos={g.directos} mostrarProyecto={g.acuerdo_marco} />
-
-          <Fila
-            categoria="Gastos indirectos"
-            detalle={`${formatearPorcentajeValor(g.indirectos.porcentaje)} de los honorarios del fee`}
-            gasto={formatearImporte(g.indirectos.coste)}
-            previsto={formatearImporte(g.indirectos.coste)}
-          />
+          {!enHoras && (
+            <>
+              <FilaDirectos directos={g.directos} mostrarProyecto={g.acuerdo_marco} sinFee={sinFee} />
+              <Fila
+                categoria="Costes indirectos"
+                detalle={`${formatearPorcentajeValor(g.indirectos.porcentaje)} de los honorarios del fee`}
+                columnas={[
+                  { valor: formatearImporte(g.indirectos.coste), className: "text-salvia-950/50" },
+                  { valor: formatearImporte(g.indirectos.coste) },
+                  { valor: <Diferencia real={g.indirectos.coste} fee={g.indirectos.coste} formato={formatearImporte} sinFee={sinFee} /> },
+                ]}
+              />
+            </>
+          )}
         </tbody>
 
         <tfoot>
-          <tr className="border-t-2 border-salvia-900/15">
-            <td className="pt-3 font-bold text-salvia-950">Gasto total</td>
-            <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/60">
-              {g.personal.horas_planificadas ? `${formatearNumero(g.personal.horas_planificadas)} h` : ""}
-            </td>
-            <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
-              {g.personal.horas ? `${formatearNumero(g.personal.horas)} h` : ""}
-            </td>
-            <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
-              {formatearImporte(g.total.real)}
-            </td>
-            <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/50">
-              {g.total.previsto ? formatearImporte(g.total.previsto) : "—"}
-            </td>
-          </tr>
+          {enHoras ? (
+            <tr className="border-t-2 border-salvia-900/15">
+              <td className="pt-3 font-bold text-salvia-950">Total horas</td>
+              <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/50">
+                {g.personal.horas_previstas ? horasTexto(g.personal.horas_previstas) : "—"}
+              </td>
+              <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/60">
+                {g.personal.horas_planificadas ? horasTexto(g.personal.horas_planificadas) : "—"}
+              </td>
+              <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
+                {g.personal.horas ? horasTexto(g.personal.horas) : "—"}
+              </td>
+              <td className="pt-3 px-2 text-center tabular-nums">
+                <Diferencia real={g.personal.horas} fee={g.personal.horas_previstas} formato={horasTexto} negrita sinFee={sinFee} />
+              </td>
+            </tr>
+          ) : (
+            <tr className="border-t-2 border-salvia-900/15">
+              <td className="pt-3 font-bold text-salvia-950">Coste total</td>
+              <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950/50">
+                {g.total.previsto ? formatearImporte(g.total.previsto) : "—"}
+              </td>
+              <td className="pt-3 px-2 text-center font-bold tabular-nums text-salvia-950">
+                {formatearImporte(g.total.real)}
+              </td>
+              <td className="pt-3 px-2 text-center tabular-nums">
+                {g.total.previsto ? (
+                  <Diferencia real={g.total.real} fee={g.total.previsto} formato={formatearImporte} negrita />
+                ) : (
+                  "—"
+                )}
+              </td>
+            </tr>
+          )}
         </tfoot>
       </table>
 
       {g.acuerdo_marco && g.sin_fee.length > 0 && (
-        <p className="text-xs text-salvia-950/60">Sin fee estimate (su previsto no cuenta): {g.sin_fee.join(", ")}.</p>
+        <p className="text-xs text-salvia-950/60">Sin fee estimate (su fee no cuenta): {g.sin_fee.join(", ")}.</p>
       )}
     </div>
   );

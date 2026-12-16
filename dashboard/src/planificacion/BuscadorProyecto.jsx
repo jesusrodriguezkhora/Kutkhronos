@@ -110,7 +110,7 @@ export default function BuscadorProyecto({
             )}
             <span className="block truncate text-xs opacity-60">
               {p.cliente ? `${p.cliente} · ` : ""}
-              {p.descripcion || "—"}
+              {p.nombre || p.descripcion || "—"}
             </span>
           </li>
         ))}

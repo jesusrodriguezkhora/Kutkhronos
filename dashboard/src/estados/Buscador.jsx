@@ -24,7 +24,7 @@ export default function Buscador() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Estados</h1>
         <p className="mt-1 text-sm text-salvia-950/60">
-          Gastos reales y márgenes de los proyectos aceptados.
+          Costes reales y márgenes de los proyectos aceptados y cerrados.
         </p>
       </div>
 
@@ -66,7 +66,7 @@ export default function Buscador() {
                 >
                   <span className="w-36 shrink-0 font-mono text-sm font-medium">{p.name}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm text-salvia-950">{p.descripcion || "—"}</span>
+                    <span className="block truncate text-sm text-salvia-950">{p.nombre || p.descripcion || "—"}</span>
                     <span className="block truncate text-xs text-salvia-950/50">
                       {[p.cliente, p.tipo].filter(Boolean).join(" · ")}
                     </span>

@@ -113,7 +113,7 @@ export default function VistaDia({
                 </div>
               </div>
               <div className="shrink-0">
-                {dia.editable ? (
+                {dia.editable && !f.cerrado ? (
                   <CampoHoras
                     valor={horas}
                     onChange={(h) => onCambiarCelda(f.clave, fecha, h)}

@@ -148,7 +148,7 @@ function SelectorProyecto({ fila, onElegir }) {
   const proyectos = data?.message ?? [];
   const opciones =
     fila.proyecto && !proyectos.some((p) => p.name === fila.proyecto)
-      ? [{ name: fila.proyecto, descripcion: fila.proyecto_descripcion }, ...proyectos]
+      ? [{ name: fila.proyecto, nombre: fila.proyecto_descripcion }, ...proyectos]
       : proyectos;
 
   return (
@@ -164,7 +164,7 @@ function SelectorProyecto({ fila, onElegir }) {
       {opciones.map((p) => (
         <option key={p.name} value={p.name}>
           {p.name}
-          {p.descripcion ? ` · ${p.descripcion}` : ""}
+          {p.nombre || p.descripcion ? ` · ${p.nombre || p.descripcion}` : ""}
         </option>
       ))}
     </select>
@@ -219,7 +219,7 @@ function Celda({ columna, fila, anio, editaTodo, editaEstado, ajustar, onCambiar
             onElegir={(p) =>
               onCambiar(fila.clave, {
                 proyecto: p?.name ?? "",
-                proyecto_descripcion: p?.descripcion ?? "",
+                proyecto_descripcion: p?.nombre || p?.descripcion || "",
                 // En una factura que aún se edita entera: IVA 0 % si el proyecto es de Canarias
                 ...(editaTodo &&
                   !fila.importada &&

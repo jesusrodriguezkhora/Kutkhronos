@@ -16,7 +16,7 @@ def comprobar_proyecto(proyecto):
 	if datos.estado not in ESTADOS_GASTOS_EDITABLES:
 		frappe.throw(
 			f"{proyecto} está en estado {datos.estado or 'sin estado'}: solo se registran o cambian gastos "
-			"de proyectos aceptados."
+			"de proyectos aceptados (un proyecto cerrado ya no admite cambios)."
 		)
 
 

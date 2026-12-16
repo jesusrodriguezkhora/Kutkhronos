@@ -46,7 +46,11 @@ export function filasDe(info) {
     ...info.filas.map((p) => ({
       clave: p.name,
       titulo: p.name,
-      subtitulo: [p.cliente, p.descripcion].filter(Boolean).join(" · "),
+      subtitulo: [p.estado === "Cerrado" && "🔒 Cerrado", p.cliente, p.nombre || p.descripcion]
+        .filter(Boolean)
+        .join(" · "),
+      // Un proyecto cerrado se ve, pero sus horas no se pueden cambiar (el servidor tampoco lo permite)
+      cerrado: p.estado === "Cerrado",
       planificado: p.planificado,
       comentario: p.comentario,
       concepto: CONCEPTO_PROYECTO,

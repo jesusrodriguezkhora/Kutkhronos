@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { useFrappeCreateDoc, useFrappeGetCall, useFrappeGetDocList, useFrappeUpdateDoc } from "frappe-react-sdk";
-import { TIPOS_SUELTOS, ESTADOS, ESTADOS_CON_FEE, TIPOS_CON_FEE } from "./opciones";
+import {
+  TIPOS_SUELTOS,
+  ESTADOS,
+  ESTADOS_CON_FEE,
+  TIPOS_CON_FEE,
+  ESTADO_ACEPTADO,
+  ESTADO_CERRADO,
+  TIPO_SUBVENCION,
+  nombreDe,
+  textoCoordinadores,
+} from "./opciones";
+import { usePerfil } from "../hooks/usePerfil";
+import { CambiarTipo, ReabrirProyecto, SelectorCoordinadores } from "./AccionesProyecto";
 import { UNIDADES, duracionDesdeFechas, finDesdeDuracion, textoDuracion } from "./duracion";
 import { aniosDelProyecto, alinear, repartir, sumar } from "./importes";
 import { ESTILOS } from "../lib/estilos";
@@ -18,6 +30,7 @@ const clases = ESTILOS.claro;
 function valoresIniciales(proyecto, acuerdoMarco) {
   const esNuevoBasado = !proyecto && !!acuerdoMarco;
   return {
+    nombre: nombreDe(proyecto),
     tipo: proyecto?.tipo ?? (esNuevoBasado ? "Contrato basado" : ""),
     cliente: proyecto?.cliente ?? acuerdoMarco?.cliente ?? "",
     importe: proyecto?.importe ?? "",
@@ -29,7 +42,7 @@ function valoresIniciales(proyecto, acuerdoMarco) {
     fecha_fin: proyecto?.fecha_fin ?? "",
     duracion: proyecto?.duracion ?? "",
     unidad_duracion: proyecto?.unidad_duracion || "Meses",
-    responsable: proyecto?.responsable ?? "",
+    coordinadores: (proyecto?.coordinadores ?? []).map((c) => c.usuario),
     facturacion: proyecto?.facturacion ?? "",
     canarias: !!proyecto?.canarias,
     motivo_rechazo: proyecto?.motivo_rechazo ?? "",
@@ -109,28 +122,6 @@ function Selector({ etiqueta, valor, opciones, onChange, vacio }) {
   );
 }
 
-// Responsable: empleados y coordinadores activos. Si el actual ya no lo es (p. ej., se dio de baja),
-// se mantiene como opción para que no se pierda al guardar otros cambios.
-function SelectorResponsable({ valor, opciones, nombreActual, onChange }) {
-  const lista = [...opciones];
-  if (valor && !lista.some((u) => u.name === valor)) {
-    lista.unshift({ name: valor, full_name: nombreActual || valor });
-  }
-  return (
-    <label className="block">
-      <span className={clases.etiqueta}>Responsable</span>
-      <select className={clases.campo} value={valor} onChange={(e) => onChange(e.target.value)}>
-        <option value="">Sin responsable</option>
-        {lista.map((u) => (
-          <option key={u.name} value={u.name}>
-            {u.full_name || u.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 // Campo que no se puede modificar en edición (heredado, fijo o "Set Only Once")
 function CampoLectura({ etiqueta, valor }) {
   return (
@@ -162,8 +153,14 @@ export default function FichaProyecto({
   // Un acuerdo marco con contratos basados no puede dejar de serlo (mismo criterio que proyecto.py)
   const numBasados = proyecto?.contratos_basados?.length ?? 0;
   const tipoBloqueado = esBasado || numBasados > 0;
+  // Un proyecto cerrado solo se consulta: no se edita (ni su fee). CEO y Administración lo pueden reabrir.
+  const cerrado = proyecto?.estado === ESTADO_CERRADO;
+  const perfil = usePerfil();
+  const puedeReabrir = (perfil?.roles ?? []).some((r) => r === "CEO" || r === "Administracion");
+  const [cambiandoTipo, setCambiandoTipo] = useState(false);
+  const [reabriendo, setReabriendo] = useState(false);
 
-  const [editando, setEditando] = useState(esNuevo || editarAlAbrir);
+  const [editando, setEditando] = useState(esNuevo || (editarAlAbrir && proyecto?.estado !== "Cerrado"));
   const [datos, setDatos] = useState(() => valoresIniciales(proyecto, acuerdoMarco));
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState("datos");
@@ -173,7 +170,7 @@ export default function FichaProyecto({
   const { updateDoc, loading: actualizando } = useFrappeUpdateDoc();
   const guardando = creando || actualizando;
 
-    // Posibles responsables para el selector. Solo se piden al editar (null = no lanzar la petición)
+  // Posibles coordinadores para el selector. Solo se piden al editar (null = no lanzar la petición)
   const { data: respuestaResponsables } = useFrappeGetCall(
     "prototipo.api.responsables.listar_responsables",
     undefined,
@@ -199,7 +196,13 @@ export default function FichaProyecto({
 
   // Un proyecto nuevo que necesita fee no puede nacer aceptado (su fee aún no existe)
   const exigeFee = TIPOS_CON_FEE.includes(datos.tipo);
-  const estadosPosibles = esNuevo && exigeFee ? ESTADOS.filter((e) => !ESTADOS_CON_FEE.includes(e)) : ESTADOS;
+  // Cerrado: solo desde Aceptado (un proyecto nuevo nunca nace cerrado)
+  const estadosPosibles = ESTADOS.filter(
+    (e) =>
+      !(esNuevo && exigeFee && ESTADOS_CON_FEE.includes(e)) &&
+      (e !== ESTADO_CERRADO || proyecto?.estado === ESTADO_ACEPTADO)
+  );
+  const vaACerrar = !esNuevo && datos.estado === ESTADO_CERRADO && proyecto.estado !== ESTADO_CERRADO;
 
   const hayCambios =
     JSON.stringify(datos) !== JSON.stringify(valoresIniciales(proyecto, acuerdoMarco));
@@ -247,7 +250,8 @@ export default function FichaProyecto({
     cambiar("importes_anuales", filasAnuales.map((f) => (f.anio === anio ? { ...f, importe: valor } : f)));
   const repartirAnual = () => cambiar("importes_anuales", repartir(datos.importe, anios));
 
-  // Un proyecto nuevo que pasa a necesitar fee vuelve a oportunidad si estaba aceptado
+  // Al crear: un proyecto nuevo que pasa a necesitar fee vuelve a oportunidad si estaba aceptado. (En un
+  // proyecto que ya existe, el tipo se cambia con «Cambiar tipo», que le da un código nuevo.)
   const cambiarTipo = (tipo) =>
     setDatos((d) => ({
       ...d,
@@ -265,6 +269,7 @@ export default function FichaProyecto({
   };
 
   const empezarEdicion = () => {
+    if (cerrado) return;
     setDatos(valoresIniciales(proyecto));
     setError(null);
     setEditando(true);
@@ -280,7 +285,8 @@ export default function FichaProyecto({
 
   // Cerrar con Escape
   useEffect(() => {
-    const alPulsar = (e) => e.key === "Escape" && cerrar();
+    // Con una ventana encima (cambiar tipo, reabrir), Escape cierra solo esa
+    const alPulsar = (e) => e.key === "Escape" && !cambiandoTipo && !reabriendo && cerrar();
     document.addEventListener("keydown", alPulsar);
     return () => document.removeEventListener("keydown", alPulsar);
   });
@@ -288,26 +294,38 @@ export default function FichaProyecto({
   const guardar = async (e) => {
     e.preventDefault();
     setError(null);
+    if (
+      vaACerrar &&
+      !window.confirm(
+        `Vas a cerrar el proyecto ${proyecto.name}.\n\nUn proyecto cerrado ya no admite cambios, ni horas imputadas ni ` +
+          "planificadas, ni gastos (sí facturas y su plan de facturación). Seguirá en los históricos e indicadores. " +
+          "Solo CEO o Administración pueden reabrirlo.\n\n¿Cerrar el proyecto?"
+      )
+    ) {
+      return;
+    }
 
     const valores = {
+      nombre: datos.nombre.trim(),
       importe: datos.importe === "" ? 0 : Number(datos.importe),
       estado: datos.estado,
-      descripcion: datos.descripcion || null,
+      descripcion: datos.descripcion.trim() || null,
       comentarios: datos.comentarios.trim() || null,
       fecha_inicio: datos.fecha_inicio || null,
       fecha_fin: datos.fecha_fin || null,
       duracion: datos.duracion === "" || datos.duracion == null ? null : Number(datos.duracion),
       unidad_duracion: datos.unidad_duracion,
       importes_anuales: filasAnuales.map((f) => ({ anio: f.anio, importe: Number(f.importe) || 0 })),
-      responsable: datos.responsable || null,
+      coordinadores: datos.coordinadores.map((usuario) => ({ usuario })),
       facturacion: datos.facturacion.trim() || null,
       canarias: datos.canarias ? 1 : 0,
       motivo_rechazo: esRechazado ? datos.motivo_rechazo.trim() || null : null,
     };
-    // El cliente y el tipo de un contrato basado los fija el servidor (herencia del acuerdo)
+    // El cliente y el tipo de un contrato basado los fija el servidor (herencia del acuerdo). El tipo de un
+    // proyecto que ya existe solo cambia con «Cambiar tipo».
     if (!esBasado) {
       valores.cliente = datos.cliente || null;
-      valores.tipo = datos.tipo;
+      if (esNuevo) valores.tipo = datos.tipo;
     }
     if (esSubvencion) {
       valores.subtipo = datos.subtipo || null;
@@ -336,22 +354,49 @@ export default function FichaProyecto({
   if (esNuevoBasado) titulo = `Nuevo contrato basado de ${acuerdoMarco.name}`;
   else if (!esNuevo) titulo = proyecto.name;
 
-  const subtitulo = esNuevo ? null : editando ? "Editando" : proyecto.tipo;
+  const subtitulo = esNuevo
+    ? null
+    : [nombreDe(proyecto), editando ? "Editando" : proyecto.tipo].filter(Boolean).join(" · ");
   const etiquetaCliente = esSubvencion ? "Donante" : "Cliente";
   // Campos obligatorios para guardar (mismo criterio que el servidor: Proyecto.validar_obligatorios).
   // El importe puede ser 0, pero no puede quedar vacío.
   const faltan = [
+    !datos.nombre.trim() && "nombre",
     !datos.tipo && "tipo",
     !datos.cliente && etiquetaCliente.toLowerCase(),
     !datos.estado && "estado",
     (datos.importe === "" || datos.importe == null) && "importe",
-    !(datos.descripcion ?? "").trim() && "descripción",
   ].filter(Boolean);
   const puedeGuardar = !guardando && faltan.length === 0 && !faltaMotivo;
 
   // --- Cuerpo en modo detalle ---
   const vistaDetalle = !esNuevo && (
     <dl className="grid gap-5 overflow-y-auto p-6 sm:grid-cols-2">
+      {cerrado && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-salvia-900/5 px-4 py-3 text-sm text-salvia-950/80 ring-1 ring-salvia-900/15 sm:col-span-2"
+        >
+          <span>
+            <span className="mr-1">🔒</span>
+            <span className="font-semibold text-salvia-950">Proyecto cerrado.</span> Se puede consultar, pero no
+            modificar, ni imputar ni planificar horas. Las facturas y su plan de facturación siguen abiertos.
+          </span>
+          {puedeReabrir && (
+            <button
+              type="button"
+              onClick={() => setReabriendo(true)}
+              className="rounded-md bg-white px-3 py-1 text-xs font-semibold text-salvia-950 ring-1 ring-salvia-900/20 hover:bg-salvia"
+            >
+              Reabrir
+            </button>
+          )}
+        </div>
+      )}
+      <div className="sm:col-span-2">
+        <dt className={clases.etiqueta}>Nombre</dt>
+        <dd className="text-lg font-semibold leading-snug text-salvia-950">{nombreDe(proyecto) || "—"}</dd>
+      </div>
       <Dato etiqueta="Tipo">{proyecto.tipo}</Dato>
       <Dato etiqueta={proyecto.tipo === "Subvención" ? "Donante" : "Cliente"}>
         {proyecto.cliente}
@@ -362,8 +407,16 @@ export default function FichaProyecto({
       <Dato etiqueta="Fecha de inicio">{formatearFecha(proyecto.fecha_inicio)}</Dato>
       <Dato etiqueta="Fecha de fin">{formatearFecha(proyecto.fecha_fin)}</Dato>
       <Dato etiqueta="Duración">{textoDuracion(proyecto.duracion, proyecto.unidad_duracion)}</Dato>
-      <Dato etiqueta="Responsable">{proyecto.responsable_nombre || proyecto.responsable}</Dato>
+      <Dato etiqueta={(proyecto.coordinadores ?? []).length > 1 ? "Coordinadores" : "Coordinador"}>
+        {textoCoordinadores(proyecto)}
+      </Dato>
       <Dato etiqueta="Canarias">{proyecto.canarias ? "Sí (factura sin IVA)" : "No"}</Dato>
+      {proyecto.tipo === TIPO_SUBVENCION && <Dato etiqueta="IVA">0 % (las subvenciones van sin IVA)</Dato>}
+      {proyecto.codigos_anteriores && (
+        <Dato etiqueta="Códigos anteriores (ya no vigentes)">
+          <span className="font-mono">{proyecto.codigos_anteriores}</span>
+        </Dato>
+      )}
       <Dato etiqueta="Facturación" ancho>{proyecto.facturacion}</Dato>
 
       {proyecto.importes_anuales?.length > 0 && (
@@ -434,21 +487,40 @@ export default function FichaProyecto({
   // --- Cuerpo en modo edición ---
   const vistaEdicion = (
     <div className="grid gap-5 overflow-y-auto p-6 sm:grid-cols-2">
-      {/* Tipo: se elige al crear y se puede cambiar después, salvo en los contratos basados y en los
-          acuerdos marco que ya tienen contratos basados */}
-      {tipoBloqueado ? (
-        <CampoLectura etiqueta="Tipo" valor={datos.tipo} />
+      {/* Nombre: el campo principal, con el que se identifica el proyecto en toda la aplicación */}
+      <label className="block sm:col-span-2">
+        <span className={clases.etiqueta}>Nombre *</span>
+        <input
+          type="text"
+          autoFocus={esNuevo}
+          className={`${clases.campo} text-base font-semibold`}
+          placeholder="Nombre identificativo del proyecto"
+          value={datos.nombre}
+          onChange={(e) => cambiar("nombre", e.target.value)}
+        />
+      </label>
+
+      {/* Tipo: se elige al crear. Después se cambia con «Cambiar tipo» (le da un código nuevo), salvo en
+          los contratos basados y en los acuerdos marco que ya tienen contratos basados */}
+      {esNuevo ? (
+        <Selector
+          etiqueta="Tipo *"
+          valor={datos.tipo}
+          opciones={TIPOS_SUELTOS}
+          onChange={cambiarTipo}
+          vacio="Selecciona un tipo"
+        />
       ) : (
         <div>
-          <Selector
-            etiqueta="Tipo *"
-            valor={datos.tipo}
-            opciones={TIPOS_SUELTOS}
-            onChange={cambiarTipo}
-            vacio={esNuevo ? "Selecciona un tipo" : undefined}
-          />
-          {!esNuevo && datos.tipo !== proyecto.tipo && (
-            <p className="mt-1 text-xs text-salvia-950/60">El código del proyecto no cambia.</p>
+          <CampoLectura etiqueta="Tipo" valor={datos.tipo} />
+          {!tipoBloqueado && (
+            <button
+              type="button"
+              onClick={() => (hayCambios ? setError("Guarda o cancela los cambios antes de cambiar el tipo.") : setCambiandoTipo(true))}
+              className="mt-1 text-xs font-semibold text-salvia-800 underline-offset-2 hover:underline"
+            >
+              Cambiar tipo (genera un código nuevo)
+            </button>
           )}
         </div>
       )}
@@ -607,14 +679,17 @@ export default function FichaProyecto({
         </div>
       )}
 
-      <SelectorResponsable
-        valor={datos.responsable}
-        opciones={responsables}
-        nombreActual={proyecto?.responsable_nombre}
-        onChange={(v) => cambiar("responsable", v)}
-      />
+      <div className="sm:col-span-2">
+        <SelectorCoordinadores
+          valor={datos.coordinadores}
+          opciones={responsables}
+          actuales={proyecto?.coordinadores ?? []}
+          onChange={(v) => cambiar("coordinadores", v)}
+          clases={clases}
+        />
+      </div>
 
-      <label className="flex items-center gap-2 self-end pb-2 text-sm text-salvia-950">
+      <label className="flex items-center gap-2 pb-2 text-sm text-salvia-950 sm:col-span-2">
         <input
           type="checkbox"
           className="h-4 w-4 accent-salvia-900"
@@ -622,7 +697,9 @@ export default function FichaProyecto({
           onChange={(e) => cambiar("canarias", e.target.checked)}
         />
         Canarias
-        <span className="text-salvia-950/50">(factura sin IVA)</span>
+        <span className="text-salvia-950/50">
+          (factura sin IVA){esSubvencion && " · Las subvenciones van siempre sin IVA (0 %)."}
+        </span>
       </label>
 
       <div className="sm:col-span-2">
@@ -671,10 +748,11 @@ export default function FichaProyecto({
 
       <div className="sm:col-span-2">
         <AreaTexto
-          etiqueta="Descripción *"
+          etiqueta="Descripción"
           valor={datos.descripcion}
           onChange={(v) => cambiar("descripcion", v)}
           clases={clases}
+          placeholder="Opcional: descripción detallada del proyecto"
         />
       </div>
 
@@ -777,9 +855,11 @@ export default function FichaProyecto({
                     disabled={!puedeGuardar}
                     className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {guardando ? "Guardando…" : "Guardar"}
+                    {guardando ? "Guardando…" : vaACerrar ? "Cerrar proyecto" : "Guardar"}
                   </button>
                 </>
+              ) : cerrado ? (
+                <p className="self-center text-xs text-salvia-950/60">Proyecto cerrado: solo lectura.</p>
               ) : (
                 <button
                   key="editar"
@@ -798,11 +878,32 @@ export default function FichaProyecto({
             al cambiar de pestaña */}
         {!esNuevo && (
           <div className={pestana === "propuesta" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Propuesta proyecto={proyecto.name} onCambiosPendientes={setPropuestaConCambios} />
+            <Propuesta proyecto={proyecto.name} soloLectura={cerrado} onCambiosPendientes={setPropuestaConCambios} />
           </div>
         )}
         
       </form>
+
+      {cambiandoTipo && (
+        <CambiarTipo
+          proyecto={proyecto}
+          onCerrar={() => setCambiandoTipo(false)}
+          onCambiado={() => {
+            setCambiandoTipo(false);
+            onGuardado();
+          }}
+        />
+      )}
+      {reabriendo && (
+        <ReabrirProyecto
+          proyecto={proyecto}
+          onCerrar={() => setReabriendo(false)}
+          onReabierto={() => {
+            setReabriendo(false);
+            onGuardado();
+          }}
+        />
+      )}
     </div>
   );
 }

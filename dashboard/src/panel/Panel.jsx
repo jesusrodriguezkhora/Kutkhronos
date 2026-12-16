@@ -12,7 +12,7 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 // Qué cuenta cada columna del pipeline (para el subtítulo y la tabla)
 const DESCRIPCION_ESTADO = {
-  Aceptado: "Aceptados",
+  Aceptado: "Aceptados (también los ya cerrados)",
   Propuesta: "Presentadas, pendientes de decisión",
   Oportunidad: "Identificadas, sin presentar",
   Rechazado: "Oportunidades o propuestas que no siguen adelante",

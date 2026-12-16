@@ -25,7 +25,7 @@ export default function AcordeonProyecto({ proyecto, importe, nota, abiertoInici
           <span className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-salvia-950">
-                {proyecto.descripcion || "Sin descripción"}
+                {proyecto.nombre || proyecto.descripcion || "Sin nombre"}
               </span>
               <span className="block truncate text-xs text-salvia-950/50">{proyecto.cliente || "Sin cliente"}</span>
               {nota?.texto && (

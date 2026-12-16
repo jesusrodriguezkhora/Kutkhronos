@@ -11,6 +11,7 @@ from prototipo.imputacion.reglas import (
 	planificado_de,
 )
 from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia
+from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
 
 # Campos de Teletrabajo Anual, en el orden de WEEKDAY() de MariaDB (0 = lunes)
 CAMPOS_DIA = ("lunes", "martes", "miercoles", "jueves", "viernes")
@@ -130,15 +131,22 @@ class ImputacionSemana(Document):
 				frappe.throw(f"El día de teletrabajo {t.fecha or '(vacío)'} no es de esta semana.")
 			teletrabajo.add(getdate(t.fecha))
 
-		# Coste congelado: cada celda guarda la posición de la persona y el coste/hora medio de esa
-		# posición del momento en que se cargó por primera vez. Si después cambian, no se recalcula.
+		# Coste congelado: cada celda guarda la posición de la persona y el coste/hora de esa posición en el
+		# año de la fecha de la celda (Recursos › Empleados › Coste hora), del momento en que se cargó por
+		# primera vez. Si después cambian la posición o el coste, no se recalcula.
 		# Igual con el estado del proyecto: así una propuesta sigue contando como tal aunque después
 		# se acepte o se rechace (KPI "propuestas" del dashboard de los empleados).
 		antes = self.get_doc_before_save()
 		congelado = {
 			clave(l): (l.posicion, flt(l.coste_hora), l.estado_proyecto) for l in (antes.lineas if antes else [])
 		}
-		actual = coste_actual(self.empleado)
+		costes_por_anio = {}
+
+		def actual(fecha):
+			anio = getdate(fecha).year
+			if anio not in costes_por_anio:
+				costes_por_anio[anio] = coste_actual(self.empleado, anio)
+			return costes_por_anio[anio]
 		proyectos = [p for c, p, _ in valores if c == CONCEPTO_PROYECTO]
 		estados = dict(
 			frappe.get_all("Proyecto", filters={"name": ["in", proyectos or [""]]}, fields=["name", "estado"], as_list=True)
@@ -148,9 +156,11 @@ class ImputacionSemana(Document):
 		for (c, p, f), h in sorted(valores.items(), key=lambda x: (x[0][2], x[0][0], x[0][1] or "")):
 			# Las líneas anteriores al campo estado_proyecto no lo tienen (entonces solo se imputaba a
 			# proyectos aceptados): se quedan sin él
-			posicion, coste_hora, estado_proyecto = congelado.get(
-				(c, p, f), (*actual, estados.get(p) if c == CONCEPTO_PROYECTO else None)
-			)
+			if (c, p, f) in congelado:
+				posicion, coste_hora, estado_proyecto = congelado[(c, p, f)]
+			else:
+				posicion, coste_hora = actual(f)
+				estado_proyecto = estados.get(p) if c == CONCEPTO_PROYECTO else None
 			lineas.append(
 				{
 					"concepto": c,
@@ -179,6 +189,16 @@ class ImputacionSemana(Document):
 	def validar_proyectos(self, cambiadas, ahora):
 		"""Los proyectos con horas nuevas o cambiadas: los planificados para esta persona esta semana o
 		cualquier proyecto aceptado o en propuesta que no sea acuerdo marco."""
+		# Un proyecto cerrado no admite horas nuevas ni cambios en las que ya tiene (tampoco borrarlas)
+		tocados = {p for c, p, f in cambiadas if c == CONCEPTO_PROYECTO}
+		cerrados = sorted(proyectos_cerrados(tocados))
+		if cerrados:
+			frappe.throw(
+				f"{'El proyecto' if len(cerrados) == 1 else 'Los proyectos'} {', '.join(cerrados)} "
+				f"{'está cerrado' if len(cerrados) == 1 else 'están cerrados'}: no se pueden imputar horas "
+				"ni cambiar las que ya tiene."
+			)
+
 		planificados = planificado_de(self.empleado, self.semana)["proyectos"]
 		proyectos = {p for c, p, f in cambiadas if c == CONCEPTO_PROYECTO and ahora.get((c, p, f))}
 		for proyecto in sorted(proyectos):

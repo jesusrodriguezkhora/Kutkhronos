@@ -18,8 +18,6 @@
   "columna_jornada",
   "horas_jueves",
   "horas_viernes",
-  "seccion_coste",
-  "coste_hora",
   "dias_vacaciones",
   "dias_acumulados",
   "vacaciones_2026"
@@ -49,17 +47,17 @@
    "non_negative": 1
   },
   {
+   "description": "Las horas del contrato. Se reparten de lunes a viernes en la jornada de cada d\u00eda.",
    "fieldname": "horas_semanales",
    "fieldtype": "Float",
    "label": "Horas semanales",
-   "non_negative": 1,
-   "description": "Las horas del contrato. Se reparten de lunes a viernes en la jornada de cada d\u00eda."
+   "non_negative": 1
   },
   {
+   "description": "Horas de trabajo de cada d\u00eda. Si se dejan vac\u00edas: con 40 h, 8,5 h de lunes a jueves y 6 h el viernes; con otras horas, lo mismo cada d\u00eda. Entre todas no pueden superar las horas semanales.",
    "fieldname": "seccion_jornada",
    "fieldtype": "Section Break",
-   "label": "Jornada de cada d\u00eda",
-   "description": "Horas de trabajo de cada d\u00eda. Si se dejan vac\u00edas: con 40 h, 8,5 h de lunes a jueves y 6 h el viernes; con otras horas, lo mismo cada d\u00eda. Entre todas no pueden superar las horas semanales."
+   "label": "Jornada de cada d\u00eda"
   },
   {
    "fieldname": "horas_lunes",
@@ -101,18 +99,6 @@
    "precision": "2"
   },
   {
-   "fieldname": "seccion_coste",
-   "fieldtype": "Section Break"
-  },
-  {
-   "description": "Salario anual / (horas semanales \u00d7 52). Se calcula al guardar.",
-   "fieldname": "coste_hora",
-   "fieldtype": "Currency",
-   "in_list_view": 1,
-   "label": "Coste por hora",
-   "read_only": 1
-  },
-  {
    "default": "23",
    "description": "D\u00edas laborables de vacaciones al a\u00f1o. Para un a\u00f1o concreto se pueden cambiar con un Cupo Vacaciones.",
    "fieldname": "dias_vacaciones",
@@ -139,7 +125,7 @@
  ],
  "grid_page_length": 50,
  "links": [],
- "modified": "2026-12-10 13:00:00.000000",
+ "modified": "2026-12-16 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Prototipo",
  "name": "Datos Laborales",

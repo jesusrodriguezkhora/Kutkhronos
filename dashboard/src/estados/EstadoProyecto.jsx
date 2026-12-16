@@ -4,7 +4,7 @@ import TablaGastos from "./TablaGastos";
 import FacturasProyecto from "./FacturasProyecto";
 import TarjetaKPI from "../componentes/TarjetaKPI";
 import { IconoAceptado, IconoDocumento, IconoFacturacion, IconoReloj } from "../componentes/Iconos";
-import { GraficoGasto, GraficoHoras } from "./GraficosMensuales";
+import { GraficoCoste, GraficoHoras } from "./GraficosMensuales";
 import { mensajeDeError } from "../lib/errores";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
@@ -21,7 +21,7 @@ function Tarjeta({ titulo, subtitulo, className = "", children }) {
   );
 }
 
-// Margen bruto y neto: real (con los gastos reales) frente al previsto en el fee y al objetivo
+// Margen bruto y neto: real (con los costes reales) frente al del fee y al objetivo
 function Margenes({ margenes }) {
   if (!margenes.real) {
     return (
@@ -63,7 +63,7 @@ function Margenes({ margenes }) {
             </div>
             <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
               <div>
-                <dt className="text-salvia-950/50">Previsto en el fee</dt>
+                <dt className="text-salvia-950/50">Fee</dt>
                 <dd className="tabular-nums text-salvia-950">
                   {pct(previstoPct)} · {formatearImporte(previsto)}
                 </dd>
@@ -125,7 +125,7 @@ function Indicadores({ estado }) {
   );
 }
 
-// Estado de un proyecto (/estados/<código>): cabecera, indicadores, facturas, gastos, márgenes y
+// Estado de un proyecto (/estados/<código>): cabecera, indicadores, facturas, costes, márgenes y
 // evolución mensual
 export default function EstadoProyecto() {
   const { codigo } = useParams();
@@ -147,11 +147,23 @@ export default function EstadoProyecto() {
           {/* Cabecera */}
           <div>
             <p className="font-mono text-sm text-salvia-950/60">{p.name}</p>
-            <h1 className="text-3xl font-bold tracking-tight">{p.descripcion || p.name}</h1>
+            <h1 className="text-3xl font-bold tracking-tight">{p.nombre || p.descripcion || p.name}</h1>
             <p className="mt-1 text-lg text-salvia-950/80">{p.cliente || "—"}</p>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-salvia-950/60">
               <span>{p.tipo}</span>
-              {p.responsable_nombre && <span>Responsable: {p.responsable_nombre}</span>}
+              {p.estado === "Cerrado" && (
+                <span
+                  className="rounded-full bg-salvia-900 px-2.5 py-0.5 text-xs font-medium text-salvia-200"
+                  title="Proyecto cerrado: se consulta en solo lectura (las facturas se pueden seguir enlazando)"
+                >
+                  🔒 Cerrado
+                </span>
+              )}
+              {p.coordinadores?.length > 0 && (
+                <span>
+                  {p.coordinadores.length > 1 ? "Coordinadores" : "Coordinador"}: {p.coordinadores.join(", ")}
+                </span>
+              )}
               {(p.fecha_inicio || p.fecha_fin) && (
                 <span>
                   {formatearFecha(p.fecha_inicio)} → {formatearFecha(p.fecha_fin)}
@@ -170,11 +182,11 @@ export default function EstadoProyecto() {
             onCambiado={() => mutate()}
           />
 
-          {/* Gastos y márgenes */}
+          {/* Costes y márgenes */}
           <div className="grid gap-6 lg:grid-cols-5">
             <Tarjeta
-              titulo="Gastos"
-              subtitulo="Horas de la carga de horas, con el coste/hora medio de cada posición al cargarlas."
+              titulo="Costes"
+              subtitulo="Personal: horas de la carga de horas × el coste/hora de su posición en el año de cada hora (congelado al cargarlas)."
               className="lg:col-span-3"
             >
               <TablaGastos gastos={estado.gastos} />
@@ -195,7 +207,7 @@ export default function EstadoProyecto() {
           {/* Evolución mensual */}
           <div className="grid gap-6 lg:grid-cols-2">
             <GraficoHoras mensual={estado.mensual} />
-            <GraficoGasto mensual={estado.mensual} />
+            <GraficoCoste mensual={estado.mensual} />
           </div>
         </>
       )}

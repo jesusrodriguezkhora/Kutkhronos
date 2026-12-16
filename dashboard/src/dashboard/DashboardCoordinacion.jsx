@@ -92,7 +92,7 @@ export default function DashboardCoordinacion() {
   const facturacionReal = (p) => (esTodos ? total(p.facturacion_real) : p.facturacion_real?.[anio] ?? 0);
 
   return (
-    <PlantillaDashboard descripcion="Proyectos en los que figuras como responsable">
+    <PlantillaDashboard descripcion="Proyectos que coordinas (solo o con otras personas)">
       {error && <p className="text-sm text-red-600">Error al cargar el dashboard: {mensajeDeError(error)}</p>}
 
       <RejillaKPIs declaracion={kpisDe(periodo)} kpis={datos?.kpis?.[anio]} cargando={isLoading} />
@@ -120,7 +120,7 @@ export default function DashboardCoordinacion() {
           <EstadoVacio
             icono={IconoCarpeta}
             titulo="No tienes proyectos asignados"
-            texto="Cuando seas responsable de algún proyecto, aparecerá aquí."
+            texto="Cuando coordines algún proyecto, aparecerá aquí."
           />
         ) : visibles.length === 0 ? (
           <EstadoVacio

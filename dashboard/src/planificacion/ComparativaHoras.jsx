@@ -292,7 +292,7 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
     const filas = [
       ...info.filas
         .filter((f) => grupos.fila[f.name])
-        .map((f) => ({ clave: f.name, titulo: f.descripcion || f.name, subtitulo: [f.cliente, f.name].filter(Boolean).join(" · ") })),
+        .map((f) => ({ clave: f.name, titulo: f.nombre || f.descripcion || f.name, subtitulo: [f.cliente, f.name].filter(Boolean).join(" · ") })),
       ...info.conceptos.filter((c) => grupos.fila[c]).map((c) => ({ clave: c, titulo: c, concepto: true })),
     ];
 
@@ -319,7 +319,7 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
         <LeyendaComparado conBarra>
           <span>
             · Solo semanas con la carga cerrada; las demás salen como «pendiente».
-            {alcance ? " Solo los proyectos de los que eres responsable." : ""}
+            {alcance ? " Solo los proyectos que coordinas." : ""}
           </span>
         </LeyendaComparado>
       </div>

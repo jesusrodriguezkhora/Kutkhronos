@@ -9,8 +9,9 @@ from frappe.utils import cint, flt, getdate, nowdate
 from prototipo import vacaciones
 from prototipo.api.panel import repartir_por_anio
 from prototipo.planificacion.semanas import horas_maximas, indices_laborables, lunes_de, plantilla
-from prototipo.prototipo.doctype.factura.factura import ESTADOS_FACTURACION_REAL
+from prototipo.prototipo.doctype.factura.factura import facturacion_real
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import CONCEPTO_PROYECTO
+from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_GANADOS, proyectos_de_coordinador
 from prototipo.roles import ROL_COORDINADOR, ROL_EMPLEADO, exigir_rol
 
 ESTADO_ACEPTADO = "Aceptado"
@@ -21,6 +22,7 @@ TIPO_ACUERDO_MARCO = "Acuerdo marco"
 # Campos de cada proyecto que recibe el dashboard de coordinación (tarjetas y su detalle)
 CAMPOS_PROYECTO = [
 	"name",
+	"nombre",
 	"descripcion",
 	"estado",
 	"tipo",
@@ -38,19 +40,13 @@ TODOS = "todos"
 
 
 def facturacion_real_por_anio(proyectos):
-	"""{proyecto: {año: base}} de las facturas reales (ESTADOS_FACTURACION_REAL) de unos proyectos,
-	según su fecha de emisión. Una sola consulta para las tarjetas y los KPIs."""
+	"""{proyecto: {año: base}} de las facturas reales de unos proyectos, según su fecha de emisión (mismo
+	cálculo que el Plan de facturación: factura.facturacion_real)."""
 	resultado = {}
-	if not proyectos:
-		return resultado
-	for proyecto, anio, base in frappe.db.sql(
-		"""select proyecto, year(fecha_emision), sum(base)
-		from `tabFactura`
-		where proyecto in %(proyectos)s and estado in %(estados)s and fecha_emision is not null
-		group by proyecto, year(fecha_emision)""",
-		{"proyectos": tuple(proyectos), "estados": ESTADOS_FACTURACION_REAL},
-	):
-		resultado.setdefault(proyecto, {})[cint(anio)] = flt(base)
+	for proyecto, meses in facturacion_real(proyectos).items():
+		por_anio = resultado.setdefault(proyecto, {})
+		for (anio, _), valores in meses.items():
+			por_anio[anio] = por_anio.get(anio, 0) + valores["importe"]
 	return resultado
 
 
@@ -81,7 +77,7 @@ def kpis_coordinacion(proyectos, facturacion, anio=None):
 	def del_anio(por_anio):
 		return por_anio.get(anio, 0) if anio is not None else sum(por_anio.values())
 
-	aceptados = [p for p in proyectos if p.estado == ESTADO_ACEPTADO]
+	aceptados = [p for p in proyectos if p.estado in ESTADOS_GANADOS]
 	return {
 		"aceptados": sum(1 for p in aceptados if es_del_anio(p)),
 		"facturacion_prevista": flt(
@@ -111,7 +107,7 @@ def obtener_dashboard_coordinacion():
 
 	proyectos = frappe.get_list(
 		"Proyecto",
-		filters={"responsable": frappe.session.user},
+		filters={"name": ["in", proyectos_de_coordinador(frappe.session.user) or [""]]},
 		fields=CAMPOS_PROYECTO,
 		order_by="creation desc",
 		limit_page_length=0,
@@ -195,7 +191,7 @@ def obtener_dashboard_general():
 	proyectos = frappe.get_all(
 		"Proyecto",
 		filters={"name": ["in", trabajados or [""]]},
-		fields=["name", "descripcion", "fecha_inicio", "fecha_fin"],
+		fields=["name", "nombre", "descripcion", "estado", "fecha_inicio", "fecha_fin"],
 	)
 	# Primero los que empezaron más tarde; los que no tienen fecha de inicio, al final
 	proyectos.sort(key=lambda p: (p.fecha_inicio is not None, p.fecha_inicio or "", p.name), reverse=True)

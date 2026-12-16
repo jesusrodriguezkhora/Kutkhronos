@@ -3,14 +3,12 @@ import {
   DIAS_JORNADA,
   HORAS_HABITUALES,
   POSICIONES,
-  SEMANAS_ANIO,
-  calcularCosteHora,
   clases,
   errorJornada,
   repartoPorDefecto,
   sumarJornada,
 } from "./formulario";
-import { formatearCosteHora, formatearNumero } from "../lib/formato";
+import { formatearNumero } from "../lib/formato";
 
 // Campos compartidos por los formularios de alta y edición de empleados
 
@@ -87,12 +85,10 @@ export function Copiable({ etiqueta, valor }) {
   );
 }
 
-// Posición, salario y horas, con el coste por hora calculado al momento.
+// Posición, salario, horas y vacaciones. El coste por hora ya no es de cada persona: depende de su posición
+// y del año (Recursos › Empleados › Coste hora).
 // Solo se muestra a los roles que ven los datos laborales (mi_perfil.ve_datos_laborales).
 export function CamposLaborales({ datos, onCambiar }) {
-  const coste = calcularCosteHora(datos.salario_anual, datos.horas_semanales);
-  const horasAnio = Number(datos.horas_semanales) * SEMANAS_ANIO;
-
   return (
     <>
       <div className="border-t border-salvia-900/10 pt-4 sm:col-span-2">
@@ -174,21 +170,10 @@ export function CamposLaborales({ datos, onCambiar }) {
         pasa a acumulados en 2027.
       </p>
 
-      <div className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm sm:col-span-2">
-        <span className="font-semibold">Coste por hora: </span>
-        {coste === null ? (
-          <span className="text-salvia-950/50">indica el salario y las horas semanales</span>
-        ) : (
-          <>
-            {formatearCosteHora(coste)}
-            <span className="text-salvia-950/50">
-              {" "}
-              ({formatearNumero(horasAnio)} horas al año: {SEMANAS_ANIO} semanas ×{" "}
-              {formatearNumero(datos.horas_semanales)} h)
-            </span>
-          </>
-        )}
-      </div>
+      <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-xs text-salvia-950/70 sm:col-span-2">
+        El coste por hora de sus horas depende de su <span className="font-semibold">posición</span> y del año: se
+        configura en la pestaña <span className="font-semibold">Coste hora</span>.
+      </p>
     </>
   );
 }

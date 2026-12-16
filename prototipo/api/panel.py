@@ -3,17 +3,17 @@ from frappe.utils import cint, flt, getdate, nowdate
 
 from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_DIRECCION, exigir_rol, tiene_rol
 
-# Cartera viva: proyectos aceptados
+# Cartera viva: proyectos aceptados (los cerrados ya no están vivos)
 ESTADOS_VIVOS = ("Aceptado",)
-# Lo conseguido en un año: lo aceptado
-ESTADOS_GANADOS = ("Aceptado",)
+# Lo conseguido en un año: lo aceptado, siga abierto o ya esté cerrado
+ESTADOS_GANADOS = ("Aceptado", "Cerrado")
 
-# Columnas del pipeline, en orden
+# Columnas del pipeline, en orden. Los cerrados cuentan en la de aceptados (se ganaron).
 PIPELINE = ("Aceptado", "Propuesta", "Oportunidad", "Rechazado")
-COLUMNA_DE_ESTADO = {"Aceptado": "Aceptado"}
+COLUMNA_DE_ESTADO = {"Aceptado": "Aceptado", "Cerrado": "Aceptado"}
 
 # Tipos del reparto por tipo, siempre en este orden (aunque no tengan importe)
-TIPOS = ("Subvención", "Acuerdo marco", "Licitación", "Contrato menor")
+TIPOS = ("Subvención", "Acuerdo marco", "Licitación", "Contrato menor", "Contrato privado")
 
 CAMPOS = ["name", "cliente", "tipo", "estado", "importe", "fecha_alta"]
 

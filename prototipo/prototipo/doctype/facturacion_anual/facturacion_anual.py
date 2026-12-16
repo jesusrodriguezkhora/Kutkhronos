@@ -2,10 +2,21 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, nowdate
 
-ESTADO_FACTURABLE = "Aceptado"
+from prototipo.roles import ROLES_CEO_ADMINISTRACION, tiene_rol
+
+# Proyectos con plan de facturación: los aceptados y los cerrados (se puede cerrar un proyecto con la
+# facturación pendiente)
+ESTADOS_FACTURABLES = ("Aceptado", "Cerrado")
 # Los acuerdos marco no se facturan: se facturan sus contratos basados
 TIPO_NO_FACTURABLE = "Acuerdo marco"
 MESES = range(1, 13)
+# Solo CEO y Administración marcan o desmarcan «Factura emitida». Coordinación edita los importes y ve la
+# marca en solo lectura.
+ROLES_MARCAN_EMITIDA = ROLES_CEO_ADMINISTRACION
+
+
+def marca_emitidas():
+	return tiene_rol(*ROLES_MARCAN_EMITIDA)
 
 
 def anio_editable(anio, hoy=None):
@@ -28,6 +39,7 @@ class FacturacionAnual(Document):
 		self.validar_proyecto()
 		self.normalizar_meses()
 		self.validar_anio()
+		self.validar_permiso_emitidas()
 		self.validar_emitidas()
 
 	def validar_proyecto(self):
@@ -40,11 +52,11 @@ class FacturacionAnual(Document):
 			frappe.throw(f"El proyecto {self.proyecto} no existe.")
 		if proyecto.tipo == TIPO_NO_FACTURABLE:
 			frappe.throw(f"{self.proyecto} es un acuerdo marco: se facturan sus contratos basados.")
-		if proyecto.estado != ESTADO_FACTURABLE:
-			frappe.throw(f"El proyecto {self.proyecto} no está aceptado.")
+		if proyecto.estado not in ESTADOS_FACTURABLES:
+			frappe.throw(f"El proyecto {self.proyecto} no está aceptado ni cerrado.")
 
 	def normalizar_meses(self):
-		"""Un mes como mucho una vez, entre 1 y 12; fuera los meses sin importe ni marca; en orden."""
+		"""Un mes como mucho una vez, entre 1 y 12; fuera los meses automáticos sin importe; en orden."""
 		vistos = set()
 		filas = []
 		for m in self.meses:
@@ -55,7 +67,10 @@ class FacturacionAnual(Document):
 				frappe.throw(f"El mes {mes} está repetido en {self.proyecto} ({self.anio}).")
 			vistos.add(mes)
 			m.importe = flt(m.importe, 2)
-			if m.importe or cint(m.emitida):
+			m.automatico = 0 if cint(m.emitida) else cint(m.automatico)
+			# Un 0 puesto a mano se guarda (ese mes no se quiere facturar: el autorrellenado no lo toca); un
+			# 0 automático es un mes vacío
+			if m.importe or cint(m.emitida) or not m.automatico:
 				filas.append(m)
 		self.set("meses", sorted(filas, key=lambda m: cint(m.mes)))
 		for i, m in enumerate(self.meses, start=1):
@@ -71,13 +86,26 @@ class FacturacionAnual(Document):
 		if antes == ahora:
 			return
 		if not anio_editable(self.anio):
-			frappe.throw(f"El histórico de {self.anio} está cerrado: no se puede modificar.")
+			frappe.throw(f"El plan de facturación de {self.anio} está cerrado: no se puede modificar.")
 		for mes, (importe, emitida) in ahora.items():
 			importe_antes, emitida_antes = antes.get(mes, (0, 0))
 			if emitida and emitida_antes and importe != importe_antes:
 				frappe.throw(
 					f"{self.proyecto}, mes {mes}: la factura ya está marcada como emitida. Desmárcala para "
 					"cambiar el importe."
+				)
+
+	def validar_permiso_emitidas(self):
+		"""Marcar o desmarcar «Factura emitida» es cosa de CEO y Administración."""
+		if frappe.flags.in_patch or marca_emitidas():
+			return
+		antes = {mes: emitida for mes, (_, emitida) in meses_de(self.get_doc_before_save()).items()}
+		ahora = {mes: emitida for mes, (_, emitida) in meses_de(self).items()}
+		for mes in MESES:
+			if antes.get(mes, 0) != ahora.get(mes, 0):
+				frappe.throw(
+					f"{self.proyecto}, mes {mes}: solo CEO y Administración pueden marcar o desmarcar «Factura emitida».",
+					frappe.PermissionError,
 				)
 
 	def validar_emitidas(self):

@@ -103,7 +103,7 @@ export function LeyendaComparado({ children, conBarra = false }) {
   );
 }
 
-// Selector "Mis proyectos / Todos" (lo cargado de los proyectos de los que se es responsable, o de todos)
+// Selector "Mis proyectos / Todos" (lo cargado de los proyectos que se coordinan, o de todos)
 export function SelectorAlcance({ soloMios, onCambiar }) {
   const opcion = (valor, texto) => (
     <button

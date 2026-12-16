@@ -7,7 +7,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_NETO_OBJETIVO,
 	PORCENTAJE_INDIRECTOS,
 	POSICIONES,
-	coste_hora_medio,
+	coste_hora_actual,
 )
 from prototipo.roles import ROLES_GESTION, exigir_rol
 
@@ -37,7 +37,7 @@ def obtener_propuesta(proyecto):
 
 	respuesta = {
 		"posiciones": POSICIONES,
-		"coste_hora_actual": {p: flt(c, 2) for p, c in coste_hora_medio().items()},
+		"coste_hora_actual": coste_hora_actual(),
 		"porcentaje_indirectos": PORCENTAJE_INDIRECTOS,
 		"margen_bruto_objetivo": MARGEN_BRUTO_OBJETIVO,
 		"margen_neto_objetivo": MARGEN_NETO_OBJETIVO,

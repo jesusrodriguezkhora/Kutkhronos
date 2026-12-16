@@ -1,7 +1,19 @@
 import frappe
 from frappe.utils import flt
 
-from prototipo.prototipo.doctype.propuesta.propuesta import coste_hora_medio
+
+def coste_hora_medio():
+	"""{posición: coste/hora medio} de los empleados activos, como se calculaba cuando se escribió este
+	parche (el coste por hora individual de Datos Laborales ya no está en el DocType, pero la columna sigue
+	en la base de datos)."""
+	por_posicion = {}
+	for posicion, coste in frappe.db.sql(
+		"""select d.posicion, d.coste_hora from `tabDatos Laborales` d join `tabUser` u on u.name = d.usuario
+		where u.enabled = 1 and d.coste_hora > 0
+		and d.posicion in ('Coordinador', 'Consultor Senior', 'Consultor', 'Prácticas', 'Beca')"""
+	):
+		por_posicion.setdefault(posicion, []).append(flt(coste))
+	return {p: sum(c) / len(c) for p, c in por_posicion.items()}
 
 
 def execute():

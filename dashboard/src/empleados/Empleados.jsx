@@ -9,8 +9,43 @@ import { ANCHO_MINIMO, ANCHO_MINIMO_LABORAL, GRID, GRID_LABORAL } from "./tabla"
 import { ESTILOS } from "../lib/estilos";
 import { normalizar } from "../lib/texto";
 import { mensajeDeError } from "../lib/errores";
+import CosteHora from "./CosteHora";
+
+// Pestañas de Recursos › Empleados. Coste hora: el coste por hora de cada posición y año (solo CEO y
+// Administración, como toda la página).
+const PESTANAS = [
+  { clave: "empleados", etiqueta: "Empleados" },
+  { clave: "coste", etiqueta: "Coste hora" },
+];
 
 export default function Empleados() {
+  const [pestana, setPestana] = useState("empleados");
+  return (
+    <section>
+      <div role="tablist" className="mb-6 flex gap-6 border-b border-salvia-900/10">
+        {PESTANAS.map(({ clave, etiqueta }) => (
+          <button
+            key={clave}
+            type="button"
+            role="tab"
+            aria-selected={pestana === clave}
+            onClick={() => setPestana(clave)}
+            className={`-mb-px border-b-2 pb-2 text-sm font-semibold uppercase tracking-wider transition-colors ${
+              pestana === clave
+                ? "border-salvia-900 text-salvia-950"
+                : "border-transparent text-salvia-950/50 hover:text-salvia-950"
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+      {pestana === "empleados" ? <ListaEmpleados /> : <CosteHora />}
+    </section>
+  );
+}
+
+function ListaEmpleados() {
   const { data, error, isLoading, mutate } = useFrappeGetCall(
     "prototipo.api.empleados.listar_empleados"
   );
@@ -86,7 +121,6 @@ export default function Empleados() {
             {veLaborales && (
               <>
                 <span>Posición</span>
-                <span>€/h</span>
               </>
             )}
             <span>Estado</span>

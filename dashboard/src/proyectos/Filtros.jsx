@@ -6,7 +6,7 @@ import CampoImporte from "../componentes/CampoImporte";
 
 const clases = ESTILOS.oscuro;
 
-// Valor del filtro para los proyectos sin responsable (mismo que SIN_RESPONSABLE en api/proyectos.py)
+// Valor del filtro para los proyectos sin coordinador (mismo que SIN_RESPONSABLE en api/proyectos.py)
 export const SIN_RESPONSABLE = "__sin_responsable__";
 
 // opciones: lista de textos, o de { valor, etiqueta } cuando lo que se envía no es lo que se ve
@@ -33,7 +33,7 @@ export default function Filtros({ filtros, onCambiar, onLimpiar }) {
   // Posibles responsables (coordinadores y CEO activos): la misma lista que el formulario del proyecto
   const { data } = useFrappeGetCall("prototipo.api.responsables.listar_responsables");
   const responsables = [
-    { valor: SIN_RESPONSABLE, etiqueta: "Sin responsable" },
+    { valor: SIN_RESPONSABLE, etiqueta: "Sin coordinador" },
     ...(data?.message ?? []).map((u) => ({ valor: u.name, etiqueta: u.full_name || u.name })),
   ];
 
@@ -48,7 +48,7 @@ export default function Filtros({ filtros, onCambiar, onLimpiar }) {
         <Selector etiqueta="Tipo" valor={filtros.tipo} opciones={TIPOS} onChange={(v) => onCambiar("tipo", v)} />
         <Selector etiqueta="Estado" valor={filtros.estado} opciones={ESTADOS} onChange={(v) => onCambiar("estado", v)} />
         <Selector
-          etiqueta="Responsable"
+          etiqueta="Coordinador"
           valor={filtros.responsable}
           opciones={responsables}
           onChange={(v) => onCambiar("responsable", v)}

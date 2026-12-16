@@ -1,6 +1,7 @@
 // Botones de las filas de las tablas, como iconos para que ocupen poco: Ver (ojo, opcional),
 // Editar (lápiz sobre hoja) y Eliminar (papelera), todos de Heroicons 20 solid como el resto de
-// iconos de la app. El texto va en el title (tooltip) y en aria-label.
+// iconos de la app. El texto va en el title (tooltip) y en aria-label. Sin onEditar u onEliminar, ese
+// botón no sale (p. ej., en un proyecto cerrado).
 export default function BotonesAccion({ onVer, onEditar, onEliminar }) {
   return (
     <div className="flex justify-end gap-1">
@@ -22,6 +23,7 @@ export default function BotonesAccion({ onVer, onEditar, onEliminar }) {
           </svg>
         </button>
       )}
+      {onEditar && (
       <button
         type="button"
         onClick={onEditar}
@@ -34,6 +36,8 @@ export default function BotonesAccion({ onVer, onEditar, onEliminar }) {
           <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
         </svg>
       </button>
+      )}
+      {onEliminar && (
       <button
         type="button"
         onClick={onEliminar}
@@ -49,6 +53,7 @@ export default function BotonesAccion({ onVer, onEditar, onEliminar }) {
           />
         </svg>
       </button>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ from prototipo.planificacion.semanas import (
 	jornada_del_dia,
 	plantilla,
 )
+from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
 
 CONCEPTO_PROYECTO = "Proyecto"
@@ -84,6 +85,7 @@ class PlanificacionSemana(Document):
 		# las celdas de alguien que haya dejado la empresa o de un proyecto que se haya cerrado
 		cambiadas = {k for k in set(antes) | set(ahora) if antes.get(k) != ahora.get(k)}
 
+		self.validar_proyectos_cerrados(cambiadas)
 		self.validar_proyectos_nuevos()
 		self.validar_vacaciones(cambiadas, ahora, desde_solicitud)
 		if not desde_solicitud:
@@ -166,6 +168,18 @@ class PlanificacionSemana(Document):
 		)
 
 	# --- Fase 2: reglas ---
+
+	def validar_proyectos_cerrados(self, cambiadas):
+		"""Un proyecto cerrado no admite horas planificadas nuevas ni cambios en las que tiene."""
+		if frappe.flags.in_patch:
+			return
+		cerrados = sorted(proyectos_cerrados({p for c, p, _, _ in cambiadas if c == CONCEPTO_PROYECTO}))
+		if cerrados:
+			frappe.throw(
+				f"{'El proyecto' if len(cerrados) == 1 else 'Los proyectos'} {', '.join(cerrados)} "
+				f"{'está cerrado' if len(cerrados) == 1 else 'están cerrados'}: no se pueden planificar "
+				"horas ni cambiar las que ya tiene."
+			)
 
 	def validar_proyectos_nuevos(self):
 		"""Las filas de proyecto que se añaden: proyectos aceptados, nunca acuerdos marco."""

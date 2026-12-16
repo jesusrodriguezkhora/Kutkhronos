@@ -134,7 +134,8 @@ function Margen({ titulo, importe, pct, objetivo, hayHonorarios }) {
 
 // Pestaña Propuesta de la ficha del proyecto (fee estimate).
 // Los cálculos de aquí son solo para verlos en vivo: al guardar, los rehace el servidor.
-export default function Propuesta({ proyecto, onCambiosPendientes }) {
+// soloLectura: proyecto cerrado (se consulta, no se cambia; el servidor tampoco lo permite)
+export default function Propuesta({ proyecto, soloLectura = false, onCambiosPendientes }) {
   const { data, error: errorCarga, isLoading, mutate } = useFrappeGetCall(
     "prototipo.api.propuestas.obtener_propuesta",
     { proyecto }
@@ -209,7 +210,12 @@ export default function Propuesta({ proyecto, onCambiosPendientes }) {
 
   return (
     <>
-      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+      <fieldset disabled={soloLectura} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+        {soloLectura && (
+          <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-xs text-salvia-950/70 ring-1 ring-salvia-900/10">
+            🔒 Proyecto cerrado: el fee estimate se puede consultar, pero no modificar.
+          </p>
+        )}
         <CampoImporte
           etiqueta="Honorarios (sin IVA)"
           valor={valores.honorarios}
@@ -291,11 +297,11 @@ export default function Propuesta({ proyecto, onCambiosPendientes }) {
             {error}
           </p>
         )}
-      </div>
+      </fieldset>
 
       <div className="flex items-center justify-between gap-3 border-t border-salvia-900/10 px-6 py-4">
         <p className="text-xs text-salvia-950/50">{textoUltimaEdicion(propuesta)}</p>
-        <div className="flex shrink-0 gap-3">
+        <div className={`flex shrink-0 gap-3 ${soloLectura ? "hidden" : ""}`}>
           {hayCambios && (
             <button
               type="button"

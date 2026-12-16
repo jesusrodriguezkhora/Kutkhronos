@@ -1,8 +1,17 @@
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_COMPUTABLES
-from prototipo.roles import ROLES_GESTION, exigir_rol
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	ESTADO_ACEPTADO,
+	ESTADO_CERRADO,
+	ESTADOS_COMPUTABLES,
+	cambiar_tipo,
+	comprobar_cambio_tipo,
+	proximo_codigo,
+	proyectos_de_coordinador,
+	serie_de,
+)
+from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_GESTION, exigir_rol
 
 CAMPOS = [
 	"name",
@@ -15,8 +24,10 @@ CAMPOS = [
 	"importe_consumido",
 	"importe_disponible",
 	"acuerdo_marco",
+	"nombre",
 	"descripcion",
 	"comentarios",
+	"codigos_anteriores",
 	"fecha_inicio",
 	"fecha_fin",
 	"responsable",
@@ -47,23 +58,39 @@ def construir_condiciones(filtros, por_anio=False):
 		condiciones.append(["importe", ">=", flt(filtros["importe_min"])])
 	if not por_anio and filtros.get("importe_max") not in (None, ""):
 		condiciones.append(["importe", "<=", flt(filtros["importe_max"])])
+	# Coordinador: el proyecto cumple si es uno de sus coordinadores (un proyecto puede tener varios)
 	responsable = filtros.get("responsable")
 	if responsable == SIN_RESPONSABLE:
-		condiciones.append(["responsable", "is", "not set"])
+		condiciones.append(["name", "not in", proyectos_con_coordinador() or [""]])
 	elif responsable:
-		condiciones.append(["responsable", "=", responsable])
+		condiciones.append(["name", "in", proyectos_de_coordinador(responsable) or [""]])
 	return condiciones
 
 
+def proyectos_con_coordinador():
+	return frappe.get_all(
+		"Coordinador Proyecto",
+		filters={"parenttype": "Proyecto", "parentfield": "coordinadores"},
+		pluck="parent",
+		distinct=True,
+	)
+
+
 def condiciones_busqueda(filtros):
-	"""Búsqueda de texto libre: el proyecto cumple si el texto aparece en la descripción, el código
-	o el cliente. Son condiciones "o" (or_filters). La comparación de la base de datos ya ignora
+	"""Búsqueda de texto libre: el proyecto cumple si el texto aparece en el nombre, la descripción, el
+	código (también uno anterior a un cambio de tipo) o el cliente. Son condiciones "o" (or_filters). La comparación de la base de datos ya ignora
 	mayúsculas y tildes."""
 	texto = (filtros.get("busqueda") or "").strip()
 	if not texto:
 		return None
 	patron = f"%{texto}%"
-	return [["descripcion", "like", patron], ["name", "like", patron], ["cliente", "like", patron]]
+	return [
+		["nombre", "like", patron],
+		["descripcion", "like", patron],
+		["name", "like", patron],
+		["codigos_anteriores", "like", patron],
+		["cliente", "like", patron],
+	]
 
 
 def listar(condiciones, o_condiciones=None, order_by="creation desc"):
@@ -76,16 +103,37 @@ def listar(condiciones, o_condiciones=None, order_by="creation desc"):
 		limit_page_length=0,
 	)
 
+def coordinadores_por_proyecto(nombres):
+	"""{proyecto: [usuario, …]} (en orden) de los proyectos dados, en una sola consulta."""
+	por_proyecto = {}
+	if not nombres:
+		return por_proyecto
+	for f in frappe.get_all(
+		"Coordinador Proyecto",
+		filters={"parenttype": "Proyecto", "parentfield": "coordinadores", "parent": ["in", list(nombres)]},
+		fields=["parent", "usuario"],
+		order_by="idx asc",
+	):
+		por_proyecto.setdefault(f.parent, []).append(f.usuario)
+	return por_proyecto
+
+
+def nombres_de_usuarios(usuarios):
+	usuarios = list({u for u in usuarios if u})
+	if not usuarios:
+		return {}
+	return dict(frappe.get_all("User", filters={"name": ["in", usuarios]}, fields=["name", "full_name"], as_list=True))
+
+
 def anadir_nombre_responsable(proyectos):
-	"""Añade responsable_nombre (nombre completo del usuario) para que la SPA no muestre el email."""
-	usuarios = list({p.responsable for p in proyectos if p.responsable})
-	nombres = {}
-	if usuarios:
-		nombres = dict(
-			frappe.get_all("User", filters={"name": ["in", usuarios]}, fields=["name", "full_name"], as_list=True)
-		)
+	"""Añade a cada proyecto sus coordinadores ([{usuario, nombre}], en orden) y, para lo que aún lo use,
+	responsable_nombre (todos los nombres separados por comas), para que la SPA no muestre emails."""
+	por_proyecto = coordinadores_por_proyecto([p.name for p in proyectos])
+	nombres = nombres_de_usuarios([u for lista in por_proyecto.values() for u in lista])
 	for p in proyectos:
-		p["responsable_nombre"] = nombres.get(p.responsable)
+		lista = por_proyecto.get(p.name, [])
+		p["coordinadores"] = [{"usuario": u, "nombre": nombres.get(u) or u} for u in lista]
+		p["responsable_nombre"] = ", ".join(c["nombre"] for c in p["coordinadores"]) or None
 
 def anadir_importes_anuales(proyectos):
 	"""Añade importes_anuales ([{anio, importe}], por año) a cada proyecto, en una sola consulta."""
@@ -225,4 +273,50 @@ def eliminar_proyecto(proyecto, confirmacion=None):
 			f"{'contrato basado' if basados == 1 else 'contratos basados'}. Elimínalos antes."
 		)
 
+	if frappe.db.get_value("Proyecto", proyecto, "estado") == ESTADO_CERRADO:
+		frappe.throw("El proyecto está cerrado: no se puede eliminar.")
+
 	frappe.delete_doc("Proyecto", proyecto)
+
+
+@frappe.whitelist()
+def previsualizar_cambio_tipo(proyecto, tipo):
+	"""Lo que va a pasar al cambiar el tipo: tipos, código actual y código nuevo previsto (sin consumir
+	todavía el contador de la serie). Lanza el error si el cambio no se puede hacer."""
+	exigir_rol(*ROLES_GESTION)
+	doc = frappe.get_doc("Proyecto", proyecto)
+	doc.check_permission("write")
+	prefijo, anio = comprobar_cambio_tipo(doc, tipo)
+	return {
+		"tipo_actual": doc.tipo,
+		"tipo_nuevo": tipo,
+		"codigo_actual": doc.name,
+		"codigo_nuevo": proximo_codigo(prefijo, anio),
+		"serie": serie_de(prefijo, anio),
+		"iva_a_cero": tipo == "Subvención",
+	}
+
+
+@frappe.whitelist(methods=["POST"])
+def cambiar_tipo_proyecto(proyecto, tipo):
+	"""Cambia el tipo del proyecto y su código (ver proyecto.cambiar_tipo). Devuelve el código nuevo."""
+	exigir_rol(*ROLES_GESTION)
+	frappe.get_doc("Proyecto", proyecto).check_permission("write")
+	return {"codigo": cambiar_tipo(proyecto, tipo)}
+
+
+@frappe.whitelist(methods=["POST"])
+def reabrir_proyecto(proyecto, confirmacion=None):
+	"""Vuelve a abrir (a Aceptado) un proyecto cerrado por error. Solo CEO y Administración, y hay que
+	confirmar escribiendo su código."""
+	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	if (confirmacion or "").strip().upper() != (proyecto or "").strip().upper():
+		frappe.throw("Para reabrir el proyecto, escribe su código exactamente.")
+	doc = frappe.get_doc("Proyecto", proyecto)
+	if doc.estado != ESTADO_CERRADO:
+		frappe.throw("El proyecto no está cerrado.")
+	doc.flags.reabriendo = True
+	doc.estado = ESTADO_ACEPTADO
+	doc.save(ignore_permissions=True)
+	doc.add_comment("Info", f"Proyecto reabierto (de Cerrado a Aceptado) por {frappe.session.user}.")
+	return {"estado": doc.estado}

@@ -32,7 +32,7 @@ function filaAnadida(elegido) {
   return {
     clave: elegido.name,
     titulo: elegido.name,
-    subtitulo: [elegido.cliente, elegido.descripcion].filter(Boolean).join(" · "),
+    subtitulo: [elegido.cliente, elegido.nombre || elegido.descripcion].filter(Boolean).join(" · "),
     planificado: 0,
     concepto: CONCEPTO_PROYECTO,
   };
@@ -140,7 +140,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
   // --- Celdas ---
 
   const renderCelda = (fila, dia, horas) =>
-    dia.editable ? (
+    dia.editable && !fila.cerrado ? (
       <CampoHoras
         valor={horas}
         onChange={(h) => cambiarCelda(fila.clave, dia.fecha, h)}

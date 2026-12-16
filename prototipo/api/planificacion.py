@@ -26,6 +26,7 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTOS_SEMANALES,
 	ESTADOS_PLANIFICABLES,
 )
+from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
 from prototipo.roles import (
 	ROL_ADMINISTRACION,
 	ROL_CEO,
@@ -106,7 +107,7 @@ def datos_proyectos(nombres):
 		for p in frappe.get_all(
 			"Proyecto",
 			filters={"name": ["in", nombres]},
-			fields=["name", "descripcion", "cliente", "estado", "tipo"],
+			fields=["name", "nombre", "descripcion", "cliente", "estado", "tipo"],
 		)
 	}
 	return [datos[n] for n in nombres if n in datos]
@@ -283,18 +284,24 @@ def copiar_semana_anterior(lunes):
 
 def consultar_proyectos(texto=None, estados=ESTADOS_PLANIFICABLES):
 	"""Proyectos en alguno de los `estados` (por defecto, los planificables: aceptados), sin acuerdos
-	marco, que coinciden con el texto en código, descripción o cliente. Máximo 20. La usan los
+	marco, que coinciden con el texto en código (también uno anterior), nombre, descripción o cliente. Máximo 20. La usan los
 	buscadores de planificación e imputación."""
 	o_filtros = None
 	texto = (texto or "").strip()
 	if texto:
 		patron = f"%{texto}%"
-		o_filtros = [["name", "like", patron], ["descripcion", "like", patron], ["cliente", "like", patron]]
+		o_filtros = [
+			["name", "like", patron],
+			["codigos_anteriores", "like", patron],
+			["nombre", "like", patron],
+			["descripcion", "like", patron],
+			["cliente", "like", patron],
+		]
 	return frappe.get_all(
 		"Proyecto",
 		filters={**FILTRO_PLANIFICABLES, "estado": ["in", estados]},
 		or_filters=o_filtros,
-		fields=["name", "descripcion", "cliente", "estado"],
+		fields=["name", "nombre", "descripcion", "cliente", "estado"],
 		order_by="name asc",
 		limit_page_length=20,
 	)
@@ -310,10 +317,10 @@ def buscar_proyectos(texto=None):
 def vista_comparativa():
 	"""Qué proyectos ve de entrada quien compara lo cargado con lo planificado:
 	- vista_completa: CEO y Administración empiezan viendo todo
-	- mis_proyectos: los proyectos de los que es responsable (lo que ve de entrada el resto)"""
+	- mis_proyectos: los proyectos de los que es (uno de los) coordinador(es) (lo que ve de entrada el resto)"""
 	return {
 		"vista_completa": tiene_rol(*ROLES_VISTA_COMPLETA),
-		"mis_proyectos": frappe.get_all("Proyecto", filters={"responsable": frappe.session.user}, pluck="name"),
+		"mis_proyectos": proyectos_de_coordinador(frappe.session.user),
 	}
 
 

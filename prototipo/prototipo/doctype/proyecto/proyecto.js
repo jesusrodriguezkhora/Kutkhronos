@@ -1,4 +1,4 @@
-const TIPOS_SUELTOS = ["Licitación", "Contrato menor", "Acuerdo marco", "Subvención"];
+const TIPOS_SUELTOS = ["Licitación", "Contrato menor", "Contrato privado", "Acuerdo marco", "Subvención"];
 
 function aplicarReglas(frm) {
 	// Un proyecto suelto no puede ser contrato basado
@@ -19,8 +19,8 @@ async function heredarDelAcuerdo(frm) {
 
 frappe.ui.form.on("Proyecto", {
 	setup(frm) {
-		// Solo empleados y coordinadores activos (la regla de verdad está en proyecto.py)
-		frm.set_query("responsable", () => ({
+		// Solo coordinadores y CEO activos (la regla de verdad está en proyecto.py)
+		frm.set_query("usuario", "coordinadores", () => ({
 			query: "prototipo.api.responsables.buscar_responsables",
 		}));
 	},

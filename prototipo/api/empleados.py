@@ -36,7 +36,6 @@ CAMPOS_LABORALES = [
 	"salario_anual",
 	"horas_semanales",
 	*CAMPOS_DIAS,
-	"coste_hora",
 	"dias_vacaciones",
 	"dias_acumulados",
 	"vacaciones_2026",

@@ -1,9 +1,11 @@
 import math
+import re
 from datetime import timedelta
 
 import frappe
 from frappe.model.document import Document
 from frappe.model.naming import getseries, make_autoname
+from frappe.model.rename_doc import rename_doc as renombrar
 from frappe.utils import add_months, cint, flt, fmt_money, getdate, nowdate
 
 from prototipo.api.responsables import responsables_posibles
@@ -16,13 +18,29 @@ PREFIJOS = {
 	"Contrato menor": "CM",
 	"Acuerdo marco": "AM",
 	"Subvención": "SUB",
+	"Contrato privado": "CP",
 }
 
-# Estados de un contrato basado que consumen presupuesto del acuerdo marco
-ESTADOS_COMPUTABLES = ("Aceptado",)
+# Un proyecto cerrado ya no admite cambios ni horas (imputadas o planificadas), pero sigue contando en
+# los históricos e indicadores. Solo CEO y Administración lo pueden reabrir (vuelve a Aceptado).
+ESTADO_CERRADO = "Cerrado"
+ESTADO_ACEPTADO = "Aceptado"
+# Estados de un proyecto ganado: los que cuentan en indicadores, gastos, facturación, etc.
+ESTADOS_GANADOS = (ESTADO_ACEPTADO, ESTADO_CERRADO)
 
-# Estados en los que un acuerdo marco admite contratos basados (ya ha sido aceptado)
-ESTADOS_ACUERDO_CON_BASADOS = ESTADOS_COMPUTABLES
+# Estados de un contrato basado que consumen presupuesto del acuerdo marco
+ESTADOS_COMPUTABLES = ESTADOS_GANADOS
+
+# Estados en los que un acuerdo marco admite contratos basados nuevos (ya ha sido aceptado y sigue abierto)
+ESTADOS_ACUERDO_ADMITE_BASADOS = (ESTADO_ACEPTADO,)
+# Estados en los que puede estar un acuerdo marco que tiene contratos basados
+ESTADOS_ACUERDO_CON_BASADOS = ESTADOS_GANADOS
+# Un acuerdo marco solo se cierra cuando todos sus contratos basados están en uno de estos estados
+ESTADOS_BASADO_TERMINADO = (ESTADO_CERRADO, "Rechazado")
+
+# Las subvenciones no llevan IVA
+TIPO_SUBVENCION = "Subvención"
+IVA_SUBVENCION = 0
 
 # Campos que el contrato basado hereda de su acuerdo marco
 CAMPOS_HEREDADOS = ("cliente",)
@@ -37,12 +55,161 @@ IVA_CANARIAS = 0
 # Para pasar a estos estados, los proyectos de estos tipos necesitan un fee estimate (Propuesta)
 # guardado con honorarios
 ESTADOS_CON_FEE = ("Aceptado",)
-TIPOS_CON_FEE = ("Licitación", "Contrato menor", "Contrato basado", "Subvención")
+TIPOS_CON_FEE = ("Licitación", "Contrato menor", "Contrato privado", "Contrato basado", "Subvención")
+
+# El código de un proyecto suelto: PREFIJO-AA-NNN (también los antiguos con el año en cuatro cifras)
+PATRON_CODIGO = re.compile(r"^[A-Z]+-(\d{2}|\d{4})-\d+$")
+
+
+def esta_cerrado(proyecto):
+	"""¿Está cerrado el proyecto? (en la base de datos)"""
+	return bool(proyecto) and frappe.db.get_value("Proyecto", proyecto, "estado") == ESTADO_CERRADO
+
+
+def proyectos_cerrados(proyectos):
+	"""De una lista de códigos, los de proyectos cerrados."""
+	proyectos = [p for p in set(proyectos or []) if p]
+	if not proyectos:
+		return []
+	return frappe.get_all("Proyecto", filters={"name": ["in", proyectos], "estado": ESTADO_CERRADO}, pluck="name")
+
+
+def comprobar_no_cerrado(proyecto, accion="modificar"):
+	"""Error claro si el proyecto está cerrado. accion completa la frase: «no se puede {accion}»."""
+	if esta_cerrado(proyecto):
+		frappe.throw(
+			f"El proyecto {proyecto} está cerrado: no se puede {accion}. "
+			"Si se cerró por error, CEO o Administración pueden reabrirlo desde el Pipeline."
+		)
+
+
+def anio_del_codigo(codigo, por_defecto=None):
+	"""Año (cuatro cifras) que lleva el código de un proyecto suelto: SUB-25-004 -> 2025."""
+	m = PATRON_CODIGO.match(codigo or "")
+	if not m:
+		return por_defecto
+	anio = m.group(1)
+	return int(anio) if len(anio) == 4 else 2000 + int(anio)
+
+
+def serie_de(prefijo, anio):
+	return f"{prefijo}-{str(anio)[2:]}-"
+
+
+def proximo_codigo(prefijo, anio):
+	"""Código que tendría el próximo proyecto de esa serie, SIN consumir el contador (para avisar antes)."""
+	serie = serie_de(prefijo, anio)
+	actual = frappe.db.sql("select current from `tabSeries` where name = %s", serie)
+	if not actual:
+		actual = frappe.db.sql("select current from `tabSeries` where name = %s", f"{prefijo}-{anio}-")
+	numero = cint(actual[0][0]) if actual else 0
+	while True:
+		numero += 1
+		codigo = f"{serie}{numero:03d}"
+		if not frappe.db.exists("Proyecto", codigo):
+			return codigo
+
+
+def nuevo_codigo(prefijo, anio):
+	"""Consume el contador de la serie y devuelve un código libre (salta los que ya existan)."""
+	continuar_serie(serie_de(prefijo, anio), f"{prefijo}-{anio}-")
+	while True:
+		codigo = make_autoname(f"{serie_de(prefijo, anio)}.###")
+		if not frappe.db.exists("Proyecto", codigo):
+			return codigo
+
+
+def comprobar_cambio_tipo(doc, tipo_nuevo):
+	"""Reglas para cambiar el tipo de un proyecto (y con él su código). Devuelve (prefijo, año) de la
+	serie del código nuevo: el año es el del código actual (SUB-25-004 -> LIC-25-0XX)."""
+	if tipo_nuevo not in PREFIJOS:
+		frappe.throw(f"«{tipo_nuevo}» no es un tipo al que se pueda cambiar un proyecto.")
+	if doc.acuerdo_marco or doc.tipo == "Contrato basado":
+		frappe.throw("Un contrato basado no puede cambiar de tipo: su código depende del acuerdo marco.")
+	if doc.tipo == tipo_nuevo:
+		frappe.throw(f"El proyecto ya es de tipo {tipo_nuevo}.")
+	if doc.estado == ESTADO_CERRADO:
+		frappe.throw(f"El proyecto {doc.name} está cerrado: no se puede cambiar su tipo.")
+	if doc.tipo == "Acuerdo marco":
+		basados = frappe.db.count("Proyecto", {"acuerdo_marco": doc.name})
+		if basados:
+			frappe.throw(
+				f"No se puede cambiar el tipo de un acuerdo marco con {basados} "
+				f"{'contrato basado' if basados == 1 else 'contratos basados'}. Elimínalos antes."
+			)
+	anio = anio_del_codigo(doc.name) or getdate(doc.fecha_alta or nowdate()).year
+	return PREFIJOS[tipo_nuevo], anio
+
+
+def cambiar_tipo(proyecto, tipo_nuevo):
+	"""Cambia el tipo de un proyecto y le da el código de la serie del tipo nuevo, sin borrarlo ni crear
+	otro: frappe.rename_doc actualiza todos los Link (horas imputadas y planificadas, facturas, gastos,
+	plan de facturación, contratos, vistas…), los comentarios, el historial y los adjuntos. Además se
+	renombran los documentos que se llaman como el proyecto (fee estimate y plan de facturación de cada
+	año). Todo en una transacción: si algo falla, no queda ningún cambio a medias. Devuelve el código nuevo."""
+	doc = frappe.get_doc("Proyecto", proyecto)
+	tipo_anterior = doc.tipo
+	prefijo, anio = comprobar_cambio_tipo(doc, tipo_nuevo)
+
+	punto = f"cambio_tipo_{frappe.generate_hash(length=8)}"
+	frappe.db.savepoint(punto)
+	try:
+		nuevo = nuevo_codigo(prefijo, anio)
+		renombrar(
+			"Proyecto", proyecto, nuevo, force=True, ignore_permissions=True, show_alert=False, rebuild_search=False
+		)
+		# Documentos cuyo nombre es el código del proyecto
+		if frappe.db.exists("Propuesta", proyecto):
+			renombrar(
+				"Propuesta", proyecto, nuevo, force=True, ignore_permissions=True, show_alert=False, rebuild_search=False
+			)
+		for plan in frappe.get_all("Facturacion Anual", filters={"proyecto": nuevo}, fields=["name", "anio"]):
+			if plan.name == f"{proyecto}-{plan.anio}":
+				renombrar(
+					"Facturacion Anual", plan.name, f"{nuevo}-{plan.anio}",
+					force=True, ignore_permissions=True, show_alert=False, rebuild_search=False,
+				)
+
+		doc = frappe.get_doc("Proyecto", nuevo)
+		doc.flags.cambiando_tipo = True
+		doc.tipo = tipo_nuevo
+		anteriores = [c for c in (doc.codigos_anteriores or "").split("\n") if c.strip()]
+		doc.codigos_anteriores = "\n".join([*anteriores, proyecto])
+		doc.save(ignore_permissions=True)
+		doc.add_comment(
+			"Info",
+			f"Cambio de tipo: {tipo_anterior} → {tipo_nuevo}. El código {proyecto} pasa a ser {nuevo} "
+			f"(el código {proyecto} deja de estar vigente).",
+		)
+	except Exception:
+		frappe.db.rollback(save_point=punto)
+		raise
+	return nuevo
 
 
 def tiene_fee(proyecto):
 	"""¿Tiene el proyecto un fee estimate guardado con honorarios? (la Propuesta se llama como el proyecto)"""
 	return flt(frappe.db.get_value("Propuesta", proyecto, "honorarios")) > 0
+
+
+def coordinadores_de(proyecto):
+	"""Usuarios coordinadores de un proyecto, en orden."""
+	return frappe.get_all(
+		"Coordinador Proyecto",
+		filters={"parent": proyecto, "parenttype": "Proyecto", "parentfield": "coordinadores"},
+		pluck="usuario",
+		order_by="idx asc",
+	)
+
+
+def proyectos_de_coordinador(usuario):
+	"""Códigos de los proyectos en los que el usuario es (uno de los) coordinador(es)."""
+	return frappe.get_all(
+		"Coordinador Proyecto",
+		filters={"usuario": usuario, "parenttype": "Proyecto", "parentfield": "coordinadores"},
+		pluck="parent",
+		distinct=True,
+	)
 
 
 def calcular_consumido(acuerdo, excluir=None):
@@ -129,15 +296,15 @@ class Proyecto(Document):
 			fecha_codigo = self.fecha_alta
 			if frappe.flags.importando_proyectos and self.fecha_inicio:
 				fecha_codigo = self.fecha_inicio
-			anio = str(getdate(fecha_codigo or nowdate()).year)
+			anio = getdate(fecha_codigo or nowdate()).year
 			# La serie sigue la numeración que ya tuviera ese año con el formato anterior
 			# de cuatro cifras (CON-2026-001)
-			continuar_serie(f"{prefijo}-{anio[2:]}-", f"{prefijo}-{anio}-")
-			self.name = make_autoname(f"{prefijo}-{anio[2:]}-.###")
+			self.name = nuevo_codigo(prefijo, anio)
 		else:
 			frappe.throw("Un contrato basado solo puede crearse desde un acuerdo marco.")
 
 	def validate(self):
+		self.validar_cerrado()
 		self.normalizar()
 		self.fijar_iva()
 		self.validar_obligatorios()
@@ -145,14 +312,32 @@ class Proyecto(Document):
 		self.calcular_duracion()
 		self.validar_fechas()
 		self.validar_importes_anuales()
-		self.validar_responsable()
+		self.validar_coordinadores()
 		self.validar_fee_estimate()
 		self.validar_motivo_rechazo()
+		self.validar_cierre()
 
 		if self.tipo == "Acuerdo marco":
 			self.validar_acuerdo_marco()
 		if self.acuerdo_marco:
 			self.validar_contrato_basado()
+
+	# --- Fase 0: un proyecto cerrado no se toca ---
+
+	def validar_cerrado(self):
+		"""Un proyecto cerrado no admite cambios. La única salida es reabrirlo (vuelve a Aceptado), que
+		solo hace prototipo.api.proyectos.reabrir_proyecto (CEO y Administración)."""
+		if self.is_new() or frappe.flags.in_patch:
+			return
+		antes = self.get_doc_before_save()
+		if not antes or antes.estado != ESTADO_CERRADO:
+			return
+		if self.flags.reabriendo and self.estado == ESTADO_ACEPTADO:
+			return
+		frappe.throw(
+			f"El proyecto {self.name} está cerrado: no se puede modificar. "
+			"Si se cerró por error, CEO o Administración pueden reabrirlo."
+		)
 
 	# --- Fase 1: fijar los valores que se deducen de otros ---
 
@@ -170,6 +355,8 @@ class Proyecto(Document):
 		elif self.tipo == "Contrato basado":
 			frappe.throw("Un contrato basado solo puede crearse desde un acuerdo marco.")
 
+		self.nombre = " ".join((self.nombre or "").split()) or None
+
 		if self.tipo != "Subvención":
 			for campo in CAMPOS_SUBVENCION:
 				self.set(campo, None)
@@ -180,9 +367,18 @@ class Proyecto(Document):
 			self.importe_disponible = 0
 
 	def fijar_iva(self):
-		"""IVA de partida al crear el proyecto, y otra vez si se marca o desmarca Canarias. Después se puede
-		cambiar a mano desde el Histórico."""
-		if self.is_new() or self.has_value_changed("canarias"):
+		"""Las subvenciones van siempre sin IVA (0 %), también si un proyecto pasa a ser subvención. El resto
+		parte del 21 % (0 % en Canarias) al crearse, al marcar o desmarcar Canarias y al dejar de ser
+		subvención; después se puede cambiar a mano desde el Plan de facturación."""
+		if self.tipo == TIPO_SUBVENCION:
+			self.iva_porcentaje = IVA_SUBVENCION
+			return
+		deja_de_ser_subvencion = (
+			not self.is_new()
+			and self.has_value_changed("tipo")
+			and self.get_doc_before_save().tipo == TIPO_SUBVENCION
+		)
+		if self.is_new() or self.has_value_changed("canarias") or deja_de_ser_subvencion:
 			self.iva_porcentaje = IVA_CANARIAS if cint(self.canarias) else IVA_POR_DEFECTO
 
 	def calcular_duracion(self):
@@ -205,12 +401,14 @@ class Proyecto(Document):
 	# --- Fase 2: comprobar las reglas que dependen del usuario ---
 
 	def validar_obligatorios(self):
-		"""Tipo, cliente, estado, importe (0 vale) y descripción, al crear y al editar. La importación del
+		"""Nombre, tipo, cliente, estado e importe (0 vale), al crear y al editar. La importación del
 		Excel no lo comprueba: las filas incompletas entran igual y se completan a mano después."""
 		if frappe.flags.importando_proyectos or frappe.flags.in_patch:
 			return
 
 		faltan = []
+		if not self.nombre:
+			faltan.append("el nombre")
 		if not self.tipo:
 			faltan.append("el tipo")
 		if not self.cliente:
@@ -222,20 +420,23 @@ class Proyecto(Document):
 			faltan.append("el estado")
 		if self.importe is None:
 			faltan.append("el importe")
-		if not (self.descripcion or "").strip():
-			faltan.append("la descripción")
 
 		if faltan:
 			lista = faltan[0] if len(faltan) == 1 else f"{', '.join(faltan[:-1])} y {faltan[-1]}"
 			frappe.throw(f"Para guardar el proyecto falta {lista}.")
 
 	def validar_cambio_tipo(self):
-		"""El tipo de un proyecto suelto se puede cambiar (p. ej., de licitación a contrato menor). El
-		código no cambia: conserva el prefijo con el que se creó. Un contrato basado no cambia de tipo
-		(lo fija normalizar) y un acuerdo marco con contratos basados tampoco puede dejar de serlo."""
+		"""El tipo de un proyecto suelto se cambia solo con cambiar_tipo (prototipo.proyectos_tipo), que le
+		da el código de la serie del tipo nuevo. Un contrato basado no cambia de tipo (lo fija normalizar)
+		y un acuerdo marco con contratos basados tampoco puede dejar de serlo."""
 		if self.is_new() or not self.has_value_changed("tipo"):
 			return
 		anterior = self.get_doc_before_save().tipo
+		if not (self.flags.cambiando_tipo or frappe.flags.importando_proyectos or frappe.flags.in_patch):
+			frappe.throw(
+				"Para cambiar el tipo de un proyecto usa «Cambiar tipo»: le da un código nuevo de la serie "
+				f"del tipo ({anterior} → {self.tipo})."
+			)
 		if anterior == "Acuerdo marco":
 			basados = frappe.db.count("Proyecto", {"acuerdo_marco": self.name})
 			if basados:
@@ -278,13 +479,55 @@ class Proyecto(Document):
 		# Ordenadas por año
 		self.set("importes_anuales", [{"anio": a, "importe": por_anio[a]} for a in anios])
 
-	def validar_responsable(self):
-		# Solo se comprueba al ponerlo o cambiarlo: si un empleado se da de baja más tarde,
-		# sus proyectos se siguen pudiendo editar sin tener que cambiar el responsable.
-		if not self.responsable or not self.has_value_changed("responsable"):
+	def validar_coordinadores(self):
+		"""Uno o varios coordinadores, sin repetir. Solo se comprueban los que se añaden: si alguno se da de
+		baja más tarde, el proyecto se sigue pudiendo editar sin quitarlo. `responsable` (campo antiguo,
+		oculto) queda como el primero de la lista, para lo que todavía lo use."""
+		if self.is_new() and self.responsable and not self.coordinadores:
+			self.append("coordinadores", {"usuario": self.responsable})
+
+		vistos, filas = set(), []
+		for fila in self.coordinadores:
+			if not fila.usuario or fila.usuario in vistos:
+				continue
+			vistos.add(fila.usuario)
+			filas.append({"usuario": fila.usuario})
+		if len(filas) != len(self.coordinadores):
+			self.set("coordinadores", filas)
+
+		antes = set() if self.is_new() else set(coordinadores_de(self.name))
+		nuevos = vistos - antes
+		if nuevos and not frappe.flags.importando_proyectos and not frappe.flags.in_patch:
+			validos = {u.name for u in responsables_posibles()}
+			malos = sorted(nuevos - validos)
+			if malos:
+				frappe.throw(f"No se puede asignar como coordinador a {', '.join(malos)}: debe ser un coordinador o CEO activo.")
+
+		self.responsable = self.coordinadores[0].usuario if self.coordinadores else None
+
+	def validar_cierre(self):
+		"""Se cierra un proyecto aceptado (no uno nuevo ni de otro estado). Un acuerdo marco solo se cierra
+		cuando todos sus contratos basados están cerrados o rechazados."""
+		if self.estado != ESTADO_CERRADO or frappe.flags.importando_proyectos or frappe.flags.in_patch:
 			return
-		if self.responsable not in {u.name for u in responsables_posibles()}:
-			frappe.throw("El responsable debe ser un empleado o coordinador activo.")
+		if self.is_new():
+			frappe.throw("Un proyecto nuevo no puede crearse cerrado.")
+		if not self.has_value_changed("estado"):
+			return
+		anterior = self.get_doc_before_save().estado
+		if anterior != ESTADO_ACEPTADO:
+			frappe.throw(f"Solo se puede cerrar un proyecto aceptado (este está en {anterior or 'sin estado'}).")
+		if self.tipo == "Acuerdo marco":
+			abiertos = frappe.get_all(
+				"Proyecto",
+				filters={"acuerdo_marco": self.name, "estado": ["not in", ESTADOS_BASADO_TERMINADO]},
+				pluck="name",
+			)
+			if abiertos:
+				frappe.throw(
+					"Antes de cerrar el acuerdo marco hay que cerrar o rechazar sus contratos basados: "
+					f"{', '.join(abiertos)}."
+				)
 
 	def validar_fee_estimate(self):
 		"""Para pasar a aceptado hace falta un fee estimate guardado con honorarios.
@@ -351,7 +594,7 @@ class Proyecto(Document):
 	def validar_contrato_basado(self):
 		if self.is_new():
 			estado_acuerdo = frappe.db.get_value("Proyecto", self.acuerdo_marco, "estado")
-			if estado_acuerdo not in ESTADOS_ACUERDO_CON_BASADOS:
+			if estado_acuerdo not in ESTADOS_ACUERDO_ADMITE_BASADOS:
 				frappe.throw(
 					"Solo se pueden añadir contratos basados a un acuerdo marco aceptado "
 					f"(este está en {estado_acuerdo or 'sin estado'})."
@@ -376,6 +619,8 @@ class Proyecto(Document):
 			self.propagar_a_contratos_basados()
 
 	def on_trash(self):
+		if self.estado == ESTADO_CERRADO:
+			frappe.throw(f"El proyecto {self.name} está cerrado: no se puede eliminar.")
 		if self.acuerdo_marco:
 			actualizar_saldo(self.acuerdo_marco, excluir=self.name)
 		# La propuesta es parte del proyecto: se borra con él

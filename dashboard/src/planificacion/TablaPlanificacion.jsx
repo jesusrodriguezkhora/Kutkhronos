@@ -101,10 +101,11 @@ function FilaProyecto({ fila, personas, indice, total, totalEquipo, renderCelda,
         <div className="flex items-start justify-between gap-2">
           {/* Ancho máximo según la pantalla: los textos largos se cortan en vez de ensanchar la tabla */}
           <div className="min-w-0 max-w-[10rem] sm:max-w-[20rem] lg:max-w-[28rem]">
-            <div className="truncate font-medium" title={fila.descripcion || undefined}>
-              {fila.descripcion || "—"}
+            <div className="truncate font-medium" title={fila.nombre || fila.descripcion || undefined}>
+              {fila.nombre || fila.descripcion || "—"}
             </div>
             <div className="truncate text-xs text-salvia-950/50">
+              {fila.estado === "Cerrado" && <span title="Proyecto cerrado: no se pueden planificar horas">🔒 </span>}
               {fila.cliente ? `${fila.cliente} · ` : ""}
               <span className="font-mono">{fila.name}</span>
             </div>
@@ -250,7 +251,7 @@ export default function TablaPlanificacion({
               total={totales.porFila[f.name]}
               totalEquipo={totalesEquipo[f.name] ?? 0}
               renderCelda={renderCelda}
-              onQuitar={onQuitarFila ? () => onQuitarFila(f.name) : undefined}
+              onQuitar={onQuitarFila && f.estado !== "Cerrado" ? () => onQuitarFila(f.name) : undefined}
               conTotal={conTotal}
               cargado={cargado}
             />

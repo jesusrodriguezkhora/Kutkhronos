@@ -19,7 +19,7 @@ from prototipo.roles import (
 def mi_perfil():
 	"""Datos del usuario de la sesión y los módulos de la SPA a los que tiene acceso."""
 	es_gestion = tiene_rol(*ROLES_GESTION)
-	# CEO y Administración. Coordinación tiene Pipeline, Estado, Clientes, Planificación y Facturación
+	# CEO y Administración. Coordinación tiene Pipeline, Estado, Clientes, Planificación y Plan de facturación
 	es_direccion = tiene_rol(*ROLES_CEO_ADMINISTRACION)
 	imputa_horas = tiene_rol(ROL_EMPLEADO)
 
@@ -39,12 +39,12 @@ def mi_perfil():
 			# Planificación > Planificación de horas. Los empleados no la ven: solo ven lo suyo (su carga
 			# de horas, con lo que tienen planificado) y las vacaciones de todos.
 			"planificacion",
-			"historico",  # Facturación > Histórico
-			"facturas",  # Facturación > Facturas
+			"plan_facturacion",  # Facturación > Plan de facturación (antes «Histórico»)
 		]
 	if es_direccion:
 		modulos += [
-			"empleados",  # Recursos > Empleados
+			"empleados",  # Recursos > Empleados (con la pestaña Coste hora)
+			"facturas",  # Facturación > Facturas (las facturas reales)
 			"importar_facturas",  # Facturación > Importar facturas (temporal, ver prototipo.api.importar_facturas)
 		]
 	if imputa_horas or es_gestion:
