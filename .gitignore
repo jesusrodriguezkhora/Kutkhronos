@@ -57,3 +57,5 @@ jspm_packages/
 # Build de la SPA: se genera con bench build al construir la imagen
 prototipo/public/dashboard/
 prototipo/www/dashboard.html
+
+prototipo/datos_prueba.py

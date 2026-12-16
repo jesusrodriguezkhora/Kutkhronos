@@ -101,7 +101,16 @@ const lista = (nombres) =>
 
 // Semana con su edición: la barra fija (semana y Guardar), el equipo a la izquierda (también filtro)
 // y la tabla de las personas elegidas. Se monta de nuevo (key) al cambiar de semana o tras guardar.
-export default function EditorSemana({ info, lunes, navegador, seleccion, onSeleccion, onGuardado, onCambiosPendientes }) {
+export default function EditorSemana({
+  info,
+  lunes,
+  navegador,
+  comparacion,
+  seleccion,
+  onSeleccion,
+  onGuardado,
+  onCambiosPendientes,
+}) {
   const conceptos = info.conceptos;
   const editable = info.semana.editable && info.puede_editar;
 
@@ -114,8 +123,8 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
   const [aviso, setAviso] = useState(null);
   const [popup, setPopup] = useState(null); // { concepto, empleado } del detalle por día abierto
   const [popupComentario, setPopupComentario] = useState(null); // { fila, empleado } del comentario abierto
-  // Semana con la carga cerrada: cada celda muestra cargadas / planificadas
-  const cargado = indexarCargado(info.cargado);
+  // «Cargado vs planificado» en una semana con la carga cerrada: cada celda muestra cargadas / planificadas
+  const cargado = comparacion === "cargado" ? indexarCargado(info.cargado) : null;
   // Al comparar, CEO y Administración empiezan viendo todos los proyectos; el resto, los suyos
   const [soloMios, setSoloMios] = useState(!info.vista_completa);
   const { call: llamarGuardar, loading: guardando } = useFrappePostCall("prototipo.api.planificacion.guardar_semana");
@@ -285,12 +294,6 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
         )) &&
       !(cargado && soloMios && !info.mis_proyectos.includes(f.name))
   );
-  // Lo cargado por cada persona en la semana (todas las filas; sin vacaciones, que no se cargan)
-  const cargadoPersona = cargado
-    ? Object.fromEntries(
-        info.empleados.map((e) => [e.usuario, Object.values(cargado).reduce((t, porPersona) => t + (porPersona[e.usuario] || 0), 0)])
-      )
-    : null;
 
   // --- Acciones ---
 
@@ -486,20 +489,19 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
                   dias={info.semana.dias}
                   yo={info.yo}
                   cargado={cargado}
-                  cargadoPersona={cargadoPersona}
                 />
                 {cargado && (
-                  <LeyendaComparado>
+                  <LeyendaComparado conBarra>
                     {soloMios && <span>· Solo los proyectos de los que eres responsable.</span>}
                   </LeyendaComparado>
                 )}
               </>
             )}
 
-            {!info.semana.editable && !cargado && (
-              <p className="text-xs text-salvia-950/50">
-                Las horas cargadas se verán aquí cuando se cierre la carga de esta semana, el{" "}
-                {formatearFecha(sumarDiasISO(lunes, 8))}.
+            {comparacion === "cargado" && !info.cargado && (
+              <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm text-salvia-950/70">
+                Las horas cargadas de esta semana se verán cuando se cierre su carga, el{" "}
+                {formatearFecha(sumarDiasISO(lunes, 8))}. Mientras, la tabla muestra lo planificado.
               </p>
             )}
             <p className="text-xs text-salvia-950/50">

@@ -91,7 +91,7 @@ function Celda({ valor, columna, negrita = false, className = "" }) {
       {abierta ? (
         <span className="text-xs text-salvia-950/30">pendiente</span>
       ) : (
-        <ValorComparado cargado={valor?.cargado} planificado={valor?.planificado} negrita={negrita} />
+        <ValorComparado barra cargado={valor?.cargado} planificado={valor?.planificado} negrita={negrita} />
       )}
     </td>
   );
@@ -163,7 +163,7 @@ function TablaPorEmpleado({ info, personas, grupos, onAbrir }) {
                 <Celda key={c.clave} valor={datos[c.clave]} columna={c} className={fondo} />
               ))}
               <td className={`${CELDA} ${esYo ? "bg-amber-100" : "bg-salvia-50"} sticky right-0 z-10 border-l border-salvia-900/10 text-center`}>
-                <ValorComparado {...datos.total} negrita />
+                <ValorComparado barra {...datos.total} negrita />
               </td>
             </tr>
           );
@@ -212,7 +212,7 @@ function TablaPorProyecto({ info, filas, personasPorUsuario, grupos, onAbrir }) 
                 <Celda key={c.clave} valor={datos[c.clave]} columna={c} negrita className={fondo} />
               ))}
               <td className={`${CELDA} bg-salvia-50 sticky right-0 z-10 border-l border-salvia-900/10 text-center`}>
-                <ValorComparado {...datos.total} negrita />
+                <ValorComparado barra {...datos.total} negrita />
               </td>
             </tr>,
             ...(abierta
@@ -255,7 +255,7 @@ function Pie({ info, grupos, texto }) {
           <Celda key={c.clave} valor={grupos.columna[c.clave]} columna={c} negrita className="bg-salvia-100" />
         ))}
         <td className={`${CELDA} sticky right-0 z-10 border-l border-salvia-900/10 bg-salvia-100 text-center`}>
-          <ValorComparado {...grupos.total} negrita />
+          <ValorComparado barra {...grupos.total} negrita />
         </td>
       </tr>
     </tfoot>
@@ -316,7 +316,7 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
             <TablaPorProyecto info={info} filas={filas} personasPorUsuario={personasPorUsuario} grupos={grupos} onAbrir={abrir} />
           )}
         </div>
-        <LeyendaComparado>
+        <LeyendaComparado conBarra>
           <span>
             · Solo semanas con la carga cerrada; las demás salen como «pendiente».
             {alcance ? " Solo los proyectos de los que eres responsable." : ""}

@@ -34,7 +34,7 @@ export default function Planificacion() {
   const [mes, setMes] = useState(() => Number(objetivo.slice(5, 7)));
   const [cambiosPendientes, setCambiosPendientes] = useState(false);
   const [vista, setVista] = useState("semana");
-  // En Mes y Año: planificado frente a disponible, o cargado frente a planificado
+  // En las tres vistas: planificado frente a disponible, o cargado frente a planificado
   const [comparacion, setComparacion] = useState("disponible");
   const [seleccion, setSeleccionEstado] = useState(seleccionGuardada);
 
@@ -97,6 +97,7 @@ export default function Planificacion() {
   const navegador = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <NavegadorSemana lunes={lunes} objetivo={objetivo} onCambiar={elegirSemana} />
+      <SelectorComparacion valor={comparacion} onCambiar={setComparacion} />
       {info && (
         <BarraGrupos personas={info.empleados} seleccion={seleccion} yo={info.yo} onSeleccion={setSeleccion} />
       )}
@@ -162,6 +163,7 @@ export default function Planificacion() {
               info={infoDeLaSemana}
               lunes={lunes}
               navegador={navegador}
+              comparacion={comparacion}
               seleccion={seleccion}
               onSeleccion={setSeleccion}
               onGuardado={(nueva) => mutate({ message: nueva }, { revalidate: false })}

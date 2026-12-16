@@ -43,22 +43,39 @@ function textoDesviacion(cargado, planificado) {
   return `${porcentaje > 0 ? "+" : porcentaje < 0 ? "−" : ""}${formatearPorcentajeValor(Math.abs(porcentaje))}`;
 }
 
-// "6 / 8" (cargadas / planificadas) con el aviso a la derecha. Vacío si no hay ninguna de las dos.
+/// Color y ancho de la barra de una celda: lo cargado sobre lo planificado
+const COLOR_BARRA = { azul: "bg-sky-500", ambar: "bg-amber-400", rojo: "bg-red-500" };
+function barraDe(cargado, planificado, aviso) {
+  const ancho = planificado ? Math.min(cargado / planificado, 1) * 100 : cargado ? 100 : 0;
+  const color = COLOR_BARRA[aviso] ?? (cargado < planificado * 0.85 ? "bg-salvia-400" : "bg-salvia-700");
+  return { ancho, color };
+}
+
+// "6 / 8" (cargadas / planificadas) con el aviso a la derecha y, con `barra`, una barra debajo con lo
+// cargado sobre lo planificado (como las de planificado sobre disponible). Vacío si no hay ninguna.
 // El aviso va en posición absoluta: no ocupa espacio y el número sigue centrado bajo su cabecera.
-export function ValorComparado({ cargado = 0, planificado = 0, negrita = false }) {
+export function ValorComparado({ cargado = 0, planificado = 0, negrita = false, barra = false }) {
   if (!cargado && !planificado) return <span className="inline-block w-20" />;
   const aviso = avisoDe(cargado, planificado);
   const desviacion = textoDesviacion(cargado, planificado);
+  const { ancho, color } = barraDe(cargado, planificado, aviso);
   return (
     <span
-      className={`relative inline-block w-20 whitespace-nowrap text-center tabular-nums ${negrita ? "font-semibold" : ""}`}
+      className="inline-block w-20 align-middle"
       title={`${horasCortas(cargado)} h cargadas de ${horasCortas(planificado)} h planificadas${desviacion ? ` (${desviacion})` : ""}`}
     >
-      {horasCortas(cargado)}
-      <span className="font-normal opacity-50"> / {horasCortas(planificado)}</span>
-      {aviso && (
-        <span role="img" aria-label={`Desviación: ${desviacion}`} className="absolute left-full top-1/2 -translate-y-1/2">
-          <IconoAdvertencia className={COLOR_AVISO[aviso]} />
+      <span className={`relative block whitespace-nowrap text-center tabular-nums ${negrita ? "font-semibold" : ""}`}>
+        {horasCortas(cargado)}
+        <span className="font-normal opacity-50"> / {horasCortas(planificado)}</span>
+        {aviso && (
+          <span role="img" aria-label={`Desviación: ${desviacion}`} className="absolute left-full top-1/2 -translate-y-1/2">
+            <IconoAdvertencia className={COLOR_AVISO[aviso]} />
+          </span>
+        )}
+      </span>
+      {barra && (
+        <span className="mt-1 block h-1 overflow-hidden rounded-full bg-salvia-900/10">
+          <span className={`block h-full rounded-full ${color}`} style={{ width: `${ancho}%` }} />
         </span>
       )}
     </span>
@@ -66,7 +83,7 @@ export function ValorComparado({ cargado = 0, planificado = 0, negrita = false }
 }
 
 // Leyenda de la comparación, bajo las tablas
-export function LeyendaComparado({ children }) {
+export function LeyendaComparado({ children, conBarra = false }) {
   const muestra = (color, texto) => (
     <span className="inline-flex items-center gap-1.5">
       <IconoAdvertencia className={color} />
@@ -79,6 +96,7 @@ export function LeyendaComparado({ children }) {
       {muestra(COLOR_AVISO.ambar, "Más del 15 % por encima")}
       {muestra(COLOR_AVISO.rojo, "Más del 30 % por encima")}
       {muestra(COLOR_AVISO.azul, "Sin planificar")}
+      {conBarra && <span>· La barra: lo cargado sobre lo planificado.</span>}
       <span>· Sin vacaciones (no se cargan).</span>
       {children}
     </div>
