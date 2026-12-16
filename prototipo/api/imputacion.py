@@ -39,7 +39,7 @@ def imputacion_de(empleado, lunes):
 @frappe.whitelist()
 def semanas_del_mes(anio, mes):
 	"""Semanas de un mes (las que tienen su lunes en él), con si se pueden imputar todavía.
-	Para quien imputa y, para la supervisión, para los roles de gestión."""
+	Para quien imputa y para los roles de gestión (CEO y Administración ven la página aunque no carguen)."""
 	exigir_rol(ROL_EMPLEADO, *ROLES_GESTION)
 	empleado = frappe.session.user
 	# CEO y Administración no imputan: ninguna semana es editable para ellos

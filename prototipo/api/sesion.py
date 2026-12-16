@@ -48,7 +48,8 @@ def mi_perfil():
 			"importar_facturas",  # Facturación > Importar facturas (temporal, ver prototipo.api.importar_facturas)
 		]
 	if imputa_horas or es_gestion:
-		# Carga: empleados y coordinadores imputan sus horas; la gestión entra también para supervisar
+		# Carga: empleados y coordinadores imputan sus horas. CEO y Administración la ven, pero no cargan
+		# (lo cargado frente a lo planificado está en Planificación de horas)
 		modulos.append("imputacion")
 	if roles:
 		# Planificación > Vacaciones: todos ven las de todos; quien está en la plantilla las pide y
@@ -69,8 +70,6 @@ def mi_perfil():
 		"imputa_horas": imputa_horas,
 		# Si edita la planificación de horas (solo la ven los roles de gestión, y todos ellos la editan)
 		"edita_planificacion": es_gestion,
-		# Si ve el botón Supervisión en Carga (mismos roles que prototipo.api.supervision)
-		"supervisa": es_gestion,
 		# Roles que puede dar al crear o editar cuentas en la página Empleados
 		"roles_asignables": roles_asignables() if es_direccion else [],
 		# Si ve y edita posición, salario, horas y coste por hora en la página Empleados
