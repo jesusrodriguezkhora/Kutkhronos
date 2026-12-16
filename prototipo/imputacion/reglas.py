@@ -4,7 +4,14 @@ from datetime import timedelta
 import frappe
 from frappe.utils import flt, getdate, today
 
-from prototipo.planificacion.semanas import dias_de_semana, festivos_de_semana
+from prototipo.planificacion.semanas import (
+	CAMPOS_DIAS,
+	dias_de_semana,
+	festivos_de_semana,
+	horas_maximas,
+	horas_por_dia,
+	indices_laborables,
+)
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
 	CONCEPTO_VACACIONES,
@@ -20,8 +27,30 @@ CONCEPTOS_IMPUTABLES = CONCEPTOS_SEMANALES
 ESTADO_PROPUESTA = "Propuesta"
 ESTADOS_IMPUTABLES = (*ESTADOS_PLANIFICABLES, ESTADO_PROPUESTA)
 
-# Máximo de horas en un día, sumando todas las filas
-MAXIMO_DIARIO = 24
+def jornada_de(empleado):
+	"""[lunes, …, viernes]: horas de trabajo de cada día según los datos laborales de la persona, que
+	son el tope de lo que puede cargar cada día. None si no tiene horas semanales."""
+	datos = frappe.db.get_value(
+		"Datos Laborales", {"usuario": empleado}, ["horas_semanales", *CAMPOS_DIAS], as_dict=True
+	)
+	if not datos or not flt(datos.horas_semanales):
+		return None
+	return horas_por_dia(datos)
+
+
+def conflicto_de(plan, horas_dia, semana):
+	"""{planificado, maximo} si a la persona le han planificado más horas de las que caben en su jornada
+	de la semana (un conflicto entre coordinadores que no se resolvió); None si no lo hay.
+	plan: lo que devuelve planificado_de (proyectos, conceptos y vacaciones cuentan)."""
+	if horas_dia is None:
+		return None
+	planificado = (
+		sum(plan["proyectos"].values()) + sum(plan["conceptos"].values()) + sum(plan["vacaciones"].values())
+	)
+	maximo = horas_maximas(horas_dia, indices_laborables(semana))
+	if planificado > maximo + 1e-9:
+		return {"planificado": planificado, "maximo": maximo}
+	return None
 
 
 def cierre(semana):

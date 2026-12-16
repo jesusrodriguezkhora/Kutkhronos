@@ -16,12 +16,14 @@ from prototipo.imputacion.reglas import (
 	CONCEPTOS_IMPUTABLES,
 	ESTADOS_IMPUTABLES,
 	cierre,
+	conflicto_de,
 	dias_editables,
 	esta_cerrada,
+	jornada_de,
 	planificado_de,
 )
 from prototipo.planificacion.festivos import festivos_detalle
-from prototipo.planificacion.semanas import dias_de_semana, lunes_de
+from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia, lunes_de
 from prototipo.roles import ROL_EMPLEADO, ROLES_GESTION, exigir_rol, tiene_rol
 
 # Todo es siempre de la persona de la sesión: no hay forma de pedir la imputación de otra
@@ -74,6 +76,7 @@ def obtener_semana(lunes):
 	doc = imputacion_de(empleado, lunes)
 	plan = planificado_de(empleado, lunes)
 	editables = dias_editables(empleado, lunes)
+	horas_dia = jornada_de(empleado)
 
 	dias = dias_de_semana(lunes)
 	festivos = festivos_detalle(dias[0], dias[-1])
@@ -100,12 +103,17 @@ def obtener_semana(lunes):
 					"festivo": nombres_festivos.get(d),
 					"vacaciones": plan["vacaciones"].get(d, 0),
 					"editable": d in editables,
+					# Tope de horas que se pueden cargar ese día (la jornada de contrato)
+					"jornada": jornada_del_dia(horas_dia, d) if horas_dia else 0,
 				}
 				for i, d in enumerate(dias)
 			],
 			"editable": bool(editables),
 			"cerrada": esta_cerrada(lunes),
 			"cierre": cierre(lunes),
+			"sin_jornada": horas_dia is None,
+			# Más horas planificadas que su jornada de la semana: {planificado, maximo} o None
+			"conflicto": conflicto_de(plan, horas_dia, lunes),
 		},
 		"filas": filas,
 		# Filas fijas: solo las planificadas para esta persona esta semana o las que ya tienen horas cargadas

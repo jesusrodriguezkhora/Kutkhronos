@@ -2,8 +2,8 @@ import { useState } from "react";
 import CampoHoras from "../planificacion/CampoHoras";
 import BotonComentario from "../planificacion/BotonComentario";
 import PopupComentario from "../planificacion/PopupComentario";
-import { aISO, formatearHoras, formatearTotalHoras } from "../planificacion/calculo";
-import { MAXIMO_DIARIO, calcularTotales } from "./calculo";
+import { aISO, formatearHoras, formatearTotalHoras, horasCortas } from "../planificacion/calculo";
+import { calcularTotales } from "./calculo";
 
 const INICIAL = { lunes: "L", martes: "M", miércoles: "X", jueves: "J", viernes: "V" };
 const diaYMes = (fecha) => `${Number(fecha.slice(8, 10))}/${Number(fecha.slice(5, 7))}`;
@@ -41,7 +41,7 @@ export default function VistaDia({
 
   const totales = calcularTotales(indice, filas, dias);
   const total = totales.porDia[fecha];
-  const excede = total > MAXIMO_DIARIO + 1e-9;
+  const excede = dia.editable && total > (dia.jornada || 0) + 1e-9;
   const bloqueo = motivoBloqueo(dia, semana.cerrada);
 
   return (
@@ -118,7 +118,7 @@ export default function VistaDia({
                     valor={horas}
                     onChange={(h) => onCambiarCelda(f.clave, fecha, h)}
                     etiqueta={`Horas de ${f.titulo} el ${dia.nombre}`}
-                    maximo={MAXIMO_DIARIO}
+                    maximo={dia.jornada}
                   />
                 ) : (
                   <span className="tabular-nums text-salvia-950/70">{formatearHoras(horas) || "—"}</span>
@@ -135,7 +135,10 @@ export default function VistaDia({
         }`}
       >
         <span>Total del día</span>
-        <span className="tabular-nums">{formatearTotalHoras(total)} h</span>
+        <span className="tabular-nums">
+          {formatearTotalHoras(total)}
+          {dia.editable && <span className="font-normal opacity-60"> / {horasCortas(dia.jornada || 0)}</span>} h
+        </span>
       </div>
 
       {comentarioAbierto && (

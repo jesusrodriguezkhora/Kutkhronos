@@ -5,12 +5,12 @@ from frappe.utils import flt, getdate
 from prototipo.gastos import coste_actual
 from prototipo.imputacion.reglas import (
 	CONCEPTO_PROYECTO,
-	MAXIMO_DIARIO,
 	dias_editables,
 	es_imputable,
+	jornada_de,
 	planificado_de,
 )
-from prototipo.planificacion.semanas import dias_de_semana
+from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia
 
 # Campos de Teletrabajo Anual, en el orden de WEEKDAY() de MariaDB (0 = lunes)
 CAMPOS_DIA = ("lunes", "martes", "miercoles", "jueves", "viernes")
@@ -98,8 +98,7 @@ class ImputacionSemana(Document):
 			return
 		self.validar_dias_editables(dias_cambiados)
 		self.validar_proyectos(cambiadas, ahora)
-		self.validar_maximo_diario(dias_cambiados, ahora)
-
+		self.validar_jornada(dias_cambiados, ahora)
 	# --- Fase 1: dejar los datos en forma ---
 
 	def normalizar(self):
@@ -189,15 +188,32 @@ class ImputacionSemana(Document):
 					"y no está aceptado ni en propuesta."
 				)
 
-	def validar_maximo_diario(self, dias_cambiados, ahora):
+	def validar_jornada(self, dias_cambiados, ahora):
+		"""Cada día, como mucho la jornada de contrato de ese día, sumando todas las filas. Sin
+		excepciones: aunque le hayan planificado más horas (un conflicto entre coordinadores), nadie
+		carga más que su jornada."""
+		if not dias_cambiados:
+			return
+		horas_dia = jornada_de(self.empleado)
+		if horas_dia is None:
+			frappe.throw(
+				"No tienes una jornada definida en tus datos laborales. Habla con Administración para poder "
+				"cargar horas."
+			)
+
 		por_dia = {}
 		for (_, _, fecha), h in ahora.items():
 			por_dia[fecha] = por_dia.get(fecha, 0) + h
-		excedidos = [f for f in sorted(dias_cambiados) if por_dia.get(f, 0) > MAXIMO_DIARIO + 1e-9]
+		excedidos = [
+			f for f in sorted(dias_cambiados) if por_dia.get(f, 0) > jornada_del_dia(horas_dia, f) + 1e-9
+		]
 		if excedidos:
-			frappe.throw(
-				"\n".join(f"El {dia(f)} suma {horas(por_dia[f])} h: el máximo es {MAXIMO_DIARIO} h al día." for f in excedidos)
-			)
+			lineas = [
+				f"El {dia(f)} suma {horas(por_dia[f])} h: tu jornada ese día es de {horas(jornada_del_dia(horas_dia, f))} h."
+				for f in excedidos
+			]
+			lineas.append("Si tienes más horas planificadas, consulta con tu coordinador cuáles cargar.")
+			frappe.throw("\n".join(lineas), title="Por encima de tu jornada")
 
 	# --- Después de guardar o borrar ---
 

@@ -3,11 +3,11 @@ import { useFrappePostCall } from "frappe-react-sdk";
 import TablaImputacion from "./TablaImputacion";
 import CampoHoras from "../planificacion/CampoHoras";
 import BuscadorProyecto from "../planificacion/BuscadorProyecto";
-import { esMediaHora, formatearHoras } from "../planificacion/calculo";
+import { esMediaHora, formatearHoras, horasCortas } from "../planificacion/calculo";
 import {
   CONCEPTO_PROYECTO,
-  MAXIMO_DIARIO,
   calcularTotales,
+  diasPorEncima,
   filasDe,
   indexarCeldas,
   ultimoDiaParaImputar,
@@ -131,11 +131,11 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
   const horasInvalidas = Object.values(estado.indice).some((porDia) =>
     Object.values(porDia).some((h) => h < 0 || !esMediaHora(h))
   );
-  const diasExcedidos = semana.dias.filter((d) => totales.porDia[d.fecha] > MAXIMO_DIARIO + 1e-9);
+  const diasExcedidos = diasPorEncima(semana.dias, totales);
 
   let motivoNoGuardar;
   if (horasInvalidas) motivoNoGuardar = "Hay horas que no son medias horas";
-  else if (diasExcedidos.length) motivoNoGuardar = `Hay días con más de ${MAXIMO_DIARIO} h`;
+  else if (diasExcedidos.length) motivoNoGuardar = "Hay días por encima de tu jornada";
 
   // --- Celdas ---
 
@@ -145,7 +145,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
         valor={horas}
         onChange={(h) => cambiarCelda(fila.clave, dia.fecha, h)}
         etiqueta={`Horas de ${fila.titulo} el ${dia.nombre}`}
-        maximo={MAXIMO_DIARIO}
+        maximo={dia.jornada}
       />
     ) : (
       formatearHoras(horas)
@@ -173,6 +173,19 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
 
   return (
     <div className="space-y-4">
+      {semana.sin_jornada && (
+        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+          No tienes una jornada definida en tus datos laborales, así que no puedes cargar horas. Habla con
+          Administración.
+        </p>
+      )}
+      {semana.conflicto && (
+        <p className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Tienes <strong>{horasCortas(semana.conflicto.planificado)} h planificadas</strong> esta semana y tu jornada
+          es de <strong>{horasCortas(semana.conflicto.maximo)} h</strong>: hay un conflicto de planificación. Solo
+          puedes cargar tu jornada de cada día; consulta con tu coordinador qué horas cargar.
+        </p>
+      )}
       {esMovil ? (
         <VistaDia
           semana={semana}
@@ -202,7 +215,11 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
 
       {diasExcedidos.length > 0 && (
         <p className="text-sm text-red-700">
-          Más de {MAXIMO_DIARIO} h: {diasExcedidos.map((d) => `${d.nombre} ${diaYMes(d.fecha)}`).join(", ")}.
+          Por encima de tu jornada:{" "}
+          {diasExcedidos
+            .map((d) => `${d.nombre} ${diaYMes(d.fecha)} (${horasCortas(totales.porDia[d.fecha])} de ${horasCortas(d.jornada)} h)`)
+            .join(", ")}
+          .
         </p>
       )}
       {error && (

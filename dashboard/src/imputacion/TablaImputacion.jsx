@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { formatearHoras, formatearTotalHoras } from "../planificacion/calculo";
+import { formatearHoras, formatearTotalHoras, horasCortas } from "../planificacion/calculo";
 import BotonComentario from "../planificacion/BotonComentario";
 import PopupComentario from "../planificacion/PopupComentario";
-import { MAXIMO_DIARIO, calcularTotales } from "./calculo";
+import { calcularTotales } from "./calculo";
 
 // Mismo estilo que la tabla de planificación
 const CELDA = "px-4 py-3";
@@ -121,14 +121,16 @@ export default function TablaImputacion({ filas, dias, indice, renderCelda = cel
             </th>
             {dias.map((d) => {
               const total = totales.porDia[d.fecha];
-              const excede = total > MAXIMO_DIARIO + 1e-9;
+              const jornada = d.jornada || 0;
+              const excede = d.editable && total > jornada + 1e-9;
               return (
                 <td
                   key={d.fecha}
                   className={`${CELDA} text-center tabular-nums ${excede ? "bg-red-50 text-red-700" : "bg-salvia-100"}`}
-                  title={excede ? `Supera el máximo de ${MAXIMO_DIARIO} h al día` : undefined}
+                  title={excede ? `Supera tu jornada de ${horasCortas(jornada)} h ese día` : undefined}
                 >
                   {formatearTotalHoras(total)}
+                  {d.editable && <span className="font-normal text-salvia-950/40"> / {horasCortas(jornada)}</span>}
                 </td>
               );
             })}

@@ -4,8 +4,11 @@ import { aISO } from "../planificacion/calculo";
 export const CONCEPTO_PROYECTO = "Proyecto";
 export const CONCEPTO_VACACIONES = "Vacaciones";
 
-// Máximo de horas en un día, sumando todas las filas (mismo que MAXIMO_DIARIO en el servidor)
-export const MAXIMO_DIARIO = 24;
+// Días por encima de su jornada (el tope de cada día, sumando todas las filas). Solo los editables:
+// los días ya cerrados no impiden guardar.
+export function diasPorEncima(dias, totales) {
+  return dias.filter((d) => d.editable && totales.porDia[d.fecha] > (d.jornada || 0) + 1e-9);
+}
 
 // Lunes de la semana de hoy, como "AAAA-MM-DD"
 export function lunesActual() {
