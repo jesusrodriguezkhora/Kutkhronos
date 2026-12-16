@@ -307,9 +307,9 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
     setAviso(null);
   };
 
+  // Superar el máximo no impide guardar (puede haber un conflicto entre coordinadores): solo se avisa
   let motivoNoGuardar;
-  if (excedidos.length) motivoNoGuardar = "Hay personas por encima de su máximo";
-  else if (horasInvalidas) motivoNoGuardar = "Hay horas que no son medias horas";
+  if (horasInvalidas) motivoNoGuardar = "Hay horas que no son medias horas";
   else if (comentariosSinHoras) motivoNoGuardar = "Hay celdas con comentario y sin horas: borra antes el comentario";
 
   const yoEnPlantilla = info.empleados.some((e) => e.usuario === info.yo);
@@ -373,7 +373,10 @@ export default function EditorSemana({ info, lunes, navegador, seleccion, onSele
               </button>
             </span>
           ))}
-          . No se puede guardar hasta corregirlo.
+          .{" "}
+          {editable
+            ? "Se puede guardar, pero es un conflicto de planificación: resolvedlo antes de que se cierre la semana. Si no, la persona verá todas sus horas planificadas, aunque solo podrá cargar su jornada."
+            : "La semana se cerró con este conflicto sin resolver."}
         </p>
       )}
       {aviso && <p className="text-sm text-salvia-950/70">{aviso}</p>}

@@ -6,8 +6,6 @@ from prototipo.planificacion.semanas import (
 	dias_de_semana,
 	es_pasada,
 	festivos_de_semana,
-	horas_maximas,
-	indices_laborables,
 	jornada_del_dia,
 	plantilla,
 )
@@ -89,7 +87,7 @@ class PlanificacionSemana(Document):
 		self.validar_proyectos_nuevos()
 		self.validar_vacaciones(cambiadas, ahora, desde_solicitud)
 		if not desde_solicitud:
-			self.validar_maximos(cambiadas, ahora)
+			self.validar_plantilla(cambiadas, ahora)
 
 	# --- Fase 1: dejar los datos en forma ---
 
@@ -216,35 +214,23 @@ class PlanificacionSemana(Document):
 		if errores:
 			frappe.throw("\n".join(errores), title="Vacaciones")
 
-	def validar_maximos(self, cambiadas, ahora):
-		"""El total de cada persona (proyectos, vacaciones, formación, comercial e interno) no puede
-		superar la suma de su jornada de los días laborables de la semana (sin los festivos)."""
+	def validar_plantilla(self, cambiadas, ahora):
+		"""Solo se planifican horas a personas de la plantilla (activas y con horas semanales).
+		Superar el máximo de la semana sí se permite: puede haber un conflicto entre coordinadores
+		mientras se planifica. La tabla lo marca en rojo y, si la semana se cierra sin resolverlo, la
+		persona ve todas sus horas planificadas (en la carga no puede pasar de su jornada diaria)."""
 		afectados = {e for _, _, e, _ in cambiadas}
 		if not afectados:
 			return
 
-		equipo = {e["usuario"]: e for e in plantilla()}
-		laborables = indices_laborables(self.semana)
-		totales = {}
-		for (_, _, empleado, _), h in ahora.items():
-			totales[empleado] = totales.get(empleado, 0) + h
-
-		errores = []
-		for empleado in sorted(afectados):
-			total = totales.get(empleado, 0)
-			if empleado not in equipo:
-				if total:
-					errores.append(f"{empleado} no está en la plantilla (o no tiene horas semanales).")
-				continue
-			maximo = horas_maximas(equipo[empleado]["horas_dia"], laborables)
-			if total > maximo + 1e-9:
-				errores.append(
-					f"{equipo[empleado]['nombre']}: {horas(total)} h planificadas, "
-					f"máximo {horas(maximo)} h esta semana."
-				)
-
-		if errores:
-			frappe.throw("\n".join(errores), title="Horas por encima del máximo")
+		en_plantilla = {e["usuario"] for e in plantilla()}
+		con_horas = {e for (_, _, e, _), h in ahora.items() if h}
+		fuera = sorted((afectados & con_horas) - en_plantilla)
+		if fuera:
+			frappe.throw(
+				"\n".join(f"{e} no está en la plantilla (o no tiene horas semanales)." for e in fuera),
+				title="Personas fuera de la plantilla",
+			)
 
 	# --- Después de guardar o borrar ---
 
