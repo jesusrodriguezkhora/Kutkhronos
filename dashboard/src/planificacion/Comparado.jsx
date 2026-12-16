@@ -1,0 +1,109 @@
+import { formatearPorcentajeValor } from "../lib/formato";
+import { horasCortas } from "./calculo";
+
+// Horas cargadas frente a planificadas (semanas con la carga cerrada). Lo usan la vista Semana y los
+// resúmenes del mes y del año.
+
+// Umbrales de desviación por encima de lo planificado (solo se avisa si se cargó de más)
+const UMBRAL_AMBAR = 0.15;
+const UMBRAL_ROJO = 0.3;
+
+const COLOR_AVISO = {
+  azul: "text-sky-600",
+  ambar: "text-amber-500",
+  rojo: "text-red-600",
+};
+
+// Triángulo de aviso (icono "exclamation-triangle" sólido de Heroicons, licencia MIT)
+export function IconoAdvertencia({ className = "" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={`h-4 w-4 ${className}`} aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75Zm0 8.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"
+      />
+    </svg>
+  );
+}
+
+// Aviso de una celda: azul si se cargó sin planificar; ámbar o rojo si se cargó por encima de los umbrales
+export function avisoDe(cargado, planificado) {
+  if (!planificado) return cargado > 0 ? "azul" : null;
+  const desviacion = (cargado - planificado) / planificado;
+  if (desviacion > UMBRAL_ROJO + 1e-9) return "rojo";
+  if (desviacion > UMBRAL_AMBAR + 1e-9) return "ambar";
+  return null;
+}
+
+// Texto al pasar el ratón: "+20 %", "−35 %" o "Sin planificar"
+function textoDesviacion(cargado, planificado) {
+  if (!planificado) return cargado > 0 ? "Sin planificar" : undefined;
+  const porcentaje = ((cargado - planificado) / planificado) * 100;
+  return `${porcentaje > 0 ? "+" : porcentaje < 0 ? "−" : ""}${formatearPorcentajeValor(Math.abs(porcentaje))}`;
+}
+
+// "6 / 8" (cargadas / planificadas) con el aviso a la derecha. Vacío si no hay ninguna de las dos.
+// El aviso va en posición absoluta: no ocupa espacio y el número sigue centrado bajo su cabecera.
+export function ValorComparado({ cargado = 0, planificado = 0, negrita = false }) {
+  if (!cargado && !planificado) return <span className="inline-block w-20" />;
+  const aviso = avisoDe(cargado, planificado);
+  const desviacion = textoDesviacion(cargado, planificado);
+  return (
+    <span
+      className={`relative inline-block w-20 whitespace-nowrap text-center tabular-nums ${negrita ? "font-semibold" : ""}`}
+      title={`${horasCortas(cargado)} h cargadas de ${horasCortas(planificado)} h planificadas${desviacion ? ` (${desviacion})` : ""}`}
+    >
+      {horasCortas(cargado)}
+      <span className="font-normal opacity-50"> / {horasCortas(planificado)}</span>
+      {aviso && (
+        <span role="img" aria-label={`Desviación: ${desviacion}`} className="absolute left-full top-1/2 -translate-y-1/2">
+          <IconoAdvertencia className={COLOR_AVISO[aviso]} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+// Leyenda de la comparación, bajo las tablas
+export function LeyendaComparado({ children }) {
+  const muestra = (color, texto) => (
+    <span className="inline-flex items-center gap-1.5">
+      <IconoAdvertencia className={color} />
+      {texto}
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-salvia-950/60">
+      <span className="font-semibold text-salvia-950/70">Horas cargadas / planificadas</span>
+      {muestra(COLOR_AVISO.ambar, "Más del 15 % por encima")}
+      {muestra(COLOR_AVISO.rojo, "Más del 30 % por encima")}
+      {muestra(COLOR_AVISO.azul, "Sin planificar")}
+      <span>· Sin vacaciones (no se cargan).</span>
+      {children}
+    </div>
+  );
+}
+
+// Selector "Mis proyectos / Todos" (lo cargado de los proyectos de los que se es responsable, o de todos)
+export function SelectorAlcance({ soloMios, onCambiar }) {
+  const opcion = (valor, texto) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={soloMios === valor}
+      onClick={() => onCambiar(valor)}
+      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+        soloMios === valor ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
+      }`}
+    >
+      {texto}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Proyectos" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-0.5">
+      {opcion(true, "Mis proyectos")}
+      {opcion(false, "Todos")}
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 import {
+  CONCEPTO_VACACIONES,
   INICIALES_DIAS,
   anchoOcupacion,
   calcularTotales,
@@ -8,6 +9,7 @@ import {
   horasCortas,
   superaMaximo,
 } from "./calculo";
+import { ValorComparado } from "./Comparado";
 
 // Tabla de la semana de las personas elegidas: una columna por persona y una fila por proyecto con
 // horas (más los que se acaban de añadir), y debajo las filas fijas (comercial, interno, formación,
@@ -59,8 +61,8 @@ function CabeceraPersona({ empleado, dias, esYo }) {
   );
 }
 
-// Lo que lleva una persona frente a su máximo, con barra
-function PiePersona({ total, maximo }) {
+// Lo que lleva una persona frente a su máximo, con barra (y, con la carga cerrada, lo que cargó)
+function PiePersona({ total, maximo, cargado }) {
   const excede = superaMaximo(total, maximo);
   let detalle = null;
   if (maximo != null) {
@@ -80,11 +82,23 @@ function PiePersona({ total, maximo }) {
         />
       </div>
       {detalle && <div className={`mt-0.5 text-[0.7rem] font-normal ${excede ? "text-red-700" : "text-salvia-950/50"}`}>{detalle}</div>}
+      {cargado != null && (
+        <div className="mt-1 text-[0.7rem] font-normal text-salvia-950/70" title="Horas cargadas en la semana (las vacaciones no se cargan)">
+          Cargadas: <span className="font-semibold tabular-nums">{formatearTotalHoras(cargado)} h</span>
+        </div>
+      )}
     </div>
   );
 }
 
-function FilaProyecto({ fila, personas, indice, total, totalEquipo, renderCelda, onQuitar, conTotal }) {
+// Total de una fila: las horas planificadas o, con la carga cerrada, cargadas / planificadas
+function TotalFila({ fila, total, personas, cargado }) {
+  if (!cargado || fila === CONCEPTO_VACACIONES) return formatearHoras(total);
+  const totalCargado = personas.reduce((t, e) => t + (cargado[fila]?.[e.usuario] || 0), 0);
+  return <ValorComparado cargado={totalCargado} planificado={total} negrita />;
+}
+
+function FilaProyecto({ fila, personas, indice, total, totalEquipo, renderCelda, onQuitar, conTotal, cargado }) {
   const otras = totalEquipo - total;
   return (
     <tr className="group">
@@ -123,12 +137,16 @@ function FilaProyecto({ fila, personas, indice, total, totalEquipo, renderCelda,
           {renderCelda(fila.name, e, indice[fila.name]?.[e.usuario] || 0)}
         </td>
       ))}
-      {conTotal && <td className={`${CELDA} ${FONDO_FILA} text-right font-medium tabular-nums`}>{formatearHoras(total)}</td>}
+      {conTotal && (
+        <td className={`${CELDA} ${FONDO_FILA} pr-6 text-right font-medium tabular-nums`}>
+          <TotalFila fila={fila.name} total={total} personas={personas} cargado={cargado} />
+        </td>
+      )}
     </tr>
   );
 }
 
-function FilaConcepto({ concepto, personas, indice, total, renderCelda, conTotal }) {
+function FilaConcepto({ concepto, personas, indice, total, renderCelda, conTotal, cargado }) {
   return (
     <tr className="group">
       <th scope="row" className={`${CELDA} ${FIJA_IZQUIERDA} ${FONDO_CONCEPTO} text-left font-medium`}>
@@ -139,7 +157,11 @@ function FilaConcepto({ concepto, personas, indice, total, renderCelda, conTotal
           {renderCelda(concepto, e, indice[concepto]?.[e.usuario] || 0)}
         </td>
       ))}
-      {conTotal && <td className={`${CELDA} ${FONDO_CONCEPTO} text-right font-medium tabular-nums`}>{formatearHoras(total)}</td>}
+      {conTotal && (
+        <td className={`${CELDA} ${FONDO_CONCEPTO} pr-6 text-right font-medium tabular-nums`}>
+          <TotalFila fila={concepto} total={total} personas={personas} cargado={cargado} />
+        </td>
+      )}
     </tr>
   );
 }
@@ -157,6 +179,8 @@ function moverConIntro(ev) {
 
 // filas: proyectos que se ven; personas: las elegidas; indice: {fila: {usuario: horas}} de todo;
 // totalesEquipo: {fila: horas de todo el equipo}; totalesPersona: {usuario: horas de la semana}.
+// cargado: {fila: {usuario: horas}} cargadas, solo en semanas con la carga cerrada (si no, null);
+// cargadoPersona: {usuario: horas cargadas en la semana}.
 export default function TablaPlanificacion({
   filas,
   conceptos,
@@ -168,6 +192,8 @@ export default function TablaPlanificacion({
   onQuitarFila,
   dias,
   yo,
+  cargado = null,
+  cargadoPersona = null,
 }) {
   const claves = [...filas.map((f) => f.name), ...conceptos];
   const totales = calcularTotales(indice, claves, personas);
@@ -208,17 +234,20 @@ export default function TablaPlanificacion({
               renderCelda={renderCelda}
               onQuitar={onQuitarFila ? () => onQuitarFila(f.name) : undefined}
               conTotal={conTotal}
+              cargado={cargado}
             />
           ))}
-          <tr>
-            <th
-              colSpan={columnas}
-              scope="colgroup"
-              className="bg-salvia-100 px-3 py-1 text-left text-[0.7rem] font-semibold uppercase tracking-wider text-salvia-950/60"
-            >
-              Otras horas
-            </th>
-          </tr>
+          {conceptos.length > 0 && (
+            <tr>
+              <th
+                colSpan={columnas}
+                scope="colgroup"
+                className="bg-salvia-100 px-3 py-1 text-left text-[0.7rem] font-semibold uppercase tracking-wider text-salvia-950/60"
+              >
+                Otras horas
+              </th>
+            </tr>
+          )}
           {conceptos.map((c) => (
             <FilaConcepto
               key={c}
@@ -228,6 +257,7 @@ export default function TablaPlanificacion({
               total={totales.porFila[c]}
               renderCelda={renderCelda}
               conTotal={conTotal}
+              cargado={cargado}
             />
           ))}
         </tbody>
@@ -239,7 +269,11 @@ export default function TablaPlanificacion({
             </th>
             {personas.map((e) => (
               <td key={e.usuario} className={`${CELDA} bg-salvia-100 text-center`}>
-                <PiePersona total={totalesPersona[e.usuario] || 0} maximo={e.maximo} />
+                <PiePersona
+                  total={totalesPersona[e.usuario] || 0}
+                  maximo={e.maximo}
+                  cargado={cargadoPersona ? cargadoPersona[e.usuario] || 0 : null}
+                />
               </td>
             ))}
             {conTotal && (
