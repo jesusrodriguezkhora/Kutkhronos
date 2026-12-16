@@ -4,7 +4,12 @@ from datetime import date, timedelta
 import frappe
 from frappe.utils import cint, flt, get_fullname, getdate, today
 
-from prototipo.planificacion.festivos import festivos_detalle, festivos_entre, nombre_lista
+from prototipo.imputacion.reglas import esta_cerrada
+from prototipo.planificacion.festivos import (
+	festivos_detalle,
+	festivos_entre,
+	nombre_lista,
+)
 from prototipo.planificacion.semanas import (
 	DIAS_SEMANA,
 	dias_de_semana,
@@ -16,10 +21,18 @@ from prototipo.planificacion.semanas import (
 )
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
+	CONCEPTO_VACACIONES,
 	CONCEPTOS,
+	CONCEPTOS_SEMANALES,
 	ESTADOS_PLANIFICABLES,
 )
-from prototipo.roles import ROL_ADMINISTRACION, ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.roles import (
+	ROL_ADMINISTRACION,
+	ROL_CEO,
+	ROLES_GESTION,
+	exigir_rol,
+	tiene_rol,
+)
 
 MESES = (
 	"enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -27,6 +40,10 @@ MESES = (
 )
 
 NOMBRES_DIA = ("lunes", "martes", "miércoles", "jueves", "viernes")
+
+# Al comparar lo cargado con lo planificado, CEO y Administración empiezan viendo toda la empresa; el
+# resto de gestión, solo los proyectos de los que son responsables (con la opción de ver todos)
+ROLES_VISTA_COMPLETA = (ROL_CEO, ROL_ADMINISTRACION)
 
 # Proyectos que se pueden añadir a una semana (mismas reglas que el controlador)
 FILTRO_PLANIFICABLES = {"estado": ["in", ESTADOS_PLANIFICABLES], "tipo": ["!=", "Acuerdo marco"]}
@@ -152,9 +169,16 @@ def obtener_semana(lunes):
 		}
 		for e in equipo
 	]
-	# Quien tenga horas guardadas en la semana pero ya no esté en la plantilla (sobre todo, semanas pasadas)
+	filas = filas_de_semana(doc)
+	cargado = cargado_de_semana(lunes, {f.name for f in filas})
+
+	# Quien tenga horas guardadas (o cargadas) en la semana pero ya no esté en la plantilla (sobre todo,
+	# semanas pasadas)
 	en_plantilla = {e["usuario"] for e in equipo}
-	for usuario in sorted({a.empleado for a in (doc.asignaciones if doc else [])} - en_plantilla):
+	con_horas = {a.empleado for a in (doc.asignaciones if doc else [])}
+	if cargado:
+		con_horas |= {c["empleado"] for c in cargado["celdas"]}
+	for usuario in sorted(con_horas - en_plantilla):
 		empleados.append(
 			{
 				"usuario": usuario,
@@ -170,8 +194,11 @@ def obtener_semana(lunes):
 		"semana": info,
 		"empleados": empleados,
 		# Solo los proyectos con horas: el resto se añade con el buscador
-		"filas": filas_de_semana(doc),
+		"filas": filas,
 		"celdas": celdas_de(doc),
+		# Lo cargado de la semana, cuando ya se ha cerrado su carga (None hasta entonces)
+		"cargado": cargado,
+		**vista_comparativa(),
 		"conceptos": CONCEPTOS,
 		"puede_editar": puede_editar,
 		"puede_editar_vacaciones": tiene_rol(ROL_ADMINISTRACION),
@@ -278,6 +305,32 @@ def buscar_proyectos(texto=None):
 	"""Buscador de proyectos para los roles de gestión."""
 	exigir_rol(*ROLES_GESTION)
 	return consultar_proyectos(texto)
+
+
+def vista_comparativa():
+	"""Qué proyectos ve de entrada quien compara lo cargado con lo planificado:
+	- vista_completa: CEO y Administración empiezan viendo todo
+	- mis_proyectos: los proyectos de los que es responsable (lo que ve de entrada el resto)"""
+	return {
+		"vista_completa": tiene_rol(*ROLES_VISTA_COMPLETA),
+		"mis_proyectos": frappe.get_all("Proyecto", filters={"responsable": frappe.session.user}, pluck="name"),
+	}
+
+
+def cargado_de_semana(lunes, planificadas):
+	"""Lo cargado en una semana cuya carga ya se ha cerrado (None si aún no):
+	- celdas: [{fila, empleado, horas}] (fila: código del proyecto o Comercial, Interno, Formación)
+	- filas: los proyectos con horas cargadas que no estaban planificados (`planificadas`: los que sí)"""
+	if not esta_cerrada(lunes):
+		return None
+	datos = cargado_y_planificado([lunes])
+	celdas = [
+		{"fila": fila, "empleado": empleado, "horas": d["cargado"]}
+		for (_, fila, empleado), d in sorted(datos.items())
+		if d["cargado"]
+	]
+	sin_planificar = {c["fila"] for c in celdas} - set(planificadas) - set(CONCEPTOS_SEMANALES)
+	return {"celdas": celdas, "filas": datos_proyectos(sorted(sin_planificar))}
 
 
 def filas_de_semana(doc):
@@ -404,4 +457,117 @@ def resumen_horas(anio, mes=None):
 		"totales": totales,
 		"conceptos": [CONCEPTO_PROYECTO, *CONCEPTOS],
 		"yo": frappe.session.user,
+	}
+
+
+# --- Cargado frente a planificado ----------------------------------------------
+
+def fila_de(concepto, proyecto):
+	"""Clave de fila: el código del proyecto o el nombre del concepto (Comercial, Interno, Formación)."""
+	return proyecto if concepto == CONCEPTO_PROYECTO else concepto
+
+
+def cargado_y_planificado(semanas):
+	"""{(lunes, fila, empleado): {"planificado": horas, "cargado": horas}} de las semanas indicadas.
+	Sin vacaciones: no se cargan (se leen de la planificación), así que no se comparan."""
+	resultado = {}
+	if not semanas:
+		return resultado
+	valores = {"semanas": tuple(semanas), "vacaciones": CONCEPTO_VACACIONES}
+
+	def sumar(lunes, concepto, proyecto, empleado, campo, horas):
+		clave = (getdate(lunes), fila_de(concepto, proyecto), empleado)
+		datos = resultado.setdefault(clave, {"planificado": 0, "cargado": 0})
+		datos[campo] += flt(horas)
+
+	for lunes, concepto, proyecto, empleado, horas in frappe.db.sql(
+		"""select p.semana, a.concepto, a.proyecto, a.empleado, sum(a.horas)
+		from `tabAsignacion Planificacion` a
+		join `tabPlanificacion Semana` p on p.name = a.parent
+		where a.parenttype = 'Planificacion Semana' and a.concepto != %(vacaciones)s
+			and p.semana in %(semanas)s
+		group by p.semana, a.concepto, a.proyecto, a.empleado""",
+		valores,
+	):
+		sumar(lunes, concepto, proyecto, empleado, "planificado", horas)
+
+	for lunes, concepto, proyecto, empleado, horas in frappe.db.sql(
+		"""select i.semana, l.concepto, l.proyecto, i.empleado, sum(l.horas)
+		from `tabLinea Imputacion` l
+		join `tabImputacion Semana` i on i.name = l.parent
+		where l.parenttype = 'Imputacion Semana' and i.semana in %(semanas)s
+		group by i.semana, l.concepto, l.proyecto, i.empleado""",
+		valores,
+	):
+		sumar(lunes, concepto, proyecto, empleado, "cargado", horas)
+
+	return resultado
+
+
+@frappe.whitelist()
+def comparativa_horas(anio, mes=None):
+	"""Horas cargadas frente a planificadas de un mes (una columna por semana: las que tienen su lunes
+	en el mes) o de un año (una columna por mes). Solo cuentan las semanas con la carga ya cerrada (el
+	martes de la semana siguiente): las demás quedan fuera hasta que se cierren. Sin vacaciones.
+	Para los roles de gestión.
+
+	- columnas: [{clave, etiqueta, lunes, cerrada}] (mes) o [{clave, etiqueta, mes, semanas, cerradas}] (año)
+	- datos: [{clave, fila, empleado, planificado, cargado}]: lo que suman las tablas por persona y por
+	  proyecto (fila: código del proyecto o Comercial, Interno, Formación)
+	- filas: los proyectos que salen en datos; conceptos: los conceptos que salen, en orden
+	- personas: [{usuario, nombre, en_plantilla}]
+	- vista_completa y mis_proyectos: ver vista_comparativa"""
+	exigir_rol(*ROLES_GESTION)
+	anio = cint(anio)
+	mes = cint(mes) or None
+	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):
+		frappe.throw("Periodo no válido.")
+
+	if mes:
+		inicio, fin = date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
+	else:
+		inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
+	semanas = lunes_entre(inicio, fin)
+	cerradas = [l for l in semanas if esta_cerrada(l)]
+
+	if mes:
+		columnas = [
+			{"clave": str(l), "etiqueta": etiqueta_corta(l), "lunes": l, "cerrada": l in cerradas} for l in semanas
+		]
+		columna_de = {l: str(l) for l in semanas}
+	else:
+		columnas = [
+			{
+				"clave": str(m),
+				"etiqueta": MESES[m - 1],
+				"mes": m,
+				"semanas": sum(1 for l in semanas if l.month == m),
+				"cerradas": sum(1 for l in cerradas if l.month == m),
+			}
+			for m in range(1, 13)
+		]
+		columna_de = {l: str(l.month) for l in semanas}
+
+	datos = [
+		{"clave": columna_de[lunes], "fila": fila, "empleado": empleado, **horas}
+		for (lunes, fila, empleado), horas in cargado_y_planificado(cerradas).items()
+	]
+
+	con_datos = {d["fila"] for d in datos}
+	equipo = plantilla()
+	en_plantilla = {e["usuario"] for e in equipo}
+	personas = [{"usuario": e["usuario"], "nombre": e["nombre"], "en_plantilla": True} for e in equipo]
+	for usuario in sorted({d["empleado"] for d in datos} - en_plantilla, key=lambda u: get_fullname(u).lower()):
+		personas.append({"usuario": usuario, "nombre": get_fullname(usuario), "en_plantilla": False})
+
+	return {
+		"anio": anio,
+		"mes": mes,
+		"columnas": columnas,
+		"datos": datos,
+		"filas": datos_proyectos(sorted(con_datos - set(CONCEPTOS_SEMANALES))),
+		"conceptos": [c for c in CONCEPTOS_SEMANALES if c in con_datos],
+		"personas": personas,
+		"yo": frappe.session.user,
+		**vista_comparativa(),
 	}
