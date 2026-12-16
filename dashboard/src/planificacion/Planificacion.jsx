@@ -3,6 +3,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import EditorSemana from "./EditorSemana";
 import ResumenHoras, { SelectorPeriodo } from "./ResumenHoras";
+import ComparativaHoras, { SelectorComparacion } from "./ComparativaHoras";
 import { BarraSemana, NavegadorSemana } from "./NavegadorSemana";
 import { primeraSemanaEditable } from "./calculo";
 import { mensajeDeError } from "../lib/errores";
@@ -33,6 +34,8 @@ export default function Planificacion() {
   const [mes, setMes] = useState(() => Number(objetivo.slice(5, 7)));
   const [cambiosPendientes, setCambiosPendientes] = useState(false);
   const [vista, setVista] = useState("semana");
+  // En Mes y Año: planificado frente a disponible, o cargado frente a planificado
+  const [comparacion, setComparacion] = useState("disponible");
   const [seleccion, setSeleccionEstado] = useState(seleccionGuardada);
 
   const setSeleccion = useCallback((usuarios) => {
@@ -99,6 +102,8 @@ export default function Planificacion() {
       )}
     </div>
   );
+  // Mes y Año: el resumen de lo planificado frente a lo disponible, o lo cargado frente a lo planificado
+  const Resumen = comparacion === "cargado" ? ComparativaHoras : ResumenHoras;
   // Mientras llega la semana (o al cambiar a otra) se ve la anterior; el editor solo con la suya
   const infoDeLaSemana = info && info.semana.lunes === lunes ? info : null;
 
@@ -125,17 +130,20 @@ export default function Planificacion() {
       </div>
 
       {vista !== "semana" && (
-            <ResumenHoras
-              anio={anio}
-              mes={vista === "mes" ? mes : null}
-              selectorPeriodo={
-                <SelectorPeriodo anio={anio} mes={vista === "mes" ? mes : null} onCambiar={cambiarPeriodo} />
-              }
-              seleccion={seleccion}
-              onSeleccion={setSeleccion}
-              onAbrirSemana={abrirSemana}
-              onAbrirMes={abrirMes}
-            />
+        <Resumen
+          anio={anio}
+          mes={vista === "mes" ? mes : null}
+          selectorPeriodo={
+            <>
+              <SelectorPeriodo anio={anio} mes={vista === "mes" ? mes : null} onCambiar={cambiarPeriodo} />
+              <SelectorComparacion valor={comparacion} onCambiar={setComparacion} />
+            </>
+          }
+          seleccion={seleccion}
+          onSeleccion={setSeleccion}
+          onAbrirSemana={abrirSemana}
+          onAbrirMes={abrirMes}
+        />
       )}
 
       {vista === "semana" && (
