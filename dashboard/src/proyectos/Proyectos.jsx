@@ -44,6 +44,16 @@ function totalVisible(proyectos, anio) {
   return total;
 }
 
+// Un proyecto de la lista por su código, también entre los contratos basados de los acuerdos marco
+function buscarProyecto(proyectos, codigo) {
+  for (const p of proyectos) {
+    if (p.name === codigo) return p;
+    const basado = (p.contratos_basados ?? []).find((c) => c.name === codigo);
+    if (basado) return basado;
+  }
+  return null;
+}
+
 function IconoFiltro() {
   return (
     <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
@@ -113,6 +123,15 @@ export default function Proyectos() {
   const cambiarBusqueda = (texto) => {
     setBusqueda(texto);
     setDesplegados(new Set());
+  };
+
+  // Tras guardar en la ficha: se recarga la lista y la ficha sigue abierta con el proyecto guardado (en
+  // la misma pestaña). Si con los filtros puestos ya no sale en la lista, la ficha se cierra.
+  const abrirGuardado = async (codigo, pestana) => {
+    recargarAnios();
+    const nuevos = await mutate();
+    const guardado = buscarProyecto(nuevos?.message ?? [], codigo);
+    setFicha((actual) => (guardado ? { proyecto: guardado, pestana, version: (actual?.version ?? 0) + 1 } : null));
   };
 
   const acciones = {
@@ -257,15 +276,14 @@ export default function Proyectos() {
 
       {ficha && (
         <FichaProyecto
+          // Tras guardar se monta de nuevo con el proyecto recargado
+          key={ficha.version ?? 0}
           proyecto={ficha.proyecto}
           acuerdoMarco={ficha.acuerdoMarco}
           editarAlAbrir={ficha.editar}
+          pestanaInicial={ficha.pestana}
           onCerrar={() => setFicha(null)}
-          onGuardado={() => {
-            setFicha(null);
-            mutate();
-            recargarAnios();
-          }}
+          onGuardado={abrirGuardado}
         />
       )}
 

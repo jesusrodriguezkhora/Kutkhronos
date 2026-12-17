@@ -547,7 +547,7 @@ class Proyecto(Document):
 		if not tiene_fee(self.name):
 			frappe.throw(
 				f"Para pasar a {self.estado} hace falta un fee estimate guardado con honorarios. "
-				"Guárdalo en la pestaña Fee Estimate y vuelve a cambiar el estado."
+				"Rellena los honorarios en la pestaña Fee Estimate y guarda."
 			)
 
 	def validar_motivo_rechazo(self):

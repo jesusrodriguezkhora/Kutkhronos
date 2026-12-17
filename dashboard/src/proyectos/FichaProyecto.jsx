@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useFrappeCreateDoc, useFrappeGetCall, useFrappeGetDocList, useFrappeUpdateDoc } from "frappe-react-sdk";
+import { useFrappeCreateDoc, useFrappeGetCall, useFrappeGetDocList, useFrappePostCall } from "frappe-react-sdk";
 import {
   TIPOS_SUELTOS,
   ESTADOS,
@@ -25,6 +25,8 @@ import AreaTexto from "../componentes/AreaTexto";
 import Propuesta from "./Propuesta";
 
 const clases = ESTILOS.claro;
+// Lo que cuenta la pestaña Fee Estimate mientras no se toque
+const FEE_SIN_CAMBIOS = { hayCambios: false, datos: null, bloqueo: null };
 
 // Valores del formulario a partir de un proyecto existente o de un acuerdo marco (nuevo contrato basado)
 function valoresIniciales(proyecto, acuerdoMarco) {
@@ -139,11 +141,15 @@ function CampoLectura({ etiqueta, valor }) {
 //     o directamente en edición con editarAlAbrir (botón Editar de la tabla)
 //   - nuevo proyecto:         sin proyecto ni acuerdoMarco (empieza en edición)
 //   - nuevo contrato basado:  con acuerdoMarco (empieza en edición)
-// Al guardar (alta o edición) se llama a onGuardado, que cierra la ficha y recarga la lista.
+// Un solo «Guardar» para toda la ficha: «Editar» desbloquea a la vez Datos y Fee Estimate, y al guardar se
+// guardan los dos juntos, todo o nada (prototipo.api.proyectos.guardar_ficha). Solo se puede guardar si
+// algo ha cambiado. Al guardar se llama a onGuardado(código, pestaña): la lista se recarga y la ficha
+// sigue abierta con lo guardado (un proyecto nuevo se abre ya creado, para preparar su fee).
 export default function FichaProyecto({
   proyecto,
   acuerdoMarco,
   editarAlAbrir = false,
+  pestanaInicial = "datos",
   onCerrar,
   onGuardado,
 }) {
@@ -163,11 +169,13 @@ export default function FichaProyecto({
   const [editando, setEditando] = useState(esNuevo || (editarAlAbrir && proyecto?.estado !== "Cerrado"));
   const [datos, setDatos] = useState(() => valoresIniciales(proyecto, acuerdoMarco));
   const [error, setError] = useState(null);
-  const [pestana, setPestana] = useState("datos");
-  const [propuestaConCambios, setPropuestaConCambios] = useState(false);
+  const [pestana, setPestana] = useState(pestanaInicial);
+  // Lo que cuenta la pestaña Fee Estimate ({hayCambios, datos, bloqueo}). Al descartar, se monta de nuevo.
+  const [fee, setFee] = useState(FEE_SIN_CAMBIOS);
+  const [reinicioFee, setReinicioFee] = useState(0);
 
   const { createDoc, loading: creando } = useFrappeCreateDoc();
-  const { updateDoc, loading: actualizando } = useFrappeUpdateDoc();
+  const { call: llamarGuardarFicha, loading: actualizando } = useFrappePostCall("prototipo.api.proyectos.guardar_ficha");
   const guardando = creando || actualizando;
 
   // Posibles coordinadores para el selector. Solo se piden al editar (null = no lanzar la petición)
@@ -206,6 +214,10 @@ export default function FichaProyecto({
 
   const hayCambios =
     JSON.stringify(datos) !== JSON.stringify(valoresIniciales(proyecto, acuerdoMarco));
+
+  // Cambios de la ficha entera (los datos solo cuentan en edición)
+  const datosCambiados = editando && hayCambios;
+  const hayCambiosFicha = datosCambiados || fee.hayCambios;
 
   const cambiar = (campo, valor) => setDatos((d) => ({ ...d, [campo]: valor }));
 
@@ -261,8 +273,7 @@ export default function FichaProyecto({
     }));
 
     const cerrar = () => {
-    const datosSinGuardar = editando && hayCambios;
-    if ((datosSinGuardar || propuestaConCambios) && !window.confirm("Hay cambios sin guardar. ¿Descartarlos?")) {
+    if (hayCambiosFicha && !window.confirm("Hay cambios sin guardar. ¿Descartarlos?")) {
       return;
     }
     onCerrar();
@@ -275,10 +286,13 @@ export default function FichaProyecto({
     setEditando(true);
   };
 
+  // Cancelar descarta los cambios de las dos pestañas
   const cancelarEdicion = () => {
     // Si se abrió para editar, cancelar cierra la ficha en vez de pasar al detalle
     if (esNuevo || editarAlAbrir) return cerrar();
     setDatos(valoresIniciales(proyecto));
+    setFee(FEE_SIN_CAMBIOS);
+    setReinicioFee((n) => n + 1);
     setError(null);
     setEditando(false);
   };
@@ -295,6 +309,7 @@ export default function FichaProyecto({
     e.preventDefault();
     setError(null);
     if (
+      datosCambiados &&
       vaACerrar &&
       !window.confirm(
         `Vas a cerrar el proyecto ${proyecto.name}.\n\nUn proyecto cerrado ya no admite cambios, ni horas imputadas ni ` +
@@ -335,15 +350,21 @@ export default function FichaProyecto({
 
     try {
       if (esNuevo) {
-        await createDoc("Proyecto", {
+        const creado = await createDoc("Proyecto", {
           ...valores,
           tipo: datos.tipo,
           ...(esNuevoBasado && { acuerdo_marco: acuerdoMarco.name }),
         });
+        onGuardado(creado.name, "datos");
       } else {
-        await updateDoc("Proyecto", proyecto.name, valores);
+        // Datos y fee juntos: si falla uno, no se guarda ninguno
+        await llamarGuardarFicha({
+          proyecto: proyecto.name,
+          datos: datosCambiados ? valores : null,
+          fee: fee.hayCambios ? fee.datos : null,
+        });
+        onGuardado(proyecto.name, pestana);
       }
-      onGuardado();
     } catch (err) {
       setError(mensajeDeError(err));
     }
@@ -367,7 +388,9 @@ export default function FichaProyecto({
     !datos.estado && "estado",
     (datos.importe === "" || datos.importe == null) && "importe",
   ].filter(Boolean);
-  const puedeGuardar = !guardando && faltan.length === 0 && !faltaMotivo;
+  // Solo con algo cambiado; los obligatorios de los datos, si se guardan los datos
+  const datosValidos = faltan.length === 0 && !faltaMotivo;
+  const puedeGuardar = !guardando && hayCambiosFicha && (!datosCambiados || datosValidos) && !fee.bloqueo;
 
   // --- Cuerpo en modo detalle ---
   const vistaDetalle = !esNuevo && (
@@ -773,7 +796,7 @@ export default function FichaProyecto({
         {exigeFee &&
           (esNuevo
             ? "Para pasarlo a aceptado, guárdalo primero y prepara su fee estimate. "
-            : "Para pasar a aceptado hace falta un fee estimate guardado con honorarios. ")}
+            : "Para pasar a aceptado hace falta un fee estimate con honorarios (pestaña Fee Estimate). ")}
         {esBasado && (
           <>
             Contrato basado del acuerdo marco{" "}
@@ -828,49 +851,6 @@ export default function FichaProyecto({
             )}
 
             {editando ? vistaEdicion : vistaDetalle}
-
-            {error && (
-              <p className="mx-6 mb-2 whitespace-pre-line rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm text-salvia-950">
-                {error}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
-              {editando && faltan.length > 0 && (
-                <p className="mr-auto self-center text-xs text-salvia-950/60">Falta: {faltan.join(", ")}</p>
-              )}
-              {editando ? (
-                <>
-                  <button
-                    key="cancelar"
-                    type="button"
-                    onClick={cancelarEdicion}
-                    className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    key="guardar"
-                    type="submit"
-                    disabled={!puedeGuardar}
-                    className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {guardando ? "Guardando…" : vaACerrar ? "Cerrar proyecto" : "Guardar"}
-                  </button>
-                </>
-              ) : cerrado ? (
-                <p className="self-center text-xs text-salvia-950/60">Proyecto cerrado: solo lectura.</p>
-              ) : (
-                <button
-                  key="editar"
-                  type="button"
-                  onClick={empezarEdicion}
-                  className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
-                >
-                  Editar
-                </button>
-              )}
-            </div>
           </>
         )}
 
@@ -878,10 +858,60 @@ export default function FichaProyecto({
             al cambiar de pestaña */}
         {!esNuevo && (
           <div className={pestana === "propuesta" ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-            <Propuesta proyecto={proyecto.name} soloLectura={cerrado} onCambiosPendientes={setPropuestaConCambios} />
+            <Propuesta
+              key={reinicioFee}
+              proyecto={proyecto.name}
+              soloLectura={cerrado || !editando}
+              cerrado={cerrado}
+              onCambio={setFee}
+            />
           </div>
         )}
-        
+
+        {/* Un solo pie para las dos pestañas: Editar, o Cancelar y Guardar (datos y fee juntos) */}
+        {error && (
+          <p className="mx-6 my-2 whitespace-pre-line rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm text-salvia-950">
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
+          {editando && (faltan.length > 0 || fee.bloqueo) && (
+            <p className="mr-auto self-center text-xs text-salvia-950/60">
+              {faltan.length > 0 ? `Falta: ${faltan.join(", ")}` : fee.bloqueo}
+            </p>
+          )}
+          {editando ? (
+            <>
+              <button
+                key="cancelar"
+                type="button"
+                onClick={cancelarEdicion}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+              >
+                Cancelar
+              </button>
+              <button
+                key="guardar"
+                type="submit"
+                disabled={!puedeGuardar}
+                className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {guardando ? "Guardando…" : vaACerrar ? "Cerrar proyecto" : "Guardar"}
+              </button>
+            </>
+          ) : cerrado ? (
+            <p className="self-center text-xs text-salvia-950/60">Proyecto cerrado: solo lectura.</p>
+          ) : (
+            <button
+              key="editar"
+              type="button"
+              onClick={empezarEdicion}
+              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+            >
+              Editar
+            </button>
+          )}
+        </div>
       </form>
 
       {cambiandoTipo && (

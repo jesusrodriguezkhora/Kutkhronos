@@ -59,14 +59,13 @@ def obtener_propuesta(proyecto):
 	return respuesta
 
 
-@frappe.whitelist(methods=["POST"])
-def guardar_propuesta(proyecto, datos):
-	"""Crea o actualiza la propuesta de un proyecto. Solo para los roles de gestión.
+def guardar_fee(proyecto, datos):
+	"""Crea o actualiza la propuesta (fee estimate) de un proyecto. Se guarda junto con los datos del
+	proyecto desde la ficha: ver proyectos.guardar_ficha, que comprueba el rol.
 	datos = {"honorarios", "viajes", "otros_costes_directos", "subcontratacion", "horas": {posición: horas}}
 	Los costes y los márgenes los calcula el controlador de Propuesta."""
-	exigir_rol(*ROLES_GESTION)
 	comprobar_proyecto(proyecto)
-	datos = frappe.parse_json(datos) or {}
+	datos = datos or {}
 
 	if frappe.db.exists("Propuesta", proyecto):
 		doc = frappe.get_doc("Propuesta", proyecto)
@@ -81,4 +80,3 @@ def guardar_propuesta(proyecto, datos):
 	doc.set("lineas", [{"categoria": p, "horas": cint(horas.get(p))} for p in POSICIONES])
 
 	doc.save(ignore_permissions=True)
-	return obtener_propuesta(proyecto)

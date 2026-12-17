@@ -1,10 +1,12 @@
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo.api.propuestas import guardar_fee
 from prototipo.prototipo.doctype.proyecto.proyecto import (
 	ESTADO_ACEPTADO,
 	ESTADO_CERRADO,
 	ESTADOS_COMPUTABLES,
+	ESTADOS_CON_FEE,
 	cambiar_tipo,
 	comprobar_cambio_tipo,
 	proximo_codigo,
@@ -253,6 +255,35 @@ def obtener_proyectos(filtros=None):
 	principales.sort(key=lambda p: p.creation, reverse=True)
 
 	return principales
+
+
+@frappe.whitelist(methods=["POST"])
+def guardar_ficha(proyecto, datos=None, fee=None):
+	"""Guarda la ficha de un proyecto (sus datos y su fee estimate) con un solo «Guardar»: todo o nada.
+	Si algo falla, Frappe deshace la petición entera y no se guarda ninguna de las dos cosas.
+	Solo para los roles de gestión (y, para los datos, con permiso de escritura en el proyecto).
+	- datos: los campos del proyecto, como los manda la ficha (None si no han cambiado)
+	- fee: como en propuestas.guardar_fee (None si no ha cambiado)
+	El orden importa: para pasar a Aceptado hace falta el fee guardado con honorarios, y un proyecto
+	cerrado ya no admite cambios en su fee. Por eso, si el proyecto queda aceptado o cerrado, primero se
+	guarda el fee; si no (p. ej., vuelve a oportunidad y se le quitan los honorarios), primero los datos."""
+	exigir_rol(*ROLES_GESTION)
+	datos = frappe.parse_json(datos) if datos else None
+	fee = frappe.parse_json(fee) if fee else None
+
+	doc = frappe.get_doc("Proyecto", proyecto)
+	if datos:
+		doc.update(datos)
+	pasos = []
+	if datos:
+		pasos.append(doc.save)
+	if fee:
+		pasos.append(lambda: guardar_fee(proyecto, fee))
+	if doc.estado in (*ESTADOS_CON_FEE, ESTADO_CERRADO):
+		pasos.reverse()
+	for paso in pasos:
+		paso()
+	return {"proyecto": doc.name}
 
 
 @frappe.whitelist(methods=["POST"])
