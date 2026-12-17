@@ -36,6 +36,10 @@ export default function Planificacion() {
   const [vista, setVista] = useState("semana");
   // Mes y Año: planificado frente a disponible, o cargado frente a planificado (la semana, solo lo primero)
   const [comparacion, setComparacion] = useState("disponible");
+  // Filtros de Mes y Año (los mismos en las dos comparaciones): proyectos elegidos (vacío: todos) y
+  // «Mis proyectos / Todos» (null: lo que toque según el rol)
+  const [proyectos, setProyectos] = useState([]);
+  const [soloMios, setSoloMios] = useState(null);
   const [seleccion, setSeleccionEstado] = useState(seleccionGuardada);
 
   const setSeleccion = useCallback((usuarios) => {
@@ -141,6 +145,10 @@ export default function Planificacion() {
           }
           seleccion={seleccion}
           onSeleccion={setSeleccion}
+          proyectos={proyectos}
+          onProyectos={setProyectos}
+          soloMios={soloMios}
+          onSoloMios={setSoloMios}
           onAbrirSemana={abrirSemana}
           onAbrirMes={abrirMes}
         />

@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
 import BarraGrupos from "../componentes/grupos/BarraGrupos";
-import FiltroPersonas from "../vacaciones/FiltroPersonas";
-import { LeyendaComparado, SelectorAlcance, ValorComparado } from "./Comparado";
+import { LeyendaComparado, ValorComparado } from "./Comparado";
+import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
 
 // Horas cargadas frente a planificadas de un mes (columnas: sus semanas) o de un año (columnas: sus
 // meses), de prototipo.api.planificacion.comparativa_horas. Dos formas de verlo:
@@ -262,11 +262,23 @@ function Pie({ info, grupos, texto }) {
   );
 }
 
-// Cabecera (periodo, agrupación, alcance y filtro de personas) y tabla de la comparación.
-// seleccion: usuarios elegidos en el filtro de personas (vacío: todo el equipo)
-export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccion, selectorPeriodo, onAbrirSemana, onAbrirMes }) {
+// Cabecera (periodo, filtros, grupos, agrupación y leyenda) y tabla de la comparación.
+// seleccion: usuarios elegidos (vacío: todo el equipo); proyectos: códigos elegidos (vacío: todos);
+// soloMios: «Mis proyectos» (true), «Todos» (false) o lo que toque según el rol (null)
+export default function ComparativaHoras({
+  anio,
+  mes,
+  seleccion = [],
+  onSeleccion,
+  proyectos = [],
+  onProyectos,
+  soloMios = null,
+  onSoloMios,
+  selectorPeriodo,
+  onAbrirSemana,
+  onAbrirMes,
+}) {
   const [agrupacion, setAgrupacion] = useState("persona");
-  const [soloMios, setSoloMios] = useState(null); // null: lo que toque según el rol (vista_completa)
   const { data, error, isLoading } = useFrappeGetCall(
     "prototipo.api.planificacion.comparativa_horas",
     { anio, mes: mes ?? 0 },
@@ -274,14 +286,17 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
     { keepPreviousData: true }
   );
   const info = data?.message;
-  const alcance = soloMios ?? (info ? !info.vista_completa : false);
+  // «Mis proyectos» solo para quien no tiene la vista completa (CEO y Administración ven todo)
+  const alcance = info ? !info.vista_completa && (soloMios ?? true) : false;
+  const filtro = info ? filtroDeProyectos(proyectos, alcance, info.mis_proyectos) : null;
 
   let contenido = null;
   if (error) contenido = <p className="text-sm text-red-600">{mensajeDeError(error)}</p>;
   else if (!info) contenido = isLoading ? <p className="text-sm text-salvia-950/50">Cargando…</p> : null;
   else {
     const elegidas = new Set(seleccion);
-    const filaVisible = (fila) => !alcance || info.mis_proyectos.includes(fila);
+    // Con un filtro de proyectos, solo esos proyectos (ni Comercial, ni Interno, ni Formación)
+    const filaVisible = (fila) => !filtro || filtro(fila);
     const datos = info.datos.filter((d) => (!elegidas.size || elegidas.has(d.empleado)) && filaVisible(d.fila));
     const grupos = agrupar(datos);
     const personasPorUsuario = Object.fromEntries(info.personas.map((p) => [p.usuario, p]));
@@ -303,25 +318,16 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
       </p>
     ) : !personas.length ? (
       <p className="rounded-xl border border-salvia-900/10 bg-white px-4 py-6 text-sm text-salvia-950/50">
-        No hay horas planificadas ni cargadas
-        {alcance ? " en tus proyectos" : ""}
-        {seleccion.length ? " de las personas elegidas" : ""} en las semanas cerradas de este periodo.
+        No hay horas planificadas ni cargadas en las semanas cerradas de este periodo
+        {seleccion.length || filtro ? " con estos filtros" : ""}.
       </p>
     ) : (
-      <div className="space-y-3">
-        <div className={`max-h-[70vh] overflow-auto rounded-xl border border-salvia-900/10 ${isLoading ? "opacity-60" : ""}`}>
-          {agrupacion === "persona" ? (
-            <TablaPorEmpleado info={info} personas={personas} grupos={grupos} onAbrir={abrir} />
-          ) : (
-            <TablaPorProyecto info={info} filas={filas} personasPorUsuario={personasPorUsuario} grupos={grupos} onAbrir={abrir} />
-          )}
-        </div>
-        <LeyendaComparado conBarra>
-          <span>
-            · Solo semanas con la carga cerrada; las demás salen como «pendiente».
-            {alcance ? " Solo los proyectos que coordinas." : ""}
-          </span>
-        </LeyendaComparado>
+      <div className={`max-h-[70vh] overflow-auto rounded-xl border border-salvia-900/10 ${isLoading ? "opacity-60" : ""}`}>
+        {agrupacion === "persona" ? (
+          <TablaPorEmpleado info={info} personas={personas} grupos={grupos} onAbrir={abrir} />
+        ) : (
+          <TablaPorProyecto info={info} filas={filas} personasPorUsuario={personasPorUsuario} grupos={grupos} onAbrir={abrir} />
+        )}
       </div>
     );
   }
@@ -330,18 +336,39 @@ export default function ComparativaHoras({ anio, mes, seleccion = [], onSeleccio
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         {selectorPeriodo}
-        <Pestanas
-          etiqueta="Agrupar"
-          valor={agrupacion}
-          onCambiar={setAgrupacion}
-          opciones={[
-            ["persona", "Por empleado"],
-            ["proyecto", "Por proyecto"],
-          ]}
-        />
-        <SelectorAlcance soloMios={alcance} onCambiar={setSoloMios} />
-        <FiltroPersonas personas={info?.personas ?? []} seleccion={seleccion} yo={info?.yo} onChange={onSeleccion} />
-        {info && <BarraGrupos personas={info.personas} seleccion={seleccion} yo={info.yo} onSeleccion={onSeleccion} />}
+        {info && (
+          <>
+            <FiltrosResumen
+              personas={info.personas}
+              yo={info.yo}
+              seleccion={seleccion}
+              onSeleccion={onSeleccion}
+              proyectos={info.filas}
+              elegidos={proyectos}
+              onElegidos={onProyectos}
+              vistaCompleta={info.vista_completa}
+              misProyectos={info.mis_proyectos}
+              soloMios={alcance}
+              onSoloMios={onSoloMios}
+            />
+            <BarraGrupos personas={info.personas} seleccion={seleccion} yo={info.yo} onSeleccion={onSeleccion} />
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          <Pestanas
+            etiqueta="Agrupar"
+            valor={agrupacion}
+            onCambiar={setAgrupacion}
+            opciones={[
+              ["persona", "Por empleado"],
+              ["proyecto", "Por proyecto"],
+            ]}
+          />
+          <LeyendaComparado conBarra>
+            <span className="block">Solo semanas con la carga cerrada; las demás salen como «pendiente».</span>
+            {filtro && <span className="block">Con un filtro de proyectos, solo cuentan las horas de esos proyectos.</span>}
+          </LeyendaComparado>
+        </div>
       </div>
       {contenido}
     </div>

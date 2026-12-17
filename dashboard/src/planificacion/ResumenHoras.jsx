@@ -1,7 +1,8 @@
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
 import BarraGrupos from "../componentes/grupos/BarraGrupos";
-import FiltroPersonas from "../vacaciones/FiltroPersonas";
+import Ayuda from "./Ayuda";
+import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
 import { MESES, anchoOcupacion, colorOcupacion, horasCortas } from "./calculo";
 
 // Resumen de la planificación de horas (prototipo.api.planificacion.resumen_horas): una fila por
@@ -51,9 +52,45 @@ function desglose(total, conceptos) {
     .join(" · ");
 }
 
-// Cabecera (periodo y filtro de personas) y tabla del resumen.
-// seleccion: usuarios elegidos en el filtro de personas (vacío: todo el equipo)
-export default function ResumenHoras({ anio, mes, seleccion = [], onSeleccion, selectorPeriodo, onAbrirSemana, onAbrirMes }) {
+// Leyenda de los colores, en el «?» de la cabecera
+function LeyendaResumen({ esMes, filtrado }) {
+  return (
+    <Ayuda etiqueta="Qué significan los números y colores">
+      <span className="block font-semibold text-salvia-950">Horas planificadas / disponibles</span>
+      {[
+        ["bg-amber-400", "Menos del 50 %"],
+        ["bg-salvia-400", "50-89 %"],
+        ["bg-salvia-700", "90-100 %"],
+        ["bg-red-500", "Por encima"],
+      ].map(([color, texto]) => (
+        <span key={texto} className="flex items-center gap-1.5">
+          <span className={`inline-block h-1.5 w-4 rounded-full ${color}`} />
+          {texto}
+        </span>
+      ))}
+      <span className="block">Disponibles: la jornada de cada día laborable, sin festivos.</span>
+      {filtrado && <span className="block">Con un filtro de proyectos, solo cuentan las horas de esos proyectos.</span>}
+      <span className="block">{esMes ? "Pulsa una semana para abrirla." : "Pulsa un mes para verlo por semanas."}</span>
+    </Ayuda>
+  );
+}
+
+// Cabecera (periodo, filtros, grupos y leyenda) y tabla del resumen.
+// seleccion: usuarios elegidos (vacío: todo el equipo); proyectos: códigos elegidos (vacío: todos);
+// soloMios: «Mis proyectos» (true), «Todos» (false) o lo que toque según el rol (null)
+export default function ResumenHoras({
+  anio,
+  mes,
+  seleccion = [],
+  onSeleccion,
+  proyectos = [],
+  onProyectos,
+  soloMios = null,
+  onSoloMios,
+  selectorPeriodo,
+  onAbrirSemana,
+  onAbrirMes,
+}) {
   const { data, error, isLoading } = useFrappeGetCall(
     "prototipo.api.planificacion.resumen_horas",
     { anio, mes: mes ?? 0 },
@@ -61,18 +98,41 @@ export default function ResumenHoras({ anio, mes, seleccion = [], onSeleccion, s
     { keepPreviousData: true }
   );
   const info = data?.message;
+  // «Mis proyectos» solo para quien no tiene la vista completa (CEO y Administración ven todo)
+  const alcance = info ? !info.vista_completa && (soloMios ?? true) : false;
+  const filtro = info ? filtroDeProyectos(proyectos, alcance, info.mis_proyectos) : null;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         {selectorPeriodo}
-        <FiltroPersonas personas={info?.personas ?? []} seleccion={seleccion} yo={info?.yo} onChange={onSeleccion} />
-        {info && <BarraGrupos personas={info.personas} seleccion={seleccion} yo={info.yo} onSeleccion={onSeleccion} />}
+        {info && (
+          <>
+            <FiltrosResumen
+              personas={info.personas}
+              yo={info.yo}
+              seleccion={seleccion}
+              onSeleccion={onSeleccion}
+              proyectos={info.proyectos}
+              elegidos={proyectos}
+              onElegidos={onProyectos}
+              vistaCompleta={info.vista_completa}
+              misProyectos={info.mis_proyectos}
+              soloMios={alcance}
+              onSoloMios={onSoloMios}
+            />
+            <BarraGrupos personas={info.personas} seleccion={seleccion} yo={info.yo} onSeleccion={onSeleccion} />
+            <span className="ml-auto">
+              <LeyendaResumen esMes={Boolean(mes)} filtrado={Boolean(filtro)} />
+            </span>
+          </>
+        )}
       </div>
       <TablaResumen
         info={info}
         error={error}
         isLoading={isLoading}
         seleccion={seleccion}
+        filtro={filtro}
         onAbrirSemana={onAbrirSemana}
         onAbrirMes={onAbrirMes}
       />
@@ -80,7 +140,8 @@ export default function ResumenHoras({ anio, mes, seleccion = [], onSeleccion, s
   );
 }
 
-function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbrirMes }) {
+// filtro: null o la función que dice qué proyectos cuentan (ver filtroDeProyectos)
+function TablaResumen({ info, error, isLoading, seleccion, filtro, onAbrirSemana, onAbrirMes }) {
 
   if (error) return <p className="text-sm text-red-600">{mensajeDeError(error)}</p>;
   if (!info) return isLoading ? <p className="text-sm text-salvia-950/50">Cargando resumen…</p> : null;
@@ -93,16 +154,37 @@ function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbri
   }
 
   const esMes = Boolean(info.mes);
-  const filtrado = seleccion.length > 0;
-  const personas = filtrado ? info.personas.filter((p) => seleccion.includes(p.usuario)) : info.personas;
+
+  // Con un filtro de proyectos, lo planificado es solo lo de esos proyectos
+  const celda = (usuario, clave) => {
+    const valor = info.celdas[usuario]?.[clave] ?? {};
+    if (!filtro) return valor;
+    const horas = Object.entries(info.por_proyecto[usuario]?.[clave] ?? {});
+    return { ...valor, planificado: horas.reduce((t, [proyecto, h]) => t + (filtro(proyecto) ? h : 0), 0) };
+  };
+  const totalDe = (usuario) => {
+    if (!filtro) return info.totales[usuario];
+    const total = info.columnas.reduce(
+      (t, c) => {
+        const v = celda(usuario, c.clave);
+        return { planificado: t.planificado + (v.planificado || 0), capacidad: t.capacidad + (v.capacidad || 0) };
+      },
+      { planificado: 0, capacidad: 0 }
+    );
+    return { ...total, conceptos: { Proyecto: total.planificado } };
+  };
+
+  // Las personas elegidas y, con un filtro de proyectos, solo quien tiene horas en ellos
+  const personas = info.personas.filter(
+    (p) => (!seleccion.length || seleccion.includes(p.usuario)) && (!filtro || totalDe(p.usuario).planificado > 0)
+  );
   if (!personas.length) {
     return (
       <p className="rounded-xl border border-salvia-900/10 bg-white px-4 py-6 text-sm text-salvia-950/50">
-        Ninguna de las personas elegidas tiene horas en este periodo.
+        Nadie tiene horas planificadas en este periodo con estos filtros.
       </p>
     );
   }
-  const celda = (usuario, clave) => info.celdas[usuario]?.[clave] ?? {};
 
   // Totales del equipo por columna y en total
   const equipo = Object.fromEntries(
@@ -152,7 +234,7 @@ function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbri
             {personas.map((p) => {
               const esYo = p.usuario === info.yo;
               const fondo = esYo ? "bg-amber-50" : "bg-white";
-              const total = info.totales[p.usuario];
+              const total = totalDe(p.usuario);
               return (
                 <tr key={p.usuario}>
                   <th
@@ -184,7 +266,7 @@ function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbri
           <tfoot className="border-t border-salvia-900/15">
             <tr>
               <th scope="row" className={`${CELDA} sticky left-0 z-10 bg-salvia-100 text-left font-semibold`}>
-                {filtrado ? "Total de las personas elegidas" : "Todo el equipo"}
+                {seleccion.length || filtro ? "Total" : "Todo el equipo"}
               </th>
               {info.columnas.map((c) => (
                 <td key={c.clave} className={`${CELDA} bg-salvia-100`}>
@@ -198,24 +280,6 @@ function TablaResumen({ info, error, isLoading, seleccion, onAbrirSemana, onAbri
           </tfoot>
         </table>
       </div>
-
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-salvia-950/60">
-        <li className="font-semibold text-salvia-950/70">Planificadas / disponibles</li>
-        {[
-          ["bg-amber-400", "Menos del 50 %"],
-          ["bg-salvia-400", "50-89 %"],
-          ["bg-salvia-700", "90-100 %"],
-          ["bg-red-500", "Por encima"],
-        ].map(([color, texto]) => (
-          <li key={texto} className="flex items-center gap-1.5">
-            <span className={`inline-block h-1.5 w-4 rounded-full ${color}`} />
-            {texto}
-          </li>
-        ))}
-        <li>
-          · Disponibles: la jornada de cada día laborable, sin festivos. {esMes ? "Pulsa una semana para abrirla." : `Pulsa un mes para verlo por semanas.`}
-        </li>
-      </ul>
     </div>
   );
 }

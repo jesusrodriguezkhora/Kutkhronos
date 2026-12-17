@@ -1,5 +1,6 @@
 import { formatearPorcentajeValor } from "../lib/formato";
 import { horasCortas } from "./calculo";
+import Ayuda from "./Ayuda";
 
 // Horas cargadas frente a planificadas (semanas con la carga cerrada). Lo usan la vista Semana y los
 // resúmenes del mes y del año.
@@ -82,24 +83,24 @@ export function ValorComparado({ cargado = 0, planificado = 0, negrita = false, 
   );
 }
 
-// Leyenda de la comparación, bajo las tablas
+// Leyenda de la comparación, en un «?». `children`: líneas de más (cada una, un <span className="block">)
 export function LeyendaComparado({ children, conBarra = false }) {
   const muestra = (color, texto) => (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="flex items-center gap-1.5">
       <IconoAdvertencia className={color} />
       {texto}
     </span>
   );
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-salvia-950/60">
-      <span className="font-semibold text-salvia-950/70">Horas cargadas / planificadas</span>
+    <Ayuda etiqueta="Qué significan los números y colores">
+      <span className="block font-semibold text-salvia-950">Horas cargadas / planificadas</span>
       {muestra(COLOR_AVISO.ambar, "Más del 15 % por encima")}
       {muestra(COLOR_AVISO.rojo, "Más del 30 % por encima")}
       {muestra(COLOR_AVISO.azul, "Sin planificar")}
-      {conBarra && <span>· La barra: lo cargado sobre lo planificado.</span>}
-      <span>· Sin vacaciones (no se cargan).</span>
+      {conBarra && <span className="block">La barra: lo cargado sobre lo planificado.</span>}
+      <span className="block">Sin vacaciones (no se cargan).</span>
       {children}
-    </div>
+    </Ayuda>
   );
 }
 

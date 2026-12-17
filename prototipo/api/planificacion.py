@@ -369,6 +369,9 @@ def resumen_horas(anio, mes=None):
 	- celdas: {usuario: {clave: {planificado, capacidad}}}
 	- totales: {usuario: {planificado, capacidad, conceptos: {concepto: horas}}}
 	- conceptos: los conceptos del desglose, en orden (Proyecto, Comercial, Interno, Formación, Vacaciones)
+	- por_proyecto: {usuario: {clave: {proyecto: horas}}}, para filtrar por proyectos en la página
+	- proyectos: los proyectos con horas planificadas en el periodo
+	- vista_completa y mis_proyectos: ver vista_comparativa
 
 	La capacidad de una semana es la suma de la jornada de sus días laborables (sin festivos), con la
 	jornada que cada persona tiene hoy en sus datos laborales."""
@@ -392,6 +395,7 @@ def resumen_horas(anio, mes=None):
 
 	celdas = {}
 	totales = {}
+	por_proyecto = {}
 
 	def sumar(usuario, clave, campo, horas):
 		celda = celdas.setdefault(usuario, {}).setdefault(clave, {"planificado": 0, "capacidad": 0})
@@ -410,17 +414,17 @@ def resumen_horas(anio, mes=None):
 	# Planificado: todo lo de la tabla de planificación (proyectos, comercial, interno, formación y vacaciones)
 	planificado = (
 		frappe.db.sql(
-			"""select p.semana, a.empleado, a.concepto, sum(a.horas)
+			"""select p.semana, a.empleado, a.concepto, a.proyecto, sum(a.horas)
 			from `tabAsignacion Planificacion` a
 			join `tabPlanificacion Semana` p on p.name = a.parent
 			where a.parenttype = 'Planificacion Semana' and p.semana between %s and %s
-			group by p.semana, a.empleado, a.concepto""",
+			group by p.semana, a.empleado, a.concepto, a.proyecto""",
 			(semanas[0], semanas[-1]),
 		)
 		if semanas
 		else []
 	)
-	for semana, empleado, concepto, horas in planificado:
+	for semana, empleado, concepto, proyecto, horas in planificado:
 		horas = flt(horas)
 		clave = columna_de.get(getdate(semana))
 		if not clave or not horas:
@@ -428,6 +432,9 @@ def resumen_horas(anio, mes=None):
 		sumar(empleado, clave, "planificado", horas)
 		conceptos = totales[empleado]["conceptos"]
 		conceptos[concepto] = conceptos.get(concepto, 0) + horas
+		if concepto == CONCEPTO_PROYECTO and proyecto:
+			celda = por_proyecto.setdefault(empleado, {}).setdefault(clave, {})
+			celda[proyecto] = celda.get(proyecto, 0) + horas
 
 	personas = [
 		{
@@ -454,7 +461,12 @@ def resumen_horas(anio, mes=None):
 		"celdas": celdas,
 		"totales": totales,
 		"conceptos": [CONCEPTO_PROYECTO, *CONCEPTOS],
+		"por_proyecto": por_proyecto,
+		"proyectos": datos_proyectos(
+			sorted({p for por_clave in por_proyecto.values() for celda in por_clave.values() for p in celda})
+		),
 		"yo": frappe.session.user,
+		**vista_comparativa(),
 	}
 
 
