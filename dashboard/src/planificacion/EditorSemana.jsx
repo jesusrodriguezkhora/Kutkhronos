@@ -8,15 +8,12 @@ import CampoHoras from "./CampoHoras";
 import PopupDias from "./PopupDias";
 import PopupComentario from "./PopupComentario";
 import BotonComentario, { HuecoComentario } from "./BotonComentario";
-import { LeyendaComparado, SelectorAlcance, ValorComparado } from "./Comparado";
 import {
   aplanarCeldas,
   calcularTotales,
   esMediaHora,
   formatearHoras,
   indexarCeldas,
-  superaMaximo,
-  sumarDiasISO,
   totalesDiarios,
   CONCEPTO_VACACIONES,
 } from "./calculo";
@@ -44,15 +41,6 @@ function resumen(estado) {
   );
 }
 
-// Lo cargado de la semana ({fila: {usuario: horas}}). Solo llega cuando la carga de la semana ya se ha
-// cerrado (el martes de la semana siguiente); hasta entonces, null.
-function indexarCargado(cargado) {
-  if (!cargado) return null;
-  const indice = {};
-  for (const c of cargado.celdas) indice[c.fila] = { ...indice[c.fila], [c.empleado]: c.horas };
-  return indice;
-}
-
 // Celda de vacaciones: muestra el total de la semana y abre el detalle por día
 function BotonDias({ horas, editable, onAbrir, etiqueta }) {
   if (!horas && !editable) return "";
@@ -71,23 +59,14 @@ function BotonDias({ horas, editable, onAbrir, etiqueta }) {
   );
 }
 
+// Los festivos se ven en la cabecera de cada persona; solo se avisa si falta el calendario del año
 function Avisos({ semana }) {
-  if (!semana.festivos.length && !semana.sin_calendario.length) return null;
+  if (!semana.sin_calendario.length) return null;
   return (
-    <div className="space-y-2 text-sm">
-      {semana.festivos.length > 0 && (
-        <p className="text-salvia-950/70">
-          ★ {semana.festivos.map((f) => `${formatearFecha(f.fecha)} · ${f.descripcion}`).join(" — ")}. Esta semana
-          tiene {semana.dias_laborables} días laborables.
-        </p>
-      )}
-      {semana.sin_calendario.length > 0 && (
-        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-red-700">
-          Todavía no hay calendario de festivos para {semana.sin_calendario.join(" y ")}: los máximos no descuentan
-          festivos.
-        </p>
-      )}
-    </div>
+    <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+      Todavía no hay calendario de festivos para {semana.sin_calendario.join(" y ")}: los máximos no descuentan
+      festivos.
+    </p>
   );
 }
 
@@ -105,7 +84,6 @@ export default function EditorSemana({
   info,
   lunes,
   navegador,
-  comparacion,
   seleccion,
   onSeleccion,
   onGuardado,
@@ -123,10 +101,6 @@ export default function EditorSemana({
   const [aviso, setAviso] = useState(null);
   const [popup, setPopup] = useState(null); // { concepto, empleado } del detalle por día abierto
   const [popupComentario, setPopupComentario] = useState(null); // { fila, empleado } del comentario abierto
-  // «Cargado vs planificado» en una semana con la carga cerrada: cada celda muestra cargadas / planificadas
-  const cargado = comparacion === "cargado" ? indexarCargado(info.cargado) : null;
-  // Al comparar, CEO y Administración empiezan viendo todos los proyectos; el resto, los suyos
-  const [soloMios, setSoloMios] = useState(!info.vista_completa);
   const { call: llamarGuardar, loading: guardando } = useFrappePostCall("prototipo.api.planificacion.guardar_semana");
   const { call: llamarCopiar, loading: copiando } = useFrappePostCall(
     "prototipo.api.planificacion.copiar_semana_anterior"
@@ -225,23 +199,7 @@ export default function EditorSemana({
 
     const editableCelda = puedeEditar(fila);
     const comentario = estado.comentarios[fila]?.[empleado.usuario];
-    // Semana con la carga cerrada: cargadas / planificadas (y el comentario, si lo hubo)
-    if (cargado) {
-      return (
-        <div className="inline-flex items-center gap-5">
-          <ValorComparado cargado={cargado[fila]?.[empleado.usuario] || 0} planificado={horas} />
-          {comentario ? (
-            <BotonComentario
-              tieneComentario
-              onClick={() => setPopupComentario({ fila, empleado })}
-              etiqueta={`Comentario de ${empleado.nombre} en ${fila}`}
-            />
-          ) : (
-            <HuecoComentario />
-          )}
-        </div>
-      );
-    }
+    
     // Editable: con horas (o con un comentario que haya que borrar). Solo lectura: si hay comentario.
     const conBocadillo = editableCelda ? horas > 0 || !!comentario : !!comentario;
     const cambiar = conceptos.includes(fila) ? cambiarSemanal : cambiarCelda;
@@ -277,7 +235,6 @@ export default function EditorSemana({
   const indiceTabla = { ...estado.indice, ...estado.semanal, ...totalesDiarios(estado.diario) };
   const claves = [...estado.filas.map((f) => f.name), ...conceptos];
   const totales = calcularTotales(indiceTabla, claves, info.empleados);
-  const excedidos = info.empleados.filter((e) => superaMaximo(totales.porEmpleado[e.usuario], e.maximo));
   const horasInvalidas = [...Object.values(estado.indice), ...Object.values(estado.semanal)].some((porEmpleado) =>
     Object.values(porEmpleado).some((h) => h < 0 || !esMediaHora(h))
   );
@@ -285,17 +242,11 @@ export default function EditorSemana({
     Object.entries(porEmpleado).some(([empleado, texto]) => texto && !horasDe(fila, empleado))
   );
 
-  // Proyectos que se ven: los que tienen horas (o comentario) de alguna persona elegida y los añadidos.
-  // Con la carga cerrada, también los que tienen horas cargadas sin planificar y, con «Mis proyectos»,
-  // solo los que coordina.
-  const sinPlanificar = cargado ? info.cargado.filas.filter((f) => !estado.filas.some((g) => g.name === f.name)) : [];
-  const visibles = [...estado.filas, ...sinPlanificar].filter(
+  // Proyectos que se ven: los que tienen horas (o comentario) de alguna persona elegida y los añadidos
+  const visibles = estado.filas.filter(
     (f) =>
-      (anadidas.includes(f.name) ||
-        personas.some(
-          (p) => estado.indice[f.name]?.[p.usuario] || estado.comentarios[f.name]?.[p.usuario] || cargado?.[f.name]?.[p.usuario]
-        )) &&
-      !(cargado && soloMios && !info.mis_proyectos.includes(f.name))
+      anadidas.includes(f.name) ||
+      personas.some((p) => estado.indice[f.name]?.[p.usuario] || estado.comentarios[f.name]?.[p.usuario])
   );
 
   // --- Acciones ---
@@ -374,7 +325,7 @@ export default function EditorSemana({
         )}
         {!editable && (
           <span className="rounded-full bg-salvia-900/10 px-3 py-1 text-xs font-medium text-salvia-950/70">
-            Semana cerrada · solo lectura{cargado ? " · cargadas / planificadas" : ""}
+            Semana cerrada · solo lectura
           </span>
         )}
         {editable && info.hay_semana_anterior && (
@@ -412,23 +363,6 @@ export default function EditorSemana({
 
       <Avisos semana={info.semana} />
 
-      {excedidos.length > 0 && (
-        <p className="rounded-lg border-l-4 border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
-          Por encima de su máximo:{" "}
-          {excedidos.map((e, i) => (
-            <span key={e.usuario}>
-              {i > 0 && ", "}
-              <button type="button" onClick={() => onSeleccion([e.usuario])} className="font-semibold underline hover:no-underline">
-                {e.nombre}
-              </button>
-            </span>
-          ))}
-          .{" "}
-          {editable
-            ? "Se puede guardar, pero es un conflicto de planificación: resolvedlo antes de que se cierre la semana. Si no, la persona verá todas sus horas planificadas, aunque solo podrá cargar su jornada."
-            : "La semana se cerró con este conflicto sin resolver."}
-        </p>
-      )}
       {aviso && <p className="text-sm text-salvia-950/70">{aviso}</p>}
       {error && (
         <p className="whitespace-pre-line rounded-lg border-l-4 border-salvia-900 bg-salvia-100 px-3 py-2 text-sm text-salvia-950">
@@ -471,18 +405,14 @@ export default function EditorSemana({
               </div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-salvia-950/60">
-                    {visibles.length === 1 ? "1 proyecto" : `${visibles.length} proyectos`} ·{" "}
-                    {personas.length === 1 ? personas[0].nombre : `${personas.length} personas`}
-                    {editable && <span className="hidden text-salvia-950/40 md:inline"> · Intro baja a la casilla de abajo</span>}
-                  </p>
-                  {editable && <BuscadorProyecto excluir={visibles.map((f) => f.name)} onElegir={anadirProyecto} />}
-                  {cargado && <SelectorAlcance soloMios={soloMios} onCambiar={setSoloMios} />}
-                </div>
+                {editable && (
+                  <div className="flex justify-end">
+                    <BuscadorProyecto excluir={visibles.map((f) => f.name)} onElegir={anadirProyecto} />
+                  </div>
+                )}
                 <TablaPlanificacion
                   filas={visibles}
-                  conceptos={cargado && soloMios ? [] : conceptos}
+                  conceptos={conceptos}
                   personas={personas}
                   indice={indiceTabla}
                   totalesEquipo={totales.porFila}
@@ -491,22 +421,10 @@ export default function EditorSemana({
                   onQuitarFila={editable ? quitarProyecto : undefined}
                   dias={info.semana.dias}
                   yo={info.yo}
-                  cargado={cargado}
                 />
-                {cargado && (
-                  <LeyendaComparado conBarra>
-                    {soloMios && <span>· Solo los proyectos que coordinas.</span>}
-                  </LeyendaComparado>
-                )}
               </>
             )}
 
-            {comparacion === "cargado" && !info.cargado && (
-              <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-sm text-salvia-950/70">
-                Las horas cargadas de esta semana se verán cuando se cierre su carga, el{" "}
-                {formatearFecha(sumarDiasISO(lunes, 8))}. Mientras, la tabla muestra lo planificado.
-              </p>
-            )}
             <p className="text-xs text-salvia-950/50">
               {info.modificado
                 ? `Última edición el ${fechaYHora(info.modificado)} por ${info.modificado_por}.`

@@ -170,15 +170,9 @@ def obtener_semana(lunes):
 		}
 		for e in equipo
 	]
-	filas = filas_de_semana(doc)
-	cargado = cargado_de_semana(lunes, {f.name for f in filas})
-
-	# Quien tenga horas guardadas (o cargadas) en la semana pero ya no esté en la plantilla (sobre todo,
-	# semanas pasadas)
+	# Quien tenga horas guardadas en la semana pero ya no esté en la plantilla (sobre todo, semanas pasadas)
 	en_plantilla = {e["usuario"] for e in equipo}
 	con_horas = {a.empleado for a in (doc.asignaciones if doc else [])}
-	if cargado:
-		con_horas |= {c["empleado"] for c in cargado["celdas"]}
 	for usuario in sorted(con_horas - en_plantilla):
 		empleados.append(
 			{
@@ -195,11 +189,8 @@ def obtener_semana(lunes):
 		"semana": info,
 		"empleados": empleados,
 		# Solo los proyectos con horas: el resto se añade con el buscador
-		"filas": filas,
+		"filas": filas_de_semana(doc),
 		"celdas": celdas_de(doc),
-		# Lo cargado de la semana, cuando ya se ha cerrado su carga (None hasta entonces)
-		"cargado": cargado,
-		**vista_comparativa(),
 		"conceptos": CONCEPTOS,
 		"puede_editar": puede_editar,
 		"puede_editar_vacaciones": tiene_rol(ROL_ADMINISTRACION),
