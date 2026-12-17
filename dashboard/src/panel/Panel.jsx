@@ -112,18 +112,18 @@ function Objetivo({ anio, objetivo, editable, onGuardado }) {
   );
 }
 
-// --- Bloque 1: cartera viva ---
+// --- Bloque 1: cartera del año ---
 
-function CarteraViva({ cartera, onObjetivoGuardado }) {
+function Cartera({ cartera, onObjetivoGuardado }) {
   const { anio, objetivo, importe_total, num_total, importe_anio, num_anio } = cartera;
 
   return (
     <section className="rounded-xl border border-salvia-900/10 bg-salvia-900/[0.03] p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold">Cartera viva</h2>
+          <h2 className="text-lg font-bold">Cartera {anio}</h2>
           <p className="mt-0.5 text-xs text-salvia-950/50">
-            Proyectos aceptados frente al objetivo del año
+            Importe de {anio} de los proyectos aceptados, en propuesta y en oportunidad, frente al budget goal
           </p>
         </div>
         <Objetivo
@@ -138,12 +138,12 @@ function CarteraViva({ cartera, onObjetivoGuardado }) {
         <Indicador
           etiqueta="Importe total"
           valor={formatearImporte(importe_total)}
-          detalle={`${plural(num_total, "proyecto aceptado", "proyectos aceptados")}, importe completo sin límite de año`}
+          detalle={`Aceptados + propuestas + oportunidades: parte de ${anio} de ${plural(num_total, "proyecto", "proyectos")}`}
         />
         <Indicador
           etiqueta={`Importe ${anio}`}
           valor={formatearImporte(importe_anio)}
-          detalle={`Parte de ${anio} de ${plural(num_anio, "proyecto aceptado", "proyectos aceptados")}`}
+          detalle={`Aceptados: parte de ${anio} de ${plural(num_anio, "proyecto", "proyectos")} (también los ya cerrados)`}
         />
         <Indicador
           etiqueta="% de previsión"
@@ -187,27 +187,13 @@ function PorCliente({ filas, total, anio }) {
   );
 }
 
-function Pipeline({ pipeline, onCambiarAnio }) {
-  const { anio, anios, por_estado, por_cliente, por_tipo } = pipeline;
+function Pipeline({ pipeline }) {
+  const { anio, por_estado, por_cliente, por_tipo } = pipeline;
   const aceptado = por_estado.find((e) => e.estado === "Aceptado")?.importe ?? 0;
 
   return (
     <section className="space-y-6">
-      <div className="flex items-center gap-3">
-        <h2 className="text-lg font-bold">Pipeline</h2>
-        <select
-          aria-label="Año del pipeline"
-          value={anio}
-          onChange={(e) => onCambiarAnio(Number(e.target.value))}
-          className={SELECTOR_PILDORA}
-        >
-          {anios.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-      </div>
+      <h2 className="text-lg font-bold">Pipeline {anio}</h2>
 
       <Tarjeta
         titulo="Por estado"
@@ -257,8 +243,8 @@ function Pipeline({ pipeline, onCambiarAnio }) {
   );
 }
 
-// Contenido del dashboard del CEO (antes, página "Panel"): cartera viva y pipeline del año.
-// El título lo pone la plantilla del dashboard (dashboard/PlantillaDashboard.jsx).
+// Contenido del dashboard del CEO (antes, página "Panel"): el año arriba y, de ese año, la cartera y el
+// pipeline. El título lo pone la plantilla del dashboard (dashboard/PlantillaDashboard.jsx).
 export default function Panel() {
   const [anio, setAnio] = useState(null);
   const { data, error, isLoading, mutate } = useFrappeGetCall(
@@ -279,12 +265,28 @@ export default function Panel() {
     return <p className="text-sm text-red-600">Error al cargar el dashboard: {mensajeDeError(error)}</p>;
   }
 
-  const { cartera, pipeline } = datos.message;
+  const { anios, cartera, pipeline } = datos.message;
 
   return (
     <div className="space-y-8">
-      <CarteraViva cartera={cartera} onObjetivoGuardado={() => mutate()} />
-      <Pipeline pipeline={pipeline} onCambiarAnio={setAnio} />
+      {/* El año manda en todo el dashboard: cartera y pipeline */}
+      <div className="flex items-center gap-3">
+        <span className="text-sm font-semibold text-salvia-950/70">Año</span>
+        <select
+          aria-label="Año del dashboard"
+          value={datos.message.anio}
+          onChange={(e) => setAnio(Number(e.target.value))}
+          className={SELECTOR_PILDORA}
+        >
+          {anios.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Cartera cartera={cartera} onObjetivoGuardado={() => mutate()} />
+      <Pipeline pipeline={pipeline} />
     </div>
   );
 }

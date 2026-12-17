@@ -1,4 +1,8 @@
+import { createContext, useContext } from "react";
 import { usePerfil } from "../hooks/usePerfil";
+
+// Selector «Mi dashboard | Dashboard CEO» (lo pone Dashboard.jsx): la plantilla lo enseña bajo el saludo
+export const SelectorDashboard = createContext(null);
 
 // Estructura común de todos los dashboards: el saludo (el título «Dashboard» ya está en la barra
 // superior), una descripción opcional del dashboard y el contenido de cada perfil debajo.
@@ -6,6 +10,7 @@ import { usePerfil } from "../hooks/usePerfil";
 export default function PlantillaDashboard({ descripcion, children }) {
   const perfil = usePerfil();
   const nombre = perfil?.nombre?.split(" ")[0];
+  const selector = useContext(SelectorDashboard);
 
   return (
     <section className="space-y-6 md:space-y-8">
@@ -15,6 +20,7 @@ export default function PlantillaDashboard({ descripcion, children }) {
           {descripcion && <p className="mt-1.5 text-sm text-salvia-950/60 md:text-base">{descripcion}</p>}
         </header>
       )}
+      {selector}
       {children}
     </section>
   );

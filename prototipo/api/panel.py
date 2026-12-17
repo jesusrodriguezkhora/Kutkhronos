@@ -1,12 +1,12 @@
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
-from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_DIRECCION, exigir_rol, tiene_rol
+from prototipo.roles import ROLES_APP, ROLES_DIRECCION, exigir_rol, tiene_rol
 
-# Cartera viva: proyectos aceptados (los cerrados ya no están vivos)
-ESTADOS_VIVOS = ("Aceptado",)
 # Lo conseguido en un año: lo aceptado, siga abierto o ya esté cerrado
 ESTADOS_GANADOS = ("Aceptado", "Cerrado")
+# Cartera de un año: lo ganado más lo que aún puede llegar (propuestas y oportunidades)
+ESTADOS_CARTERA = (*ESTADOS_GANADOS, "Propuesta", "Oportunidad")
 
 # Columnas del pipeline, en orden. Los cerrados cuentan en la de aceptados (se ganaron).
 PIPELINE = ("Aceptado", "Propuesta", "Oportunidad", "Rechazado")
@@ -83,28 +83,28 @@ def reparto(proyectos, anio, clave, vacio):
 
 @frappe.whitelist()
 def obtener_panel(anio=None):
-	"""Datos del panel. Solo para CEO y Administración.
+	"""Datos del dashboard del CEO. Lo ven todos los perfiles (cada uno lo elige desde su dashboard); el
+	budget goal solo lo cambia dirección. Todo es del año `anio` (por defecto, el actual):
 
-	- Cartera viva (siempre del año actual): objetivo del año, importe total de los proyectos aceptados
-	  (sin límite de año), importe de este año de lo aceptado (vivo o cerrado) y % sobre el objetivo.
-	- Pipeline del año `anio` (por defecto, el actual): importe de ese año por estado, por cliente y por
-	  tipo. Los repartos por cliente y tipo son de lo aceptado, como el importe del año.
+	- Cartera del año: budget goal del año; importe total de ese año de lo aceptado (también cerrado),
+	  las propuestas y las oportunidades; importe de ese año de lo aceptado y % sobre el budget goal.
+	- Pipeline del año: importe de ese año por estado, por cliente y por tipo. Los repartos por cliente y
+	  tipo son de lo aceptado, como el importe del año.
 
 	Los importes suman los proyectos principales, como las filas de la página Proyectos: el importe de
 	los contratos basados ya está dentro del de su acuerdo marco, y sumar los dos lo contaría dos veces."""
-	exigir_rol(*ROLES_CEO_ADMINISTRACION)
+	exigir_rol(*ROLES_APP)
 
 	actual = getdate(nowdate()).year
 	anio = cint(anio) or actual
 
 	principales = proyectos_principales()
 
-	vivos = [p for p in principales if p.estado in ESTADOS_VIVOS]
 	ganados = [p for p in principales if p.estado in ESTADOS_GANADOS]
+	en_cartera = [p for p in principales if p.estado in ESTADOS_CARTERA and p.por_anio.get(anio)]
 
-	# --- Cartera viva ---
-	objetivo = objetivo_del_anio(actual)
-	importe_actual = ingresos_previstos(actual, principales)
+	# --- Cartera del año ---
+	objetivo = objetivo_del_anio(anio)
 
 	# --- Pipeline del año ---
 	columnas = {c: {"estado": c, "num": 0, "importe": 0} for c in PIPELINE}
@@ -122,19 +122,19 @@ def obtener_panel(anio=None):
 		anios.update(p.por_anio)
 
 	return {
+		"anio": anio,
+		"anios": sorted(anios, reverse=True),
 		"cartera": {
-			"anio": actual,
+			"anio": anio,
 			"objetivo": objetivo,
-			"importe_total": sum(flt(p.importe) for p in vivos),
-			"num_total": len(vivos),
-			"importe_anio": importe_actual,
-			"num_anio": sum(1 for p in ganados if p.por_anio.get(actual)),
+			"importe_total": flt(sum(p.por_anio.get(anio, 0) for p in en_cartera), 2),
+			"num_total": len(en_cartera),
+			"importe_anio": ingresos_previstos(anio, principales),
+			"num_anio": sum(1 for p in ganados if p.por_anio.get(anio)),
 			"puede_editar_objetivo": tiene_rol(*ROLES_DIRECCION),
 		},
 		"pipeline": {
 			"anio": anio,
-			"anios": sorted(anios, reverse=True),
-			"objetivo": objetivo_del_anio(anio),
 			"por_estado": list(columnas.values()),
 			"por_cliente": reparto(ganados, anio, lambda p: p.cliente, "Sin cliente"),
 			"por_tipo": [

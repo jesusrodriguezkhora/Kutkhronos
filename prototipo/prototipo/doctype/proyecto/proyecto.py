@@ -632,7 +632,9 @@ class Proyecto(Document):
 		if fee_en_solo_lectura(self.tipo, self.estado) and (
 			self.has_value_changed("estado") or self.has_value_changed("importe")
 		):
-			from prototipo.prototipo.doctype.propuesta.propuesta import igualar_honorarios
+			from prototipo.prototipo.doctype.propuesta.propuesta import (
+				igualar_honorarios,
+			)
 
 			igualar_honorarios(self.name, self.importe)
 
