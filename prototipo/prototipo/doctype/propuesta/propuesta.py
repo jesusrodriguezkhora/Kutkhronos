@@ -2,8 +2,14 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, nowdate
 
-from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import AVISO_CONFIGURAR, costes_hora
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_CON_FEE, TIPOS_CON_FEE, comprobar_no_cerrado
+from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import (
+	AVISO_CONFIGURAR,
+	costes_hora,
+)
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	comprobar_no_cerrado,
+	fee_en_solo_lectura,
+)
 
 # Categorías de personal de la propuesta, en el orden de la tabla. Son posiciones de Datos Laborales:
 # de ellas sale el coste/hora medio. Director existe como posición de los empleados, pero no entra
@@ -33,11 +39,27 @@ def coste_hora_actual():
 def porcentaje(valor, base):
 	return flt(valor) / flt(base) * 100 if flt(base) else 0
 
+def igualar_honorarios(proyecto, importe):
+	"""Pone como honorarios del fee el importe del proyecto (proyectos aceptados), si no lo son ya. Los
+	costes de personal se quedan con el coste/hora con el que se guardó el fee; los gastos indirectos y
+	los márgenes se recalculan sobre los honorarios nuevos. Sin fee guardado, no hace nada."""
+	if not frappe.db.exists("Propuesta", proyecto):
+		return
+	doc = frappe.get_doc("Propuesta", proyecto)
+	if flt(doc.honorarios, 2) == flt(importe, 2):
+		return
+	doc.honorarios = flt(importe, 2)
+	doc.flags.igualando_honorarios = True
+	doc.save(ignore_permissions=True)
 
 class Propuesta(Document):
 	def validate(self):
+		if self.flags.igualando_honorarios:
+			# Solo cambian los honorarios: el personal mantiene su coste/hora
+			self.calcular()
+			return
 		comprobar_no_cerrado(self.proyecto, "modificar su fee estimate")
-		self.validar_honorarios_obligatorios()
+		self.comprobar_editable()
 		self.validar_importes()
 		self.completar_lineas()
 		self.calcular()
@@ -84,14 +106,15 @@ class Propuesta(Document):
 		self.margen_bruto_pct = flt(porcentaje(self.margen_bruto, honorarios), 2)
 		self.margen_neto_pct = flt(porcentaje(self.margen_neto, honorarios), 2)
 
-	def validar_honorarios_obligatorios(self):
-		"""Un proyecto aceptado debe tener honorarios en su fee estimate."""
-		if flt(self.honorarios) > 0:
-			return
+	def comprobar_editable(self):
+		"""Con el proyecto aceptado, el fee es de solo lectura: sus honorarios son el importe del proyecto
+		y cambian solos con él (igualar_honorarios). Si el proyecto deja de estar aceptado, se vuelve a
+		poder editar."""
 		proyecto = frappe.db.get_value("Proyecto", self.proyecto, ["tipo", "estado"], as_dict=True)
-		if proyecto and proyecto.tipo in TIPOS_CON_FEE and proyecto.estado in ESTADOS_CON_FEE:
+		if proyecto and fee_en_solo_lectura(proyecto.tipo, proyecto.estado):
 			frappe.throw(
-				f"{self.proyecto} está en estado {proyecto.estado}: su fee estimate debe tener honorarios."
+				f"{self.proyecto} está {proyecto.estado.lower()}: su fee estimate es de solo lectura y sus "
+				"honorarios son el importe del proyecto."
 			)
 
 	

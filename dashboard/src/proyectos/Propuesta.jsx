@@ -145,10 +145,11 @@ function datosParaGuardar(valores, posiciones) {
 // los datos del proyecto y el fee (prototipo.api.proyectos.guardar_ficha). Para descartar, la ficha la
 // monta de nuevo (key).
 // Los cálculos de aquí son solo para verlos en vivo: al guardar, los rehace el servidor.
-// soloLectura: sin pulsar «Editar» o con el proyecto cerrado (cerrado: se avisa de que no se puede cambiar).
+// soloLectura: sin pulsar «Editar», o con el proyecto aceptado o cerrado. aviso: por qué no se puede
+// cambiar (proyecto aceptado o cerrado), arriba de la pestaña.
 // En solo lectura se ven los valores como texto, igual que en la pestaña Datos (sin cajas).
 // onCambio({hayCambios, datos, bloqueo}): lo que hay que guardar y, si no se puede, por qué.
-export default function Propuesta({ proyecto, soloLectura = false, cerrado = false, onCambio }) {
+export default function Propuesta({ proyecto, soloLectura = false, aviso = null, onCambio }) {
   // Cada vez que se abre, el fee se pide al servidor, sin usar la caché: tras guardar, la ficha se monta de
   // nuevo y la copia en caché aún tendría el fee de antes. (La clave propia de cada apertura lo consigue.)
   const [apertura] = useState(() => `${Date.now()}-${Math.random()}`);
@@ -207,9 +208,9 @@ export default function Propuesta({ proyecto, soloLectura = false, cerrado = fal
 
   return (
     <fieldset disabled={soloLectura} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
-      {cerrado && (
+      {aviso && (
         <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-xs text-salvia-950/70 ring-1 ring-salvia-900/10">
-          🔒 Proyecto cerrado: el fee estimate se puede consultar, pero no modificar.
+          {aviso}
         </p>
       )}
       {soloLectura ? (

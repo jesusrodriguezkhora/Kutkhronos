@@ -188,8 +188,13 @@ def cambiar_tipo(proyecto, tipo_nuevo):
 
 
 def tiene_fee(proyecto):
-	"""¿Tiene el proyecto un fee estimate guardado con honorarios? (la Propuesta se llama como el proyecto)"""
-	return flt(frappe.db.get_value("Propuesta", proyecto, "honorarios")) > 0
+	"""¿Tiene el proyecto un fee estimate guardado? (la Propuesta se llama como el proyecto)"""
+	return bool(frappe.db.exists("Propuesta", proyecto))
+
+
+def fee_en_solo_lectura(tipo, estado):
+	"""Un proyecto aceptado tiene el fee en solo lectura: sus honorarios son el importe del proyecto."""
+	return tipo in TIPOS_CON_FEE and estado in ESTADOS_CON_FEE
 
 
 def coordinadores_de(proyecto):
@@ -530,24 +535,31 @@ class Proyecto(Document):
 				)
 
 	def validar_fee_estimate(self):
-		"""Para pasar a aceptado hace falta un fee estimate guardado con honorarios.
-		Solo se comprueba al cambiar de estado: los proyectos que ya estaban así (p. ej., migrados) se
-		siguen pudiendo editar. La importación de proyectos se salta la regla."""
+		"""Para pasar a aceptado hace falta un fee estimate guardado y un importe mayor que 0: al aceptar,
+		los honorarios del fee pasan a ser el importe del proyecto (ver on_update). Por lo mismo, un
+		proyecto aceptado no puede quedarse con importe 0.
+		Solo se comprueba al cambiar de estado o de importe: los proyectos que ya estaban así (p. ej.,
+		migrados) se siguen pudiendo editar. La importación de proyectos se salta la regla."""
 		if frappe.flags.importando_proyectos:
 			return
 		if self.tipo not in TIPOS_CON_FEE or self.estado not in ESTADOS_CON_FEE:
 			return
-		if not self.is_new() and not self.has_value_changed("estado"):
+		if not self.is_new() and not self.has_value_changed("estado") and not self.has_value_changed("importe"):
 			return
 		if self.is_new():
 			frappe.throw(
 				f"Un proyecto nuevo no puede crearse en estado {self.estado}: primero guárdalo como "
 				"oportunidad y prepara su fee estimate."
 			)
-		if not tiene_fee(self.name):
+		if flt(self.importe) <= 0:
 			frappe.throw(
-				f"Para pasar a {self.estado} hace falta un fee estimate guardado con honorarios. "
-				"Rellena los honorarios en la pestaña Fee Estimate y guarda."
+				f"Un proyecto en estado {self.estado} necesita un importe mayor que 0: es el valor de los "
+				"honorarios de su fee estimate."
+			)
+		if self.has_value_changed("estado") and not tiene_fee(self.name):
+			frappe.throw(
+				f"Para pasar a {self.estado} hace falta un fee estimate guardado. "
+				"Prepáralo en la pestaña Fee Estimate y guarda."
 			)
 
 	def validar_motivo_rechazo(self):
@@ -614,6 +626,15 @@ class Proyecto(Document):
 	def on_update(self):
 		if self.acuerdo_marco:
 			actualizar_saldo(self.acuerdo_marco)
+
+		# Aceptado: los honorarios del fee son el importe del proyecto (al aceptarlo y cada vez que cambie
+		# el importe). Import aquí dentro: propuesta.py ya importa de este módulo.
+		if fee_en_solo_lectura(self.tipo, self.estado) and (
+			self.has_value_changed("estado") or self.has_value_changed("importe")
+		):
+			from prototipo.prototipo.doctype.propuesta.propuesta import igualar_honorarios
+
+			igualar_honorarios(self.name, self.importe)
 
 		if self.tipo == "Acuerdo marco":
 			self.propagar_a_contratos_basados()
