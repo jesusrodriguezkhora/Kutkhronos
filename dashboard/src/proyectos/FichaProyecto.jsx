@@ -536,7 +536,7 @@ export default function FichaProyecto({
 
       {/* Tipo: se elige al crear. Después se cambia con «Cambiar tipo» (le da un código nuevo), salvo en
           los contratos basados y en los acuerdos marco que ya tienen contratos basados */}
-      {esNuevo ? (
+      {esNuevo && !esBasado ? (
         <Selector
           etiqueta="Tipo *"
           valor={datos.tipo}
