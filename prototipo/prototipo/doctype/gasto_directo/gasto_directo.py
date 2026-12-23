@@ -2,7 +2,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from prototipo.reglas_proyecto import ESTADOS_GASTOS_EDITABLES
+from prototipo.reglas_proyecto import ESTADOS_GASTOS_EDITABLES, TIPO_ACUERDO_MARCO
 
 
 def comprobar_proyecto(proyecto):
@@ -11,7 +11,7 @@ def comprobar_proyecto(proyecto):
 	datos = frappe.db.get_value("Proyecto", proyecto, ["tipo", "estado"], as_dict=True)
 	if not datos:
 		frappe.throw(f"El proyecto {proyecto} no existe.")
-	if datos.tipo == "Acuerdo marco":
+	if datos.tipo == TIPO_ACUERDO_MARCO:
 		frappe.throw("Los gastos directos se registran en los contratos basados, no en el acuerdo marco.")
 	if datos.estado not in ESTADOS_GASTOS_EDITABLES:
 		frappe.throw(

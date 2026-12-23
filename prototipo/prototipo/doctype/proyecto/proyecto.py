@@ -12,12 +12,14 @@ from prototipo.api.responsables import responsables_posibles
 from prototipo.reglas_proyecto import (
 	ESTADO_ACEPTADO,
 	ESTADO_CERRADO,
+	ESTADO_RECHAZADO,
 	ESTADOS_ACUERDO_ADMITE_BASADOS,
 	ESTADOS_ACUERDO_CON_BASADOS,
 	ESTADOS_BASADO_TERMINADO,
 	ESTADOS_COMPUTABLES,
 	ESTADOS_CON_FEE,
 	TIPO_ACUERDO_MARCO,
+	TIPO_CONTRATO_BASADO,
 	TIPO_CONTRATO_MENOR,
 	TIPO_CONTRATO_PRIVADO,
 	TIPO_LICITACION,
@@ -115,13 +117,13 @@ def comprobar_cambio_tipo(doc, tipo_nuevo):
 	serie del código nuevo: el año es el del código actual (SUB-25-004 -> LIC-25-0XX)."""
 	if tipo_nuevo not in PREFIJOS:
 		frappe.throw(f"«{tipo_nuevo}» no es un tipo al que se pueda cambiar un proyecto.")
-	if doc.acuerdo_marco or doc.tipo == "Contrato basado":
+	if doc.acuerdo_marco or doc.tipo == TIPO_CONTRATO_BASADO:
 		frappe.throw("Un contrato basado no puede cambiar de tipo: su código depende del acuerdo marco.")
 	if doc.tipo == tipo_nuevo:
 		frappe.throw(f"El proyecto ya es de tipo {tipo_nuevo}.")
 	if doc.estado == ESTADO_CERRADO:
 		frappe.throw(f"El proyecto {doc.name} está cerrado: no se puede cambiar su tipo.")
-	if doc.tipo == "Acuerdo marco":
+	if doc.tipo == TIPO_ACUERDO_MARCO:
 		basados = frappe.db.count("Proyecto", {"acuerdo_marco": doc.name})
 		if basados:
 			frappe.throw(
@@ -345,7 +347,7 @@ class Proyecto(Document):
 		self.validar_motivo_rechazo()
 		self.validar_cierre()
 
-		if self.tipo == "Acuerdo marco":
+		if self.tipo == TIPO_ACUERDO_MARCO:
 			self.validar_acuerdo_marco()
 		if self.acuerdo_marco:
 			self.validar_contrato_basado()
@@ -374,23 +376,23 @@ class Proyecto(Document):
 			acuerdo = frappe.db.get_value(
 				"Proyecto", self.acuerdo_marco, ["tipo", *CAMPOS_HEREDADOS], as_dict=True
 			)
-			if not acuerdo or acuerdo.tipo != "Acuerdo marco":
+			if not acuerdo or acuerdo.tipo != TIPO_ACUERDO_MARCO:
 				frappe.throw(f"{self.acuerdo_marco} no es un acuerdo marco.")
-			self.tipo = "Contrato basado"
+			self.tipo = TIPO_CONTRATO_BASADO
 			for campo in CAMPOS_HEREDADOS:
 				self.set(campo, acuerdo.get(campo))
 
-		elif self.tipo == "Contrato basado":
+		elif self.tipo == TIPO_CONTRATO_BASADO:
 			frappe.throw("Un contrato basado solo puede crearse desde un acuerdo marco.")
 
 		self.nombre = " ".join((self.nombre or "").split()) or None
 
-		if self.tipo != "Subvención":
+		if self.tipo != TIPO_SUBVENCION:
 			for campo in CAMPOS_SUBVENCION:
 				self.set(campo, None)
 
 		# Consumido y disponible solo tienen sentido en un acuerdo marco (p. ej., si deja de serlo)
-		if self.tipo != "Acuerdo marco":
+		if self.tipo != TIPO_ACUERDO_MARCO:
 			self.importe_consumido = 0
 			self.importe_disponible = 0
 
@@ -443,7 +445,7 @@ class Proyecto(Document):
 			if self.acuerdo_marco:
 				faltan.append(f"el cliente (se hereda del acuerdo marco {self.acuerdo_marco}: complétalo allí)")
 			else:
-				faltan.append("el donante" if self.tipo == "Subvención" else "el cliente")
+				faltan.append("el donante" if self.tipo == TIPO_SUBVENCION else "el cliente")
 		if not self.estado:
 			faltan.append("el estado")
 		if self.importe is None:
@@ -465,7 +467,7 @@ class Proyecto(Document):
 				"Para cambiar el tipo de un proyecto usa «Cambiar tipo»: le da un código nuevo de la serie "
 				f"del tipo ({anterior} → {self.tipo})."
 			)
-		if anterior == "Acuerdo marco":
+		if anterior == TIPO_ACUERDO_MARCO:
 			basados = frappe.db.count("Proyecto", {"acuerdo_marco": self.name})
 			if basados:
 				frappe.throw(
@@ -545,7 +547,7 @@ class Proyecto(Document):
 		anterior = self.get_doc_before_save().estado
 		if anterior != ESTADO_ACEPTADO:
 			frappe.throw(f"Solo se puede cerrar un proyecto aceptado (este está en {anterior or 'sin estado'}).")
-		if self.tipo == "Acuerdo marco":
+		if self.tipo == TIPO_ACUERDO_MARCO:
 			abiertos = frappe.get_all(
 				"Proyecto",
 				filters={"acuerdo_marco": self.name, "estado": ["not in", ESTADOS_BASADO_TERMINADO]},
@@ -590,7 +592,7 @@ class Proyecto(Document):
 		"""Al pasar a Rechazado hace falta un motivo; si sale de Rechazado, el motivo se borra.
 		Los que ya estaban rechazados sin motivo (p. ej. migrados) se siguen pudiendo editar, y la
 		importación del Excel no lo exige."""
-		if self.estado != "Rechazado":
+		if self.estado != ESTADO_RECHAZADO:
 			self.motivo_rechazo = None
 			return
 
@@ -662,7 +664,7 @@ class Proyecto(Document):
 
 			igualar_honorarios(self.name, importes_para_fee(self))
 
-		if self.tipo == "Acuerdo marco":
+		if self.tipo == TIPO_ACUERDO_MARCO:
 			self.propagar_a_contratos_basados()
 
 	def importes_fee_cambiados(self):

@@ -17,7 +17,7 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTO_VACACIONES,
 	CONCEPTOS_SEMANALES,
 )
-from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES
+from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES, TIPO_ACUERDO_MARCO
 
 # Filas fijas de la imputación (salen siempre). Las vacaciones no se imputan: se leen de la planificación.
 CONCEPTOS_IMPUTABLES = CONCEPTOS_SEMANALES
@@ -96,4 +96,4 @@ def dias_editables(empleado, semana):
 def es_imputable(proyecto):
 	"""Proyecto aceptado o en propuesta que no es acuerdo marco (lo que ofrece "Añadir proyecto")."""
 	datos = frappe.db.get_value("Proyecto", proyecto, ["tipo", "estado"], as_dict=True)
-	return bool(datos) and datos.tipo != "Acuerdo marco" and datos.estado in ESTADOS_IMPUTABLES
+	return bool(datos) and datos.tipo != TIPO_ACUERDO_MARCO and datos.estado in ESTADOS_IMPUTABLES

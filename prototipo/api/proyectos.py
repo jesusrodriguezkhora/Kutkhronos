@@ -15,6 +15,8 @@ from prototipo.reglas_proyecto import (
 	ESTADO_CERRADO,
 	ESTADOS_COMPUTABLES,
 	ESTADOS_CON_FEE,
+	TIPO_ACUERDO_MARCO,
+	TIPO_SUBVENCION,
 	TIPOS_CON_FEE,
 )
 from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_GESTION, exigir_rol
@@ -198,7 +200,7 @@ def anadir_importes_del_anio(proyectos, principales, del_anio):
 	for p in proyectos:
 		p["importe_anio"] = del_anio.get(p.name, 0)
 
-	acuerdos = [p.name for p in principales if p.tipo == "Acuerdo marco"]
+	acuerdos = [p.name for p in principales if p.tipo == TIPO_ACUERDO_MARCO]
 	consumido = {}
 	if acuerdos:
 		for c in frappe.get_all(
@@ -208,7 +210,7 @@ def anadir_importes_del_anio(proyectos, principales, del_anio):
 		):
 			consumido[c.acuerdo_marco] = consumido.get(c.acuerdo_marco, 0) + del_anio.get(c.name, 0)
 	for p in principales:
-		if p.tipo == "Acuerdo marco":
+		if p.tipo == TIPO_ACUERDO_MARCO:
 			p["disponible_anio"] = flt(p["importe_anio"] - consumido.get(p.name, 0), 2)
 
 
@@ -257,7 +259,7 @@ def obtener_proyectos(filtros=None):
 			principales.append(p)
 
 	# 4. Todos los contratos basados de los acuerdos que se van a mostrar
-	ids_acuerdos = [p.name for p in principales if p.tipo == "Acuerdo marco"]
+	ids_acuerdos = [p.name for p in principales if p.tipo == TIPO_ACUERDO_MARCO]
 	por_acuerdo = {}
 	if ids_acuerdos:
 		for c in listar([["acuerdo_marco", "in", ids_acuerdos]], order_by="name asc"):
@@ -267,7 +269,7 @@ def obtener_proyectos(filtros=None):
 			por_acuerdo.setdefault(c.acuerdo_marco, []).append(c)
 
 	for p in principales:
-		if p.tipo == "Acuerdo marco":
+		if p.tipo == TIPO_ACUERDO_MARCO:
 			basados = por_acuerdo.get(p.name, [])
 			# Si el acuerdo solo está como contexto, mostramos únicamente los que cumplen
 			p["contratos_basados"] = basados if p.cumple_filtro else [c for c in basados if c.cumple_filtro]
@@ -353,7 +355,7 @@ def previsualizar_cambio_tipo(proyecto, tipo):
 		"codigo_actual": doc.name,
 		"codigo_nuevo": proximo_codigo(prefijo, anio),
 		"serie": serie_de(prefijo, anio),
-		"iva_a_cero": tipo == "Subvención",
+		"iva_a_cero": tipo == TIPO_SUBVENCION,
 	}
 
 

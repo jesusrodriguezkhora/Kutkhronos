@@ -10,7 +10,7 @@ from prototipo.planificacion.semanas import (
 	plantilla,
 )
 from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
-from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES
+from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
 
 CONCEPTO_PROYECTO = "Proyecto"
@@ -189,7 +189,7 @@ class PlanificacionSemana(Document):
 			datos = frappe.db.get_value("Proyecto", fila.proyecto, ["tipo", "estado"], as_dict=True)
 			if not datos:
 				frappe.throw(f"El proyecto {fila.proyecto} no existe.")
-			if datos.tipo == "Acuerdo marco":
+			if datos.tipo == TIPO_ACUERDO_MARCO:
 				frappe.throw(
 					f"{fila.proyecto} es un acuerdo marco: se planifican sus contratos basados, no el acuerdo."
 				)

@@ -12,7 +12,11 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	PORCENTAJE_INDIRECTOS,
 	POSICIONES,
 )
-from prototipo.reglas_proyecto import ESTADOS_CON_GASTOS, ESTADOS_GASTOS_EDITABLES
+from prototipo.reglas_proyecto import (
+	ESTADOS_CON_GASTOS,
+	ESTADOS_GASTOS_EDITABLES,
+	TIPO_ACUERDO_MARCO,
+)
 
 SIN_POSICION = "Sin posición"
 
@@ -22,7 +26,7 @@ DIRECTOS_FEE = ("viajes", "otros_costes_directos", "subcontratacion")
 
 def proyectos_incluidos(proyecto, tipo):
 	"""El propio proyecto o, si es un acuerdo marco, sus contratos basados con gastos."""
-	if tipo != "Acuerdo marco":
+	if tipo != TIPO_ACUERDO_MARCO:
 		return [proyecto]
 	return frappe.get_all(
 		"Proyecto",
@@ -150,7 +154,7 @@ def calcular_gastos(proyecto, anio=None):
 	if datos.estado not in ESTADOS_CON_GASTOS:
 		frappe.throw("Los costes solo están disponibles en proyectos aceptados o cerrados.")
 
-	es_acuerdo = datos.tipo == "Acuerdo marco"
+	es_acuerdo = datos.tipo == TIPO_ACUERDO_MARCO
 	proyectos = proyectos_incluidos(proyecto, datos.tipo)
 	propuestas, lineas_fee = fees(proyectos, anio) if proyectos else ([], [])
 
