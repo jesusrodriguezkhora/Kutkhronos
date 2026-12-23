@@ -4,6 +4,7 @@ import CampoImporte from "../componentes/CampoImporte";
 import { mensajeDeError } from "../lib/errores";
 import { ESTILOS, SELECTOR_PILDORA } from "../lib/estilos";
 import { formatearImporte, formatearPorcentaje } from "../lib/formato";
+import { ESTADO_ACEPTADO, ESTADO_RECHAZADO } from "../proyectos/opciones";
 import { BarrasHorizontales, Indicador, Medidor, Tarjeta } from "./graficos";
 
 const MAX_CLIENTES = 10;
@@ -189,7 +190,7 @@ function PorCliente({ filas, total, anio }) {
 
 function Pipeline({ pipeline }) {
   const { anio, por_estado, por_cliente, por_tipo } = pipeline;
-  const aceptado = por_estado.find((e) => e.estado === "Aceptado")?.importe ?? 0;
+  const aceptado = por_estado.find((e) => e.estado === ESTADO_ACEPTADO)?.importe ?? 0;
 
   return (
     <section className="space-y-6">
@@ -212,7 +213,7 @@ function Pipeline({ pipeline }) {
           series={["importe", "rechazado"]}
           filas={barras(
             por_estado.map((e) => ({ ...e, clave: e.estado })),
-            (f) => (f.clave === "Rechazado" ? "rechazado" : "importe")
+            (f) => (f.clave === ESTADO_RECHAZADO ? "rechazado" : "importe")
           )}
         />
         <dl className="mt-4 grid gap-x-6 gap-y-1 text-xs text-salvia-950/50 sm:grid-cols-2">

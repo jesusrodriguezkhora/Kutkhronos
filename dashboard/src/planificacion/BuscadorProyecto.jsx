@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { useDebounced } from "../hooks/useDebounced";
 import { ESTILOS } from "../lib/estilos";
+import { ESTADO_PROPUESTA } from "../proyectos/opciones";
 
 // Botón "+ Añadir proyecto" que se convierte en un buscador de proyectos: los planificables (aceptados,
 // sin acuerdos marco) o, en la carga de horas, también las propuestas (las marca). `excluir` son los que
@@ -103,7 +104,7 @@ export default function BuscadorProyecto({
             className={`cursor-pointer px-3 py-2 text-sm ${i === activo ? "bg-white text-salvia-950" : "text-white"}`}
           >
             <span className="font-mono font-semibold">{p.name}</span>
-            {p.estado === "Propuesta" && (
+            {p.estado === ESTADO_PROPUESTA && (
               <span className="ml-2 rounded-full bg-amber-200 px-2 py-0.5 text-[0.65rem] font-semibold uppercase text-amber-900">
                 Propuesta
               </span>

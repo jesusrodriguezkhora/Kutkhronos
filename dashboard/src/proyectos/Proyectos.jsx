@@ -9,7 +9,7 @@ import { ANCHO_MINIMO, GRID } from "./tabla";
 import { ESTILOS, SELECTOR_PILDORA } from "../lib/estilos";
 import { useDebounced } from "../hooks/useDebounced";
 import { mensajeDeError } from "../lib/errores";
-import { ESTADOS_SUMAN_TOTAL } from "./opciones";
+import { ESTADOS_GANADOS } from "./opciones";
 import { formatearImporte } from "../lib/formato";
 
 const FILTROS_VACIOS = {
@@ -35,7 +35,7 @@ const TOTAL = "total";
 // contexto de un filtro, se suman los basados que cumplen.
 function totalVisible(proyectos, anio) {
   const importe = (p) => Number(anio ? p.importe_anio : p.importe) || 0;
-  const suma = (p) => (ESTADOS_SUMAN_TOTAL.includes(p.estado) ? importe(p) : 0);
+  const suma = (p) => (ESTADOS_GANADOS.includes(p.estado) ? importe(p) : 0);
   let total = 0;
   for (const p of proyectos) {
     if (p.cumple_filtro) total += suma(p);

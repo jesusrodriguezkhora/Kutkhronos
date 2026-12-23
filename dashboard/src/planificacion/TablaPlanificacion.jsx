@@ -8,6 +8,7 @@ import {
   horasCortas,
   superaMaximo,
 } from "./calculo";
+import { ESTADO_CERRADO } from "../proyectos/opciones";
 
 // Tabla de la semana de las personas elegidas: una columna por persona y una fila por proyecto con
 // horas (más los que se acaban de añadir), y debajo las filas fijas (comercial, interno, formación,
@@ -96,7 +97,7 @@ function FilaProyecto({ fila, personas, indice, total, totalEquipo, renderCelda,
               {fila.nombre || fila.descripcion || "—"}
             </div>
             <div className="truncate text-xs text-salvia-950/50">
-              {fila.estado === "Cerrado" && <span title="Proyecto cerrado: no se pueden planificar horas">🔒 </span>}
+              {fila.estado === ESTADO_CERRADO && <span title="Proyecto cerrado: no se pueden planificar horas">🔒 </span>}
               {fila.cliente ? `${fila.cliente} · ` : ""}
               <span className="font-mono">{fila.name}</span>
             </div>
@@ -216,7 +217,7 @@ export default function TablaPlanificacion({
               total={totales.porFila[f.name]}
               totalEquipo={totalesEquipo[f.name] ?? 0}
               renderCelda={renderCelda}
-              onQuitar={onQuitarFila && f.estado !== "Cerrado" ? () => onQuitarFila(f.name) : undefined}
+              onQuitar={onQuitarFila && f.estado !== ESTADO_CERRADO ? () => onQuitarFila(f.name) : undefined}
               conTotal={conTotal}
             />
           ))}

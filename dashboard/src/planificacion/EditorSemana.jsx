@@ -19,6 +19,7 @@ import {
 } from "./calculo";
 import { formatearFecha } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
+import { ESTADO_CERRADO } from "../proyectos/opciones";
 
 // "2026-10-21 10:37:00.123" -> "21/10/2026 a las 10:37"
 function fechaYHora(valor) {
@@ -177,7 +178,7 @@ export default function EditorSemana({
 
   // Vacaciones: solo Administración. El resto de filas, cualquier rol de gestión. Las semanas cerradas no se
   // editan, ni las filas de proyectos cerrados (se ven, pero sus horas ya no cambian).
-  const cerrados = new Set(estado.filas.filter((f) => f.estado === "Cerrado").map((f) => f.name));
+  const cerrados = new Set(estado.filas.filter((f) => f.estado === ESTADO_CERRADO).map((f) => f.name));
   const puedeEditar = (fila) =>
     editable && !cerrados.has(fila) && (fila !== CONCEPTO_VACACIONES || info.puede_editar_vacaciones);
 

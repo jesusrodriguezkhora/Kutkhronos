@@ -9,6 +9,7 @@ import { GraficoCoste, GraficoHoras } from "./GraficosMensuales";
 import { useMiga } from "../layout/Migas";
 import { mensajeDeError } from "../lib/errores";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
+import { ESTADO_CERRADO } from "../proyectos/opciones";
 
 const pct = formatearPorcentajeValor;
 
@@ -203,7 +204,7 @@ export default function EstadoProyecto() {
             <p className="mt-1 text-lg text-salvia-950/80">{p.cliente || "—"}</p>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-salvia-950/60">
               <span>{p.tipo}</span>
-              {p.estado === "Cerrado" && (
+              {p.estado === ESTADO_CERRADO && (
                 <span
                   className="rounded-full bg-salvia-900 px-2.5 py-0.5 text-xs font-medium text-salvia-200"
                   title="Proyecto cerrado: se consulta en solo lectura (las facturas se pueden seguir enlazando)"

@@ -5,6 +5,7 @@ import Login from "./auth/Login";
 import Layout from "./layout/Layout";
 import SinModulos from "./layout/SinModulos";
 import { navegacionDisponible, paginasDe } from "./navegacion";
+import { fijarReglas } from "./proyectos/opciones";
 import { ETIQUETA_PERFIL } from "./dashboard/perfiles";
 import { useEsMovil } from "./hooks/useEsMovil";
 
@@ -53,6 +54,8 @@ function Aplicacion({ onCerrarSesion }) {
   }
 
   const perfil = data.message;
+   // Las reglas de los proyectos que manda el servidor: antes de pintar ninguna página (ver proyectos/opciones.js)
+  fijarReglas(perfil.reglas_proyecto);
   // En móvil, solo las páginas marcadas como "movil" (por ahora, Carga de horas)
   const navegacion = navegacionDisponible(perfil.modulos, esMovil);
   const { paginas, redirecciones } = rutasDe(navegacion);

@@ -2,7 +2,7 @@ import BotonesAccion from "../componentes/BotonesAccion";
 import { IconoAdvertencia } from "../planificacion/Comparado";
 import { GRID } from "./tabla";
 import { formatearImporte } from "../lib/formato";
-import { ESTADOS_ACUERDO_CON_BASADOS, ESTADO_CERRADO, nombreDe, textoCoordinadores } from "./opciones";
+import { ESTADOS_ACUERDO_ADMITE_BASADOS, ESTADO_CERRADO, TIPO_ACUERDO_MARCO, nombreDe, textoCoordinadores } from "./opciones";
 
 const ESTILOS_ESTADO = {
   Oportunidad: "border border-salvia-900/30 text-salvia-950",
@@ -98,7 +98,7 @@ function Fila({ datos, flecha, indicador, esBasado, atenuada, acciones, anio }) 
 
       <div className={`${celda} text-right tabular-nums`}>
         <div className="font-medium">{formatearImporte(anio ? datos.importe_anio : datos.importe)}</div>
-        {datos.tipo === "Acuerdo marco" && (
+        {datos.tipo === TIPO_ACUERDO_MARCO && (
           <div className="text-xs text-salvia-950/50">
             Disp. {formatearImporte(anio ? datos.disponible_anio : datos.importe_disponible)}
           </div>
@@ -137,7 +137,7 @@ export default function FilaProyecto({
   acciones,
   onAnadirContratoBasado,
 }) {
-  const esAcuerdo = proyecto.tipo === "Acuerdo marco";
+  const esAcuerdo = proyecto.tipo === TIPO_ACUERDO_MARCO;
   const basados = proyecto.contratos_basados ?? [];
 
   return (
@@ -175,7 +175,7 @@ export default function FilaProyecto({
           )}
 
           <div className="py-3 pl-[4.5rem]">
-            {ESTADOS_ACUERDO_CON_BASADOS.includes(proyecto.estado) ? (
+            {ESTADOS_ACUERDO_ADMITE_BASADOS.includes(proyecto.estado) ? (
               <button
                 onClick={() => onAnadirContratoBasado(proyecto)}
                 className="rounded-lg border border-dashed border-salvia-900/30 px-3 py-1.5 text-sm font-medium text-salvia-950/70 hover:border-salvia-900 hover:bg-salvia hover:text-salvia-950"

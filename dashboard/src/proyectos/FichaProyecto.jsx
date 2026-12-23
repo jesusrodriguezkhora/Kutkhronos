@@ -7,6 +7,10 @@ import {
   TIPOS_CON_FEE,
   ESTADO_ACEPTADO,
   ESTADO_CERRADO,
+  ESTADO_OPORTUNIDAD,
+  ESTADO_RECHAZADO,
+  TIPO_ACUERDO_MARCO,
+  TIPO_CONTRATO_BASADO,
   TIPO_SUBVENCION,
   nombreDe,
   textoCoordinadores,
@@ -33,11 +37,11 @@ function valoresIniciales(proyecto, acuerdoMarco) {
   const esNuevoBasado = !proyecto && !!acuerdoMarco;
   return {
     nombre: nombreDe(proyecto),
-    tipo: proyecto?.tipo ?? (esNuevoBasado ? "Contrato basado" : ""),
+    tipo: proyecto?.tipo ?? (esNuevoBasado ? TIPO_CONTRATO_BASADO : ""),
     cliente: proyecto?.cliente ?? acuerdoMarco?.cliente ?? "",
     importe: proyecto?.importe ?? "",
     importes_anuales: (proyecto?.importes_anuales ?? []).map((f) => ({ anio: f.anio, importe: f.importe })),
-    estado: proyecto?.estado ?? "Oportunidad",
+    estado: proyecto?.estado ?? ESTADO_OPORTUNIDAD,
     descripcion: proyecto?.descripcion ?? "",
     comentarios: proyecto?.comentarios ?? "",
     fecha_inicio: proyecto?.fecha_inicio ?? "",
@@ -166,7 +170,7 @@ export default function FichaProyecto({
   const [cambiandoTipo, setCambiandoTipo] = useState(false);
   const [reabriendo, setReabriendo] = useState(false);
 
-  const [editando, setEditando] = useState(esNuevo || (editarAlAbrir && proyecto?.estado !== "Cerrado"));
+  const [editando, setEditando] = useState(esNuevo || (editarAlAbrir && proyecto?.estado !== ESTADO_CERRADO));
   const [datos, setDatos] = useState(() => valoresIniciales(proyecto, acuerdoMarco));
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaInicial);
@@ -186,7 +190,7 @@ export default function FichaProyecto({
   );
   const responsables = respuestaResponsables?.message ?? [];
 
-  const esSubvencion = datos.tipo === "Subvención";
+  const esSubvencion = datos.tipo === TIPO_SUBVENCION;
 
   // Subtipos de subvención (los mantiene un administrador desde el Desk). Solo se piden al editar una subvención.
   const { data: subtipos } = useFrappeGetDocList(
@@ -197,9 +201,9 @@ export default function FichaProyecto({
 
   // El motivo de rechazo solo existe en Rechazado. Es obligatorio al pasar a Rechazado (o si ya tenía
   // uno); los que ya estaban rechazados sin motivo se pueden seguir editando (mismo criterio que el servidor).
-  const esRechazado = datos.estado === "Rechazado";
+  const esRechazado = datos.estado === ESTADO_RECHAZADO;
   const motivoObligatorio =
-    esRechazado && (esNuevo || proyecto.estado !== "Rechazado" || !!proyecto.motivo_rechazo);
+    esRechazado && (esNuevo || proyecto.estado !== ESTADO_RECHAZADO || !!proyecto.motivo_rechazo);
   const faltaMotivo = motivoObligatorio && !datos.motivo_rechazo.trim();
 
   // Un proyecto nuevo que necesita fee no puede nacer aceptado (su fee aún no existe)
@@ -280,7 +284,7 @@ export default function FichaProyecto({
       ...d,
       tipo,
       estado:
-        esNuevo && TIPOS_CON_FEE.includes(tipo) && ESTADOS_CON_FEE.includes(d.estado) ? "Oportunidad" : d.estado,
+        esNuevo && TIPOS_CON_FEE.includes(tipo) && ESTADOS_CON_FEE.includes(d.estado) ? ESTADO_OPORTUNIDAD : d.estado,
     }));
 
     const cerrar = () => {
@@ -432,7 +436,7 @@ export default function FichaProyecto({
         <dd className="text-lg font-semibold leading-snug text-salvia-950">{nombreDe(proyecto) || "—"}</dd>
       </div>
       <Dato etiqueta="Tipo">{proyecto.tipo}</Dato>
-      <Dato etiqueta={proyecto.tipo === "Subvención" ? "Donante" : "Cliente"}>
+      <Dato etiqueta={proyecto.tipo === TIPO_SUBVENCION ? "Donante" : "Cliente"}>
         {proyecto.cliente}
       </Dato>
       <Dato etiqueta="Estado">{proyecto.estado}</Dato>
@@ -471,7 +475,7 @@ export default function FichaProyecto({
         </Dato>
       )}
 
-      {proyecto.tipo === "Acuerdo marco" && (
+      {proyecto.tipo === TIPO_ACUERDO_MARCO && (
         <>
           <Dato etiqueta="Importe consumido (sin IVA)">{formatearImporte(proyecto.importe_consumido)}</Dato>
           <Dato etiqueta="Importe disponible (sin IVA)">{formatearImporte(proyecto.importe_disponible)}</Dato>
@@ -484,7 +488,7 @@ export default function FichaProyecto({
         </Dato>
       )}
 
-      {proyecto.tipo === "Subvención" && (
+      {proyecto.tipo === TIPO_SUBVENCION && (
         <>
           <TituloSeccion>Datos de la subvención</TituloSeccion>
           <Dato etiqueta="Subtipo">{proyecto.subtipo}</Dato>
@@ -497,7 +501,7 @@ export default function FichaProyecto({
         </>
       )}
 
-      {proyecto.estado === "Rechazado" && (
+      {proyecto.estado === ESTADO_RECHAZADO && (
         <>
           <TituloSeccion>Motivo de rechazo</TituloSeccion>
           <Dato etiqueta="" ancho>

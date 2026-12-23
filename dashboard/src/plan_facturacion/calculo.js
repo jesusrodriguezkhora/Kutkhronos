@@ -1,6 +1,7 @@
 // Cálculos del Plan de facturación (antes «Histórico»). Los importes se escriben sin IVA; el IVA es el
 // del proyecto. El servidor vuelve a comprobar las reglas al guardar (prototipo/doctype/facturacion_anual).
 import { aNumero, aTexto } from "../facturas/calculo";
+import { TIPO_SUBVENCION } from "../proyectos/opciones";
 
 export const MESES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 export const NOMBRES_MES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -240,7 +241,7 @@ export function totalesTabla(filas) {
 export function problemaDe(fila) {
   const iva = aNumero(fila.iva);
   if (iva === null || iva < 0 || iva > 100) return `${fila.proyecto}: el IVA tiene que estar entre 0 y 100 %.`;
-  if (fila.tipo === "Subvención" && iva !== 0) return `${fila.proyecto}: las subvenciones van sin IVA (0 %).`;
+  if (fila.tipo === TIPO_SUBVENCION && iva !== 0) return `${fila.proyecto}: las subvenciones van sin IVA (0 %).`;
   for (const mes of MESES) {
     const { importe, emitida } = fila.meses[mes];
     const numero = aNumero(importe);

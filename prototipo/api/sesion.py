@@ -1,6 +1,7 @@
 import frappe
 from frappe.utils import get_fullname
 
+from prototipo.reglas_proyecto import para_spa
 from prototipo.roles import (
 	ROL_EMPLEADO,
 	ROLES_APP,
@@ -76,4 +77,6 @@ def mi_perfil():
 		"ve_datos_laborales": es_direccion and tiene_rol(*ROLES_DATOS_LABORALES),
 		# Si acepta o rechaza solicitudes de vacaciones
 		"aprueba_vacaciones": tiene_rol(*ROLES_APRUEBAN_VACACIONES),
+		# Estados, tipos y reglas de los proyectos (prototipo/reglas_proyecto.py), para src/proyectos/opciones.js
+		"reglas_proyecto": para_spa(),
 	}

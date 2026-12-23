@@ -1,5 +1,6 @@
 // Cálculos de la tabla de imputación (sin React)
 import { aISO } from "../planificacion/calculo";
+import { ESTADO_CERRADO } from "../proyectos/opciones";
 
 export const CONCEPTO_PROYECTO = "Proyecto";
 export const CONCEPTO_VACACIONES = "Vacaciones";
@@ -46,11 +47,11 @@ export function filasDe(info) {
     ...info.filas.map((p) => ({
       clave: p.name,
       titulo: p.name,
-      subtitulo: [p.estado === "Cerrado" && "🔒 Cerrado", p.cliente, p.nombre || p.descripcion]
+      subtitulo: [p.estado === ESTADO_CERRADO && "🔒 Cerrado", p.cliente, p.nombre || p.descripcion]
         .filter(Boolean)
         .join(" · "),
       // Un proyecto cerrado se ve, pero sus horas no se pueden cambiar (el servidor tampoco lo permite)
-      cerrado: p.estado === "Cerrado",
+      cerrado: p.estado === ESTADO_CERRADO,
       planificado: p.planificado,
       comentario: p.comentario,
       concepto: CONCEPTO_PROYECTO,

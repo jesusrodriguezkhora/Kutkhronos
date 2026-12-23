@@ -4,6 +4,7 @@ import Modal from "../componentes/Modal";
 import IconoBuscar from "../componentes/IconoBuscar";
 import { ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
+import { ESTADO_CERRADO } from "../proyectos/opciones";
 
 // Buscador para añadir a tu vista del plan de facturación el proyecto de otra persona (por código, nombre o
 // cliente). Solo hace que se vea: no crea ni duplica nada, ni cambia sus coordinadores.
@@ -55,7 +56,7 @@ export default function AnadirProyecto({ onCerrar, onAnadido }) {
                 <div className="truncate text-xs text-salvia-950/50">
                   <span className="font-mono">{p.name}</span>
                   {p.cliente && ` · ${p.cliente}`}
-                  {p.estado === "Cerrado" && " · 🔒 Cerrado"}
+                  {p.estado === ESTADO_CERRADO && " · 🔒 Cerrado"}
                 </div>
               </div>
               {p.en_vista ? (

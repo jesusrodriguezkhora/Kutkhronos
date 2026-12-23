@@ -4,6 +4,7 @@ import { mensajeDeError } from "../lib/errores";
 import AvisoPipeline from "../componentes/AvisoPipeline";
 import { aNumero, formatearEuros } from "../facturas/calculo";
 import { formatearPorcentajeValor } from "../lib/formato";
+import { ESTADO_ACEPTADO, ESTADO_CERRADO, TIPO_SUBVENCION } from "../proyectos/opciones";
 import {
   MESES,
   NOMBRES_MES,
@@ -299,7 +300,7 @@ function PorFacturar({ porFacturar, asignado }) {
 
 function Fila({ fila, anio, editable, marcaEmitidas, onCambiarMes, onCambiarIva, onLiberar, onRedistribuir, onQuitar }) {
   const t = totalesFila(fila);
-  const esSubvencion = fila.tipo === "Subvención";
+  const esSubvencion = fila.tipo === TIPO_SUBVENCION;
   // Para encontrar de un vistazo las filas que necesitan revisión
   const mesesAviso = MESES.filter((mes) => avisosMes(fila, mes).length > 0);
   const deFila = avisosFila(fila);
@@ -312,7 +313,7 @@ function Fila({ fila, anio, editable, marcaEmitidas, onCambiarMes, onCambiarIva,
         <div className="truncate text-xs text-salvia-950/50">
           {fila.cliente ? `${fila.cliente} · ` : ""}
           <span className="font-mono">{fila.proyecto}</span>
-          {fila.estado === "Cerrado" ? " · 🔒 Cerrado" : fila.estado !== "Aceptado" && ` · ${fila.estado}`}
+          {fila.estado === ESTADO_CERRADO ? " · 🔒 Cerrado" : fila.estado !== ESTADO_ACEPTADO && ` · ${fila.estado}`}
         </div>
         {fila.coordinadores?.length > 0 && (
           <div className="truncate text-xs text-salvia-950/40" title={fila.coordinadores.join(", ")}>
