@@ -4,6 +4,7 @@ import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { capitalizar, periodoTexto, textoDias } from "./fechas";
 import { Estado } from "./Solicitudes";
+import { BOTON_CANCELAR, BOTON_PELIGRO } from "../lib/estilos";
 
 const ESTADOS = ["Pendiente", "Aceptada", "Rechazada"];
 
@@ -171,7 +172,7 @@ export default function BorrarVacaciones({ anioInicial, anioInicio, onCerrar, on
         <button
           type="button"
           onClick={confirmando ? () => setConfirmando(false) : onCerrar}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+          className={BOTON_CANCELAR}
         >
           {confirmando ? "No, volver" : "Cancelar"}
         </button>
@@ -179,7 +180,7 @@ export default function BorrarVacaciones({ anioInicial, anioInicio, onCerrar, on
           type="button"
           onClick={confirmando ? enviar : () => setConfirmando(true)}
           disabled={!marcadas.length || borrar.loading}
-          className="rounded-lg bg-red-700 px-5 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className={BOTON_PELIGRO}
         >
           {borrar.loading ? "Borrando…" : confirmando ? "Sí, borrar" : `Borrar ${marcadas.length || ""}`.trim()}
         </button>

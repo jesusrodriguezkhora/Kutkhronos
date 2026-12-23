@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
 import CampoFecha from "../componentes/CampoFecha";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { capitalizar, diasLaborables, periodoTexto, textoDias } from "./fechas";
 import { diasFueraDeVentana } from "./ventanas";
@@ -172,14 +172,14 @@ export default function FormularioVacaciones({
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+            className={BOTON_CANCELAR}
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={!completo || !dias || enviando}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+            className={BOTON_PRINCIPAL}
           >
             {enviando ? "Enviando…" : asigna ? "Poner vacaciones" : "Pedir vacaciones"}
           </button>

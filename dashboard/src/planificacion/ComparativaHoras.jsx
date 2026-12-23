@@ -5,6 +5,7 @@ import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import Pestanas from "../componentes/Pestanas";
 import { LeyendaComparado, ValorComparado } from "./Comparado";
 import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
+import { CABECERA } from "../lib/estilos";
 
 // Horas cargadas frente a planificadas de un mes (columnas: sus semanas) o de un año (columnas: sus
 // meses), de prototipo.api.planificacion.comparativa_horas. Dos formas de verlo:
@@ -13,7 +14,6 @@ import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
 //   lo que cargó cada una en ese proyecto.
 // Solo cuentan las semanas con la carga cerrada (el martes de la semana siguiente). Sin vacaciones.
 
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
 const CELDA = "px-3 py-2";
 
 const VACIO = { cargado: 0, planificado: 0 };

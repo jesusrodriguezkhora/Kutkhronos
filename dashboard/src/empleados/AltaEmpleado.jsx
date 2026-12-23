@@ -5,6 +5,7 @@ import { mensajeDeError } from "../lib/errores";
 import { completarDominio } from "../lib/correo";
 import { CamposLaborales, Campo, Copiable, SelectorRol } from "./campos";
 import { errorJornada, generarContrasena, laboralesIniciales, laboralesParaEnviar } from "./formulario";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 const VACIO = {
   nombre: "",
@@ -83,7 +84,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
             key="hecho"
             type="button"
             onClick={onCerrar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+            className={BOTON_PRINCIPAL}
           >
             Hecho
           </button>
@@ -185,7 +186,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
             key="cancelar"
             type="button"
             onClick={cerrar}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+            className={BOTON_CANCELAR}
           >
             Cancelar
           </button>
@@ -193,7 +194,7 @@ export default function AltaEmpleado({ roles, veLaborales, onCerrar, onCreado })
             key="crear"
             type="submit"
             disabled={!puedeGuardar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+            className={BOTON_PRINCIPAL}
           >
             {loading ? "Creando…" : "Crear cuenta"}
           </button>

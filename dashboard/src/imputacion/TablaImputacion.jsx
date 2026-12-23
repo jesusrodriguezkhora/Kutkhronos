@@ -3,12 +3,10 @@ import { formatearHoras, formatearTotalHoras, horasCortas } from "../planificaci
 import BotonComentario from "../planificacion/BotonComentario";
 import PopupComentario from "../planificacion/PopupComentario";
 import { calcularTotales } from "./calculo";
+import { CABECERA, FONDO_CONCEPTO, FONDO_FILA } from "../lib/estilos";
 
 // Mismo estilo que la tabla de planificación
 const CELDA = "px-4 py-3";
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
-const FONDO_FILA = "bg-white transition-colors group-hover:bg-salvia-50";
-const FONDO_CONCEPTO = "bg-salvia-50 transition-colors group-hover:bg-salvia-100";
 const FONDO_BLOQUEADO = "bg-salvia-900/5 text-salvia-950/40";
 
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import Modal from "../componentes/Modal";
 import CampoHoras from "./CampoHoras";
 import { INICIALES_DIAS, esMediaHora, formatearHoras, formatearTotalHoras, horasCortas, sumarDias } from "./calculo";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 // "2026-11-10" -> "10/11"
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
@@ -107,7 +108,7 @@ export default function PopupDias({
             <button
               type="button"
               onClick={onCerrar}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+              className={BOTON_CANCELAR}
             >
               Cancelar
             </button>
@@ -115,7 +116,7 @@ export default function PopupDias({
               type="button"
               onClick={() => onAplicar(sinVacios(borrador))}
               disabled={invalido || !hayCambios}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               Aplicar
             </button>
@@ -124,7 +125,7 @@ export default function PopupDias({
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+            className={BOTON_PRINCIPAL}
           >
             Cerrar
           </button>

@@ -19,7 +19,7 @@ import { usePerfil } from "../hooks/usePerfil";
 import { CambiarTipo, ReabrirProyecto, SelectorCoordinadores } from "./AccionesProyecto";
 import { UNIDADES, duracionDesdeFechas, finDesdeDuracion, textoDuracion } from "./duracion";
 import { aniosDelProyecto, alinear, repartir, sumar } from "./importes";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { formatearImporte, formatearFecha } from "../lib/formato";
 import BuscadorCliente from "../componentes/BuscadorCliente";
@@ -902,7 +902,7 @@ export default function FichaProyecto({
                 key="cancelar"
                 type="button"
                 onClick={cancelarEdicion}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+                className={BOTON_CANCELAR}
               >
                 Cancelar
               </button>
@@ -910,7 +910,7 @@ export default function FichaProyecto({
                 key="guardar"
                 type="submit"
                 disabled={!puedeGuardar}
-                className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+                className={BOTON_PRINCIPAL}
               >
                 {guardando ? "Guardando…" : vaACerrar ? "Cerrar proyecto" : "Guardar"}
               </button>
@@ -922,7 +922,7 @@ export default function FichaProyecto({
               key="editar"
               type="button"
               onClick={empezarEdicion}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+              className={BOTON_PRINCIPAL}
             >
               Editar
             </button>

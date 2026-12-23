@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatearEntero } from "../lib/formato";
 import { MESES, capitalizar, desdeISO } from "./fechas";
 import { COLOR_TIPO, TIPO_CIERRE, TIPO_VENTANA, mapaVentanas } from "./ventanas";
+import { CABECERA } from "../lib/estilos";
 
 // Calendario de vacaciones en una franja continua de días: una fila por persona y una columna por día,
 // con la fila de los meses arriba y la de disponibilidad (cuántos trabajan cada día) abajo.
@@ -29,8 +30,6 @@ const COLORES = {
   finDeSemana: "bg-salvia-950/[0.07]",
   festivo: "bg-amber-100",
 };
-
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
 
 // Distancia (px) a un extremo a partir de la cual se piden más meses
 const MARGEN_CARGA = 400;

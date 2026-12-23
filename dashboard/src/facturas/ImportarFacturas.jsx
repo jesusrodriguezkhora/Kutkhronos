@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { IconoCarga } from "../componentes/Iconos";
 import { mensajeDeError } from "../lib/errores";
 import { formatearEntero, formatearFecha, formatearImporte } from "../lib/formato";
+import { BOTON_PRINCIPAL } from "../lib/estilos";
 
 // Facturación > Importar facturas (temporal, CEO y Administración): sube el Excel de facturación (una
 // hoja por año, con el formato de FACTURACION 2025-2026) y guarda sus facturas.
@@ -222,7 +223,7 @@ export default function ImportarFacturas() {
             type="button"
             onClick={guardar}
             disabled={ocupado}
-            className="ml-auto rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:opacity-50"
+            className={`ml-auto ${BOTON_PRINCIPAL}`}
           >
             {importar.loading ? "Importando…" : `Importar ${formatearEntero(datos.facturas)} facturas`}
           </button>

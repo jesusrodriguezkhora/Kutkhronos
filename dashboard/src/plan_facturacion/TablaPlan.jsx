@@ -26,15 +26,13 @@ import {
   totalesFila,
   totalesTabla,
 } from "./calculo";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, CABECERA, FIJA_IZQUIERDA, FONDO_FILA } from "../lib/estilos";
 
 // Mismo estilo que la tabla de Planificación: cabecera salvia-900 fija arriba y columna del proyecto
 // fija a la izquierda al hacer scroll
 const CELDA = "px-3 py-2 align-top";
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
 const FIJA_ARRIBA = "sticky top-0 z-20";
-const FIJA_IZQUIERDA = "sticky left-0 z-10";
 const ESQUINA = "sticky left-0 top-0 z-30";
-const FONDO_FILA = "bg-white transition-colors group-hover:bg-salvia-50";
 const PEQUENO = "text-xs tabular-nums text-salvia-950/50";
 
 // IVA del proyecto: un botón "21 %" que se convierte en campo al pulsarlo
@@ -671,7 +669,7 @@ export default function TablaPlan({ info, busqueda, autorrellenado, onGuardado, 
               <button
                 type="button"
                 onClick={descartar}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+                className={BOTON_CANCELAR}
               >
                 Descartar
               </button>
@@ -681,7 +679,7 @@ export default function TablaPlan({ info, busqueda, autorrellenado, onGuardado, 
               onClick={guardar}
               disabled={!hayCambios || guardando || !!motivoNoGuardar}
               title={motivoNoGuardar ?? undefined}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               {guardando ? "Guardando…" : "Guardar"}
             </button>

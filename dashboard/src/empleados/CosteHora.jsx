@@ -3,7 +3,7 @@ import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import { aNumero, aTexto } from "../facturas/calculo";
 import { formatearCosteHora } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
-import { SELECTOR_PILDORA } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, SELECTOR_PILDORA } from "../lib/estilos";
 
 // Recursos › Empleados › Coste hora: coste por hora de cada posición en cada año (solo CEO y Administración).
 // Cada hora imputada guarda (congela) el coste de la posición de la persona en el año de su fecha: cambiar un
@@ -155,7 +155,7 @@ export default function CosteHora() {
           <button
             type="button"
             onClick={() => setValores(originales)}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+            className={BOTON_CANCELAR}
           >
             Descartar
           </button>
@@ -164,7 +164,7 @@ export default function CosteHora() {
           type="button"
           onClick={guardar}
           disabled={!cambiados.length || loading || !!invalido || !!quitaUno}
-          className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+          className={BOTON_PRINCIPAL}
         >
           {loading ? "Guardando…" : `Guardar ${anio}`}
         </button>

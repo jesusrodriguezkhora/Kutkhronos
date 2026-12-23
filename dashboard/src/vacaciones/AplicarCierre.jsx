@@ -3,6 +3,7 @@ import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { capitalizar, periodoTexto, textoDias } from "./fechas";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 // Poner las vacaciones de un cierre obligatorio a todo el equipo de una vez (CEO y Administración).
 // Salen marcadas todas las personas a las que les falta algún día del cierre; se desmarca a quien sea
@@ -89,7 +90,7 @@ export default function AplicarCierre({ ventana, onCerrar, onHecho }) {
         <button
           type="button"
           onClick={onCerrar}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+          className={BOTON_CANCELAR}
         >
           Cancelar
         </button>
@@ -97,7 +98,7 @@ export default function AplicarCierre({ ventana, onCerrar, onHecho }) {
           type="button"
           onClick={enviar}
           disabled={!elegidas?.length || aplicar.loading || !conDias.length}
-          className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+          className={BOTON_PRINCIPAL}
         >
           {aplicar.loading ? "Aplicando…" : `Aplicar a ${elegidas?.length ?? 0}`}
         </button>

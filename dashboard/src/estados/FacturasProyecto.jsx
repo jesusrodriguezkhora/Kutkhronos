@@ -3,6 +3,7 @@ import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { formatearEntero, formatearFecha, formatearImporte, formatearPorcentajeValor } from "../lib/formato";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 // Facturas de un proyecto en Proyectos > Estado (prototipo.api.estados: facturas_de, facturas_sin_proyecto,
 // enlazar_facturas, desenlazar_factura): cuánto se ha facturado y cobrado frente al importe, lo
@@ -154,7 +155,7 @@ function EnlazarFacturas({ proyecto, cliente, onCerrar, onHecho }) {
         <button
           type="button"
           onClick={onCerrar}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+          className={BOTON_CANCELAR}
         >
           Cancelar
         </button>
@@ -162,7 +163,7 @@ function EnlazarFacturas({ proyecto, cliente, onCerrar, onHecho }) {
           type="button"
           onClick={enviar}
           disabled={!elegidas.length || enlazar.loading}
-          className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+          className={BOTON_PRINCIPAL}
         >
           {enlazar.loading ? "Enlazando…" : `Enlazar ${elegidas.length || ""}`.trim()}
         </button>

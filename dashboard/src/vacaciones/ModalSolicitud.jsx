@@ -2,20 +2,13 @@ import { useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
 import AreaTexto from "../componentes/AreaTexto";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PELIGRO, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { formatearEntero } from "../lib/formato";
 import { periodoTexto, textoDias } from "./fechas";
 
 // Mismo máximo que prototipo.vacaciones.LONGITUD_MAXIMA_MOTIVO
 const LONGITUD_MAXIMA_MOTIVO = 500;
-
-const BOTON_SECUNDARIO =
-  "rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950";
-const BOTON_PRINCIPAL =
-  "rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40";
-const BOTON_PELIGRO =
-  "rounded-lg bg-red-700 px-5 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40";
 
 function Dato({ etiqueta, children }) {
   return (
@@ -119,7 +112,7 @@ export default function ModalSolicitud({ solicitud, modo, onCerrar, onHecho }) {
       <div className="flex flex-wrap justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
         {modo === "anular" && (
           <>
-            <button type="button" onClick={onCerrar} className={BOTON_SECUNDARIO}>
+            <button type="button" onClick={onCerrar} className={BOTON_CANCELAR}>
               Cerrar
             </button>
             <button type="button" disabled={ocupado} onClick={() => ejecutar(anular)} className={BOTON_PELIGRO}>
@@ -129,7 +122,7 @@ export default function ModalSolicitud({ solicitud, modo, onCerrar, onHecho }) {
         )}
         {modo === "aprobar" && !rechazando && (
           <>
-            <button type="button" onClick={() => setRechazando(true)} className={BOTON_SECUNDARIO}>
+            <button type="button" onClick={() => setRechazando(true)} className={BOTON_CANCELAR}>
               Rechazar…
             </button>
             <button type="button" disabled={ocupado} onClick={() => ejecutar(aceptar)} className={BOTON_PRINCIPAL}>
@@ -139,7 +132,7 @@ export default function ModalSolicitud({ solicitud, modo, onCerrar, onHecho }) {
         )}
         {modo === "aprobar" && rechazando && (
           <>
-            <button type="button" onClick={() => setRechazando(false)} className={BOTON_SECUNDARIO}>
+            <button type="button" onClick={() => setRechazando(false)} className={BOTON_CANCELAR}>
               Volver
             </button>
             <button

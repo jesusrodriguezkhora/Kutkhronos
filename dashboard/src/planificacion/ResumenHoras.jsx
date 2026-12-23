@@ -4,6 +4,7 @@ import BarraGrupos from "../componentes/grupos/BarraGrupos";
 import Ayuda from "./Ayuda";
 import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
 import { MESES, anchoOcupacion, colorOcupacion, horasCortas } from "./calculo";
+import { CABECERA } from "../lib/estilos";
 
 // Resumen de la planificación de horas (prototipo.api.planificacion.resumen_horas): una fila por
 // persona con lo planificado frente a lo disponible.
@@ -11,7 +12,6 @@ import { MESES, anchoOcupacion, colorOcupacion, horasCortas } from "./calculo";
 // - Año: una columna por mes. Al pulsar uno, se abre su resumen mensual.
 // Lo disponible es la suma de la jornada de cada día laborable (sin festivos).
 
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
 const CELDA = "px-3 py-2";
 
 // Nombre de cada concepto en el desglose del total

@@ -4,6 +4,7 @@ import Modal from "../componentes/Modal";
 import { mensajeDeError } from "../lib/errores";
 import { CamposLaborales, Campo, Copiable, SelectorRol } from "./campos";
 import { clases, errorJornada, generarContrasena, laboralesIniciales, laboralesParaEnviar } from "./formulario";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 function datosIniciales(empleado) {
   return {
@@ -87,7 +88,7 @@ export default function EditarEmpleado({ empleado, roles, veLaborales, onCerrar,
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+            className={BOTON_PRINCIPAL}
           >
             Hecho
           </button>
@@ -181,14 +182,14 @@ export default function EditarEmpleado({ empleado, roles, veLaborales, onCerrar,
           <button
             type="button"
             onClick={cerrar}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+            className={BOTON_CANCELAR}
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={!puedeGuardar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+            className={BOTON_PRINCIPAL}
           >
             {loading ? "Guardando…" : "Guardar cambios"}
           </button>

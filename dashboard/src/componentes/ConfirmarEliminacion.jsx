@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import Modal from "./Modal";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PELIGRO, ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 
 // Confirmación antes de borrar un registro. `children` describe qué se borra;
@@ -74,7 +74,7 @@ export default function ConfirmarEliminacion({
         <button
           type="button"
           onClick={onCerrar}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+          className={BOTON_CANCELAR}
         >
           Cancelar
         </button>
@@ -82,7 +82,7 @@ export default function ConfirmarEliminacion({
           type="button"
           onClick={eliminar}
           disabled={loading || !coincide}
-          className="rounded-lg bg-red-700 px-5 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className={BOTON_PELIGRO}
         >
           {loading ? "Eliminando…" : "Eliminar"}
         </button>

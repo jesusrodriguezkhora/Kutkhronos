@@ -9,6 +9,7 @@ import {
   superaMaximo,
 } from "./calculo";
 import { ESTADO_CERRADO } from "../proyectos/opciones";
+import { CABECERA, FIJA_IZQUIERDA, FONDO_CONCEPTO, FONDO_FILA } from "../lib/estilos";
 
 // Tabla de la semana de las personas elegidas: una columna por persona y una fila por proyecto con
 // horas (más los que se acaban de añadir), y debajo las filas fijas (comercial, interno, formación,
@@ -18,10 +19,6 @@ import { ESTADO_CERRADO } from "../proyectos/opciones";
 // sin tener que coger el ratón.
 
 const CELDA = "px-3 py-2";
-const CABECERA = "bg-salvia-900 text-xs font-semibold uppercase tracking-wider text-salvia-200";
-const FIJA_IZQUIERDA = "sticky left-0 z-10";
-const FONDO_FILA = "bg-white transition-colors group-hover:bg-salvia-50";
-const FONDO_CONCEPTO = "bg-salvia-50 transition-colors group-hover:bg-salvia-100";
 
 // Jornada de cada día de la persona esa semana (L 8,5 · M 8,5 … V 6). Los festivos salen tachados.
 function JornadaSemana({ empleado, dias }) {

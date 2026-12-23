@@ -16,6 +16,7 @@ import { formatearFecha } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
 import VistaDia from "./VistaDia";
 import { useEsMovil } from "../hooks/useEsMovil";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL } from "../lib/estilos";
 
 const diaYMes = (fecha) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
@@ -235,7 +236,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
               <button
                 type="button"
                 onClick={descartar}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+                className={BOTON_CANCELAR}
               >
                 Descartar
               </button>
@@ -245,7 +246,7 @@ export default function EditorImputacion({ info, lunes, onGuardado, onCambiosPen
               onClick={guardar}
               disabled={!hayCambios || guardando || !!motivoNoGuardar}
               title={motivoNoGuardar}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               {guardando ? "Guardando…" : "Guardar"}
             </button>

@@ -1,14 +1,9 @@
 import { useState } from "react";
 import { useFrappeGetCall, useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../componentes/Modal";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { TIPOS_SUELTOS, nombreDe } from "./opciones";
-
-const BOTON_SECUNDARIO =
-  "rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950";
-const BOTON_PRINCIPAL =
-  "rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40";
 
 function Error({ texto }) {
   if (!texto) return null;
@@ -155,7 +150,7 @@ export function CambiarTipo({ proyecto, onCerrar, onCambiado }) {
       <Error texto={error} />
 
       <div className="flex justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
-        <button type="button" onClick={onCerrar} className={BOTON_SECUNDARIO}>
+        <button type="button" onClick={onCerrar} className={BOTON_CANCELAR}>
           Cancelar
         </button>
         <button type="button" onClick={confirmar} disabled={!previa || loading} className={BOTON_PRINCIPAL}>
@@ -213,7 +208,7 @@ export function ReabrirProyecto({ proyecto, onCerrar, onReabierto }) {
       <Error texto={error} />
 
       <div className="flex justify-end gap-3 border-t border-salvia-900/10 px-6 py-4">
-        <button type="button" onClick={onCerrar} className={BOTON_SECUNDARIO}>
+        <button type="button" onClick={onCerrar} className={BOTON_CANCELAR}>
           Cancelar
         </button>
         <button type="button" onClick={confirmar} disabled={!coincide || loading} className={BOTON_PRINCIPAL}>

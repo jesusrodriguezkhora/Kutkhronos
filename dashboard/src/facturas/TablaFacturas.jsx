@@ -4,7 +4,7 @@ import AvisoPipeline from "../componentes/AvisoPipeline";
 import CampoFecha from "../componentes/CampoFecha";
 import ConfirmarEliminacion from "../componentes/ConfirmarEliminacion";
 import { useDebounced } from "../hooks/useDebounced";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { formatearEntero, formatearFecha } from "../lib/formato";
 import { mensajeDeError } from "../lib/errores";
 import FiltroValores from "./FiltroValores";
@@ -772,7 +772,7 @@ export default function TablaFacturas({ info, busqueda, vista, onVista, onGuarda
               <button
                 type="button"
                 onClick={descartar}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+                className={BOTON_CANCELAR}
               >
                 Descartar
               </button>
@@ -782,7 +782,7 @@ export default function TablaFacturas({ info, busqueda, vista, onVista, onGuarda
               onClick={guardar}
               disabled={!hayCambios || guardando || !!motivoNoGuardar}
               title={motivoNoGuardar ?? undefined}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               {guardando ? "Guardando…" : `Guardar${hayCambios ? ` (${aGuardar.length})` : ""}`}
             </button>

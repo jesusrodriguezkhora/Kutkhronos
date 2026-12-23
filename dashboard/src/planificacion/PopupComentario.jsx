@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Modal from "../componentes/Modal";
-import { ESTILOS } from "../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../lib/estilos";
 import { LONGITUD_MAXIMA_COMENTARIO } from "./calculo";
 
 // Comentario de una celda (indicaciones del trabajo planificado). "Aceptar" lo aplica a la tabla;
@@ -39,7 +39,7 @@ export default function PopupComentario({ titulo, subtitulo, valor, editable, on
             <button
               type="button"
               onClick={onCerrar}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+              className={BOTON_CANCELAR}
             >
               Cancelar
             </button>
@@ -47,7 +47,7 @@ export default function PopupComentario({ titulo, subtitulo, valor, editable, on
               type="button"
               onClick={() => onAplicar(texto.trim())}
               disabled={!hayCambios}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               Aceptar
             </button>
@@ -56,7 +56,7 @@ export default function PopupComentario({ titulo, subtitulo, valor, editable, on
           <button
             type="button"
             onClick={onCerrar}
-            className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950"
+            className={BOTON_PRINCIPAL}
           >
             Cerrar
           </button>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useFrappePostCall } from "frappe-react-sdk";
 import Modal from "../Modal";
 import IconoBuscar from "../IconoBuscar";
-import { ESTILOS } from "../../lib/estilos";
+import { BOTON_CANCELAR, BOTON_PRINCIPAL, ESTILOS } from "../../lib/estilos";
 import { mensajeDeError } from "../../lib/errores";
 import { CLAVES_COLOR, colorDe } from "./colores";
 
@@ -229,7 +229,7 @@ export default function ModalGrupo({ grupo, inicial = [], personas, yo, onCerrar
             <button
               type="button"
               onClick={onCerrar}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-salvia-950/60 hover:bg-salvia-900/5 hover:text-salvia-950"
+              className={BOTON_CANCELAR}
             >
               Cancelar
             </button>
@@ -237,7 +237,7 @@ export default function ModalGrupo({ grupo, inicial = [], personas, yo, onCerrar
               type="submit"
               disabled={!completo || ocupado}
               title={!nombre.trim() ? "Ponle un nombre" : !miembros.length ? "Elige al menos una persona" : undefined}
-              className="rounded-lg bg-salvia-900 px-5 py-2 text-sm font-semibold text-salvia-200 hover:bg-salvia hover:text-salvia-950 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTON_PRINCIPAL}
             >
               {guardar.loading ? "Guardando…" : grupo ? "Guardar cambios" : "Crear grupo"}
             </button>
