@@ -5,6 +5,7 @@ import FacturasProyecto from "./FacturasProyecto";
 import TarjetaKPI from "../componentes/TarjetaKPI";
 import { IconoAceptado, IconoDocumento, IconoFacturacion, IconoReloj } from "../componentes/Iconos";
 import { GraficoCoste, GraficoHoras } from "./GraficosMensuales";
+import { useMiga } from "../layout/Migas";
 import { mensajeDeError } from "../lib/errores";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
@@ -132,6 +133,8 @@ export default function EstadoProyecto() {
   const { data, error, isLoading, mutate } = useFrappeGetCall("prototipo.api.estados.obtener_estado", { proyecto: codigo });
   const estado = data?.message;
   const p = estado?.proyecto;
+  // Barra superior: Proyectos › Estado › <nombre del proyecto>
+  useMiga(p ? p.nombre || p.descripcion || p.name : codigo);
 
   return (
     <section className="space-y-6">
