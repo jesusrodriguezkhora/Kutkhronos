@@ -9,8 +9,10 @@ import unicodedata
 import frappe
 from frappe.utils import flt, get_fullname
 
+from prototipo.api.facturas import ROLES_EDITAN_FACTURAS
 from prototipo.api.gastos import calcular_gastos
 from prototipo.gastos import ESTADOS_CON_GASTOS
+from prototipo.prototipo.doctype.factura.factura import ESTADO_COBRADA
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
 )
@@ -18,9 +20,10 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_BRUTO_OBJETIVO,
 	MARGEN_NETO_OBJETIVO,
 )
-from prototipo.api.facturas import ROLES_EDITAN_FACTURAS
-from prototipo.prototipo.doctype.factura.factura import ESTADO_COBRADA
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADO_CERRADO, coordinadores_de
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	ESTADO_CERRADO,
+	coordinadores_de,
+)
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
 
 # Situación de cada factura en el estado del proyecto
@@ -244,12 +247,14 @@ def buscar_proyectos(texto=None):
 
 
 @frappe.whitelist()
-def obtener_estado(proyecto):
+def obtener_estado(proyecto, anio=None):
 	"""Estado de un proyecto aceptado: cabecera, facturas (ver facturas_de), gastos (la misma tabla que la
 	antigua pestaña Gastos), márgenes real y previsto frente al objetivo, y evolución mes a mes.
+	Los gastos y los márgenes son de `anio` o, sin él, del proyecto entero (gastos.anios: los años que se
+	pueden elegir); la cabecera, las facturas y la evolución mensual son siempre del proyecto entero.
 	enlaza_facturas: si quien lo ve puede enlazar y quitar facturas."""
 	exigir_rol(*ROLES_GESTION)
-	gastos = calcular_gastos(proyecto)  # también comprueba que existe y que está aceptado
+	gastos = calcular_gastos(proyecto, anio)  # también comprueba que existe y que está aceptado
 
 	cabecera = frappe.db.get_value(
 		"Proyecto",
