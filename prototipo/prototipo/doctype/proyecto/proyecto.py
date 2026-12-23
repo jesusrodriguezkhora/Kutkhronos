@@ -189,23 +189,30 @@ def cambiar_tipo(proyecto, tipo_nuevo):
 	return nuevo
 
 
-def tiene_fee_relleno(proyecto):
-	"""¿Tiene el proyecto algún fee estimate relleno, es decir, de algún año con horas o costes directos
-	guardados? (Los honorarios no cuentan: al aceptar los pone el importe de cada año.)"""
-	return bool(
-		frappe.db.sql(
-			"""select 1 from `tabPropuesta` p
-			where p.proyecto = %(proyecto)s and (
+def con_fee_relleno(proyectos, anio=None):
+	"""De esos proyectos, los que tienen algún fee estimate relleno (de `anio`, o de cualquier año sin
+	él): con horas o costes directos guardados. Los honorarios no cuentan: al aceptar los pone el importe
+	de cada año."""
+	if not proyectos:
+		return set()
+	return set(
+		frappe.db.sql_list(
+			f"""select distinct p.proyecto from `tabPropuesta` p
+			where p.proyecto in %(proyectos)s {"and p.anio = %(anio)s" if anio else ""} and (
 				p.viajes > 0 or p.otros_costes_directos > 0 or p.subcontratacion > 0
 				or exists (
 					select 1 from `tabLinea Propuesta` l
 					where l.parenttype = 'Propuesta' and l.parent = p.name and l.horas > 0
 				)
-			)
-			limit 1""",
-			{"proyecto": proyecto},
+			)""",
+			{"proyectos": tuple(proyectos), "anio": cint(anio)},
 		)
 	)
+
+
+def tiene_fee_relleno(proyecto):
+	"""¿Tiene el proyecto algún fee estimate relleno, de cualquier año? (ver con_fee_relleno)"""
+	return proyecto in con_fee_relleno([proyecto])
 
 
 def importes_para_fee(proyecto):

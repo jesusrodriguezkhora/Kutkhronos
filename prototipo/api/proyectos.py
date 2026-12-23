@@ -7,8 +7,10 @@ from prototipo.prototipo.doctype.proyecto.proyecto import (
 	ESTADO_CERRADO,
 	ESTADOS_COMPUTABLES,
 	ESTADOS_CON_FEE,
+	TIPOS_CON_FEE,
 	cambiar_tipo,
 	comprobar_cambio_tipo,
+	con_fee_relleno,
 	proximo_codigo,
 	proyectos_de_coordinador,
 	serie_de,
@@ -151,6 +153,29 @@ def anadir_importes_anuales(proyectos):
 	for p in proyectos:
 		p["importes_anuales"] = por_proyecto.get(p.name, [])
 
+def anadir_aviso_fee(proyectos):
+	"""Añade falta_fee (el año en curso, o None) a cada proyecto: los aceptados con importe este año
+	cuyo fee de este año no tiene horas ni costes (no tiene fee, o solo los honorarios que se ponen al
+	aceptar). Usa importes_anuales (anadir_importes_anuales) y, sin fechas, el importe en su año de alta."""
+	actual = getdate(nowdate()).year
+
+	def importe_actual(p):
+		if p.get("importes_anuales"):
+			return sum(flt(f["importe"]) for f in p["importes_anuales"] if cint(f["anio"]) == actual)
+		alta = p.get("fecha_alta") or p.get("creation")
+		return flt(p.importe) if alta and getdate(alta).year == actual else 0
+
+	candidatos = [
+		p for p in proyectos
+		if p.estado in ESTADOS_CON_FEE and p.tipo in TIPOS_CON_FEE and importe_actual(p) > 0
+	]
+	rellenos = con_fee_relleno([p.name for p in candidatos], actual)
+	for p in proyectos:
+		p["falta_fee"] = None
+	for p in candidatos:
+		if p.name not in rellenos:
+			p["falta_fee"] = actual
+
 def importes_del_anio(anio):
 	"""{proyecto: importe de ese año} de todos los proyectos con importe en ese año."""
 	return {
@@ -248,6 +273,7 @@ def obtener_proyectos(filtros=None):
 	todos = principales + [c for p in principales for c in p.get("contratos_basados", [])]
 	anadir_nombre_responsable(todos)
 	anadir_importes_anuales(todos)
+	anadir_aviso_fee(todos)
 
 	if anio:
 		anadir_importes_del_anio(todos, principales, del_anio)

@@ -1,4 +1,5 @@
 import BotonesAccion from "../componentes/BotonesAccion";
+import { IconoAdvertencia } from "../planificacion/Comparado";
 import { GRID } from "./tabla";
 import { formatearImporte } from "../lib/formato";
 import { ESTADOS_ACUERDO_CON_BASADOS, ESTADO_CERRADO, nombreDe, textoCoordinadores } from "./opciones";
@@ -104,8 +105,19 @@ function Fila({ datos, flecha, indicador, esBasado, atenuada, acciones, anio }) 
         )}
       </div>
 
-      <div className={celda}>
+      <div className={`${celda} flex items-center gap-1.5`}>
         <Estado valor={datos.estado} />
+        {/* Aceptado con importe este año y sin horas ni costes en su fee de este año */}
+        {datos.falta_fee && (
+          <span
+            role="img"
+            aria-label={`Falta el fee estimate de ${datos.falta_fee}`}
+            title={`Falta el fee estimate de ${datos.falta_fee}: no tiene horas ni costes (solo los honorarios, que son el importe del año).`}
+            className="text-amber-500"
+          >
+            <IconoAdvertencia />
+          </span>
+        )}
       </div>
 
       <BotonesAccion
