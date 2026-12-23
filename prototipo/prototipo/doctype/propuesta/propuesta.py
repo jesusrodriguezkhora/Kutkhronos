@@ -50,14 +50,25 @@ def nombre_fee(proyecto, anio):
 
 def igualar_honorarios(proyecto, importes):
 	"""Proyectos aceptados: pone como honorarios del fee de cada año el importe de ese año
-	(`importes`: {año: importe}; un año que ya no tiene importe se queda a 0). Los costes de personal se
-	quedan con el coste/hora con el que se guardó cada fee; los gastos indirectos y los márgenes se
-	recalculan sobre los honorarios nuevos. Los años sin fee guardado no cambian."""
-	for nombre in frappe.get_all("Propuesta", filters={"proyecto": proyecto}, pluck="name"):
-		doc = frappe.get_doc("Propuesta", nombre)
-		importe = flt(importes.get(cint(doc.anio)), 2)
-		if flt(doc.honorarios, 2) == importe:
-			continue
+	(`importes`: {año: importe}).
+	- Años con fee: si el año ya no tiene importe, sus honorarios quedan a 0. Los costes de personal se
+	  quedan con el coste/hora con el que se guardó cada fee; los gastos indirectos y los márgenes se
+	  recalculan sobre los honorarios nuevos.
+	- Años con importe y sin fee: se crea su fee solo con los honorarios (sin horas ni costes)."""
+	existentes = {
+		cint(f.anio): f.name
+		for f in frappe.get_all("Propuesta", filters={"proyecto": proyecto}, fields=["name", "anio"])
+	}
+	for anio in sorted(set(existentes) | {a for a, i in importes.items() if flt(i) > 0}):
+		importe = flt(importes.get(anio), 2)
+		if anio in existentes:
+			doc = frappe.get_doc("Propuesta", existentes[anio])
+			if flt(doc.honorarios, 2) == importe:
+				continue
+		else:
+			doc = frappe.new_doc("Propuesta")
+			doc.proyecto = proyecto
+			doc.anio = anio
 		doc.honorarios = importe
 		doc.flags.igualando_honorarios = True
 		doc.save(ignore_permissions=True)
@@ -65,7 +76,10 @@ def igualar_honorarios(proyecto, importes):
 class Propuesta(Document):
 	def validate(self):
 		if self.flags.igualando_honorarios:
-			# Solo cambian los honorarios: el personal mantiene su coste/hora
+			# Solo cambian los honorarios: el personal mantiene su coste/hora (un fee nuevo, sin horas,
+			# lleva su tabla de personal a 0)
+			if self.is_new():
+				self.completar_lineas()
 			self.calcular()
 			return
 		comprobar_no_cerrado(self.proyecto, "modificar su fee estimate")

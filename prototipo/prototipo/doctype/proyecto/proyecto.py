@@ -189,9 +189,23 @@ def cambiar_tipo(proyecto, tipo_nuevo):
 	return nuevo
 
 
-def tiene_fee(proyecto):
-	"""¿Tiene el proyecto algún fee estimate guardado? (uno por año: Propuesta <código>-<año>)"""
-	return bool(frappe.db.exists("Propuesta", {"proyecto": proyecto}))
+def tiene_fee_relleno(proyecto):
+	"""¿Tiene el proyecto algún fee estimate relleno, es decir, de algún año con horas o costes directos
+	guardados? (Los honorarios no cuentan: al aceptar los pone el importe de cada año.)"""
+	return bool(
+		frappe.db.sql(
+			"""select 1 from `tabPropuesta` p
+			where p.proyecto = %(proyecto)s and (
+				p.viajes > 0 or p.otros_costes_directos > 0 or p.subcontratacion > 0
+				or exists (
+					select 1 from `tabLinea Propuesta` l
+					where l.parenttype = 'Propuesta' and l.parent = p.name and l.horas > 0
+				)
+			)
+			limit 1""",
+			{"proyecto": proyecto},
+		)
+	)
 
 
 def importes_para_fee(proyecto):
@@ -545,9 +559,10 @@ class Proyecto(Document):
 				)
 
 	def validar_fee_estimate(self):
-		"""Para pasar a aceptado hace falta un fee estimate guardado y un importe mayor que 0: al aceptar,
-		los honorarios del fee pasan a ser el importe del proyecto (ver on_update). Por lo mismo, un
-		proyecto aceptado no puede quedarse con importe 0.
+		"""Para pasar a aceptado hace falta un fee estimate relleno en al menos un año (con horas o costes,
+		ver tiene_fee_relleno) y un importe mayor que 0: al aceptar, los honorarios del fee de cada año
+		pasan a ser el importe de ese año (ver on_update). Por lo mismo, un proyecto aceptado no puede
+		quedarse con importe 0.
 		Solo se comprueba al cambiar de estado o de importe: los proyectos que ya estaban así (p. ej.,
 		migrados) se siguen pudiendo editar. La importación de proyectos se salta la regla."""
 		if frappe.flags.importando_proyectos:
@@ -566,10 +581,10 @@ class Proyecto(Document):
 				f"Un proyecto en estado {self.estado} necesita un importe mayor que 0: es el valor de los "
 				"honorarios de su fee estimate."
 			)
-		if self.has_value_changed("estado") and not tiene_fee(self.name):
+		if self.has_value_changed("estado") and not tiene_fee_relleno(self.name):
 			frappe.throw(
-				f"Para pasar a {self.estado} hace falta un fee estimate guardado. "
-				"Prepáralo en la pestaña Fee Estimate y guarda."
+				f"Para pasar a {self.estado} hace falta un fee estimate con horas o costes en al menos un "
+				"año. Prepáralo en la pestaña Fee Estimate y guarda."
 			)
 
 	def validar_motivo_rechazo(self):

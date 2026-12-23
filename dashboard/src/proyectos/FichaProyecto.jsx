@@ -807,7 +807,7 @@ export default function FichaProyecto({
         {exigeFee &&
           (esNuevo
             ? "Para pasarlo a aceptado, guárdalo primero y prepara su fee estimate. "
-            : "Para pasar a aceptado hace falta un fee estimate guardado y un importe mayor que 0 ")}
+            : "Para pasar a aceptado hace falta un fee estimate con horas o costes en al menos un año y un importe mayor que 0. ")}
         {esBasado && (
           <>
             Contrato basado del acuerdo marco{" "}
