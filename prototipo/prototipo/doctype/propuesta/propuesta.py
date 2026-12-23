@@ -35,22 +35,32 @@ def coste_hora_actual():
 	"""{posición: coste/hora} del año en curso (Recursos › Empleados › Coste hora)."""
 	return costes_hora(anio_actual())
 
+def coste_hora_del_anio(anio):
+	"""{posición: coste/hora} para el fee de un año: el de ese año y, en las posiciones que aún no lo
+	tienen configurado (p. ej., años futuros), el del año en curso."""
+	return {**coste_hora_actual(), **costes_hora(anio)}
 
 def porcentaje(valor, base):
 	return flt(valor) / flt(base) * 100 if flt(base) else 0
 
-def igualar_honorarios(proyecto, importe):
-	"""Pone como honorarios del fee el importe del proyecto (proyectos aceptados), si no lo son ya. Los
-	costes de personal se quedan con el coste/hora con el que se guardó el fee; los gastos indirectos y
-	los márgenes se recalculan sobre los honorarios nuevos. Sin fee guardado, no hace nada."""
-	if not frappe.db.exists("Propuesta", proyecto):
-		return
-	doc = frappe.get_doc("Propuesta", proyecto)
-	if flt(doc.honorarios, 2) == flt(importe, 2):
-		return
-	doc.honorarios = flt(importe, 2)
-	doc.flags.igualando_honorarios = True
-	doc.save(ignore_permissions=True)
+def nombre_fee(proyecto, anio):
+	"""Nombre del fee estimate de un proyecto y un año (el autoname de Propuesta)."""
+	return f"{proyecto}-{cint(anio)}"
+
+
+def igualar_honorarios(proyecto, importes):
+	"""Proyectos aceptados: pone como honorarios del fee de cada año el importe de ese año
+	(`importes`: {año: importe}; un año que ya no tiene importe se queda a 0). Los costes de personal se
+	quedan con el coste/hora con el que se guardó cada fee; los gastos indirectos y los márgenes se
+	recalculan sobre los honorarios nuevos. Los años sin fee guardado no cambian."""
+	for nombre in frappe.get_all("Propuesta", filters={"proyecto": proyecto}, pluck="name"):
+		doc = frappe.get_doc("Propuesta", nombre)
+		importe = flt(importes.get(cint(doc.anio)), 2)
+		if flt(doc.honorarios, 2) == importe:
+			continue
+		doc.honorarios = importe
+		doc.flags.igualando_honorarios = True
+		doc.save(ignore_permissions=True)
 
 class Propuesta(Document):
 	def validate(self):
@@ -60,9 +70,14 @@ class Propuesta(Document):
 			return
 		comprobar_no_cerrado(self.proyecto, "modificar su fee estimate")
 		self.comprobar_editable()
+		self.validar_anio()
 		self.validar_importes()
 		self.completar_lineas()
 		self.calcular()
+
+	def validar_anio(self):
+		if not 2000 <= cint(self.anio) <= 2100:
+			frappe.throw("El año del fee estimate no es válido.")
 
 	def validar_importes(self):
 		for campo in IMPORTES:
@@ -71,9 +86,10 @@ class Propuesta(Document):
 
 	def completar_lineas(self):
 		"""Rehace la tabla de personal: una fila por posición, en orden fijo, con el coste/hora de esa
-		posición del año en curso. Así el coste queda congelado hasta la próxima vez que se guarde."""
+		posición en el año del fee (ver coste_hora_del_anio). Así el coste queda congelado hasta la
+		próxima vez que se guarde."""
 		horas = {l.categoria: cint(l.horas) for l in self.lineas}
-		medias = coste_hora_actual()
+		medias = coste_hora_del_anio(self.anio)
 
 		self.set("lineas", [])
 		for posicion in POSICIONES:
@@ -83,7 +99,7 @@ class Propuesta(Document):
 			coste_hora = flt(medias.get(posicion), 2)
 			if h and not coste_hora:
 				frappe.throw(
-					f"No hay coste por hora de {posicion} para {anio_actual()}: no se puede calcular el coste "
+					f"No hay coste por hora de {posicion} para {self.anio} ni para {anio_actual()}: no se puede calcular el coste "
 					f"de sus horas. {AVISO_CONFIGURAR}"
 				)
 			self.append(

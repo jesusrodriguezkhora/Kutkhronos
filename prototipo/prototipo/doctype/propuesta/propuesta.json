@@ -2,12 +2,13 @@
  "actions": [],
  "allow_bulk_edit": 1,
  "allow_rename": 1,
- "autoname": "field:proyecto",
+ "autoname": "format:{proyecto}-{anio}",
  "creation": "2026-10-19 13:17:23.948082",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
   "proyecto",
+  "anio",
   "honorarios",
   "seccion_costes",
   "lineas",
@@ -32,8 +33,16 @@
    "label": "Proyecto",
    "options": "Proyecto",
    "reqd": 1,
-   "set_only_once": 1,
-   "unique": 1
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "anio",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "A\u00f1o",
+   "non_negative": 1,
+   "reqd": 1,
+   "set_only_once": 1
   },
   {
    "fieldname": "honorarios",

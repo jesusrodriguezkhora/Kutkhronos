@@ -158,11 +158,13 @@ def cambiar_tipo(proyecto, tipo_nuevo):
 		renombrar(
 			"Proyecto", proyecto, nuevo, force=True, ignore_permissions=True, show_alert=False, rebuild_search=False
 		)
-		# Documentos cuyo nombre es el código del proyecto
-		if frappe.db.exists("Propuesta", proyecto):
-			renombrar(
-				"Propuesta", proyecto, nuevo, force=True, ignore_permissions=True, show_alert=False, rebuild_search=False
-			)
+		# Documentos cuyo nombre lleva el código del proyecto: los fees y los planes de facturación de cada año
+		for fee in frappe.get_all("Propuesta", filters={"proyecto": nuevo}, fields=["name", "anio"]):
+			if fee.name == f"{proyecto}-{fee.anio}":
+				renombrar(
+					"Propuesta", fee.name, f"{nuevo}-{fee.anio}",
+					force=True, ignore_permissions=True, show_alert=False, rebuild_search=False,
+				)
 		for plan in frappe.get_all("Facturacion Anual", filters={"proyecto": nuevo}, fields=["name", "anio"]):
 			if plan.name == f"{proyecto}-{plan.anio}":
 				renombrar(
@@ -188,8 +190,16 @@ def cambiar_tipo(proyecto, tipo_nuevo):
 
 
 def tiene_fee(proyecto):
-	"""¿Tiene el proyecto un fee estimate guardado? (la Propuesta se llama como el proyecto)"""
-	return bool(frappe.db.exists("Propuesta", proyecto))
+	"""¿Tiene el proyecto algún fee estimate guardado? (uno por año: Propuesta <código>-<año>)"""
+	return bool(frappe.db.exists("Propuesta", {"proyecto": proyecto}))
+
+
+def importes_para_fee(proyecto):
+	"""{año: importe} de los años que tienen fee estimate: los de su importe por año (de la fecha de
+	inicio a la de fin) o, sin fechas, solo el año de alta con todo el importe. `proyecto`: el documento."""
+	if proyecto.importes_anuales:
+		return {cint(f.anio): flt(f.importe, 2) for f in proyecto.importes_anuales}
+	return {getdate(proyecto.fecha_alta or proyecto.creation or nowdate()).year: flt(proyecto.importe, 2)}
 
 
 def fee_en_solo_lectura(tipo, estado):
@@ -627,28 +637,33 @@ class Proyecto(Document):
 		if self.acuerdo_marco:
 			actualizar_saldo(self.acuerdo_marco)
 
-		# Aceptado: los honorarios del fee son el importe del proyecto (al aceptarlo y cada vez que cambie
-		# el importe). Import aquí dentro: propuesta.py ya importa de este módulo.
+		# Aceptado: los honorarios del fee de cada año son el importe de ese año (al aceptarlo y cada vez
+		# que cambie el importe). Import aquí dentro: propuesta.py ya importa de este módulo.
 		if fee_en_solo_lectura(self.tipo, self.estado) and (
-			self.has_value_changed("estado") or self.has_value_changed("importe")
+			self.has_value_changed("estado") or self.importes_fee_cambiados()
 		):
 			from prototipo.prototipo.doctype.propuesta.propuesta import (
 				igualar_honorarios,
 			)
 
-			igualar_honorarios(self.name, self.importe)
+			igualar_honorarios(self.name, importes_para_fee(self))
 
 		if self.tipo == "Acuerdo marco":
 			self.propagar_a_contratos_basados()
+
+	def importes_fee_cambiados(self):
+		"""¿Ha cambiado el importe de algún año con fee (importe total o importe por año)?"""
+		antes = self.get_doc_before_save()
+		return not antes or importes_para_fee(antes) != importes_para_fee(self)
 
 	def on_trash(self):
 		if self.estado == ESTADO_CERRADO:
 			frappe.throw(f"El proyecto {self.name} está cerrado: no se puede eliminar.")
 		if self.acuerdo_marco:
 			actualizar_saldo(self.acuerdo_marco, excluir=self.name)
-		# La propuesta es parte del proyecto: se borra con él
-		if frappe.db.exists("Propuesta", self.name):
-			frappe.delete_doc("Propuesta", self.name, ignore_permissions=True)
+		# Los fees (uno por año) son parte del proyecto: se borran con él
+		for fee in frappe.get_all("Propuesta", filters={"proyecto": self.name}, pluck="name"):
+			frappe.delete_doc("Propuesta", fee, ignore_permissions=True)
 
 	def propagar_a_contratos_basados(self):
 		"""Copia el cliente del acuerdo a sus contratos basados si han cambiado."""

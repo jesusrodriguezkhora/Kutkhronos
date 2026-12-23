@@ -17,3 +17,4 @@ prototipo.patches.rellenar_jornada_por_dia
 prototipo.patches.proyecto_nombre_y_coordinadores
 prototipo.patches.subvenciones_sin_iva
 prototipo.patches.coste_hora_por_posicion
+prototipo.patches.fee_por_anio
