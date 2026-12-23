@@ -8,7 +8,8 @@ from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import 
 )
 from prototipo.prototipo.doctype.proyecto.proyecto import (
 	comprobar_no_cerrado,
-	fee_en_solo_lectura,
+	honorarios_fijos,
+	importes_para_fee,
 )
 
 # Categorías de personal de la propuesta, en el orden de la tabla. Son posiciones de Datos Laborales:
@@ -137,14 +138,13 @@ class Propuesta(Document):
 		self.margen_neto_pct = flt(porcentaje(self.margen_neto, honorarios), 2)
 
 	def comprobar_editable(self):
-		"""Con el proyecto aceptado, el fee es de solo lectura: sus honorarios son el importe del proyecto
-		y cambian solos con él (igualar_honorarios). Si el proyecto deja de estar aceptado, se vuelve a
-		poder editar."""
-		proyecto = frappe.db.get_value("Proyecto", self.proyecto, ["tipo", "estado"], as_dict=True)
-		if proyecto and fee_en_solo_lectura(proyecto.tipo, proyecto.estado):
-			frappe.throw(
-				f"{self.proyecto} está {proyecto.estado.lower()}: su fee estimate es de solo lectura y sus "
-				"honorarios son el importe del proyecto."
-			)
+		"""Los fees de años ya pasados son de solo lectura; los del año en curso y los futuros se editan.
+		Con el proyecto aceptado, sus honorarios son el importe de su año: se ponen solos (aquí y en
+		igualar_honorarios) y no se cambian a mano."""
+		if cint(self.anio) < anio_actual():
+			frappe.throw(f"El fee estimate de {self.anio} es de un año ya pasado: es de solo lectura.")
+		proyecto = frappe.get_doc("Proyecto", self.proyecto)
+		if honorarios_fijos(proyecto.tipo, proyecto.estado):
+			self.honorarios = flt(importes_para_fee(proyecto).get(cint(self.anio)), 2)
 
 	

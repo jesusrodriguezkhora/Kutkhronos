@@ -44,11 +44,11 @@ function Diferencia({ real, fee, formato, negrita = false, sinFee = false }) {
   );
 }
 
-function Fila({ categoria, detalle, columnas }) {
+function Fila({ categoria, detalle, columnas, negrita = false }) {
   return (
     <tr>
       <td className="py-2 pr-3">
-        <div className="font-medium text-salvia-950">{categoria}</div>
+        <div className={`${negrita ? "font-semibold" : "font-medium"} text-salvia-950`}>{categoria}</div>
         {detalle && <div className="text-xs text-salvia-950/50">{detalle}</div>}
       </td>
       {columnas.map((c, i) => (
@@ -72,7 +72,7 @@ function FilaDirectos({ directos, mostrarProyecto, sinFee }) {
             type="button"
             onClick={() => setAbierta((a) => !a)}
             aria-expanded={abierta}
-            className="inline-flex items-center gap-1.5 font-medium text-salvia-950 hover:text-salvia-700"
+            className="inline-flex items-center gap-1.5 font-semibold text-salvia-950 hover:text-salvia-700"
           >
             <Flecha abierta={abierta} />
             Total costes directos
@@ -224,7 +224,7 @@ export default function TablaGastos({ gastos: g }) {
 
           {!enHoras && (
             <>
-              {/* Subtotal del personal y, separados, los demás costes */}
+              {/* Subtotal del personal y, en negrita como él, los demás costes */}
               <tr className="border-t-2 border-salvia-900/15">
                 <td className="py-2 pr-3 font-semibold text-salvia-950">Total coste/hora</td>
                 <td className="py-2 px-2 text-center font-semibold tabular-nums text-salvia-950/50">
@@ -241,11 +241,9 @@ export default function TablaGastos({ gastos: g }) {
                   />
                 </td>
               </tr>
-              <tr aria-hidden="true">
-                <td colSpan={4} className="h-4" />
-              </tr>
               <Fila
                 categoria="Total costes indirectos"
+                negrita
                 detalle={`${formatearPorcentajeValor(g.indirectos.porcentaje)} de los honorarios del fee`}
                 columnas={[
                   { valor: formatearImporte(g.indirectos.coste), className: "text-salvia-950/50" },

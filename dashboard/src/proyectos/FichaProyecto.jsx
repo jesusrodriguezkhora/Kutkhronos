@@ -212,15 +212,15 @@ export default function FichaProyecto({
   );
   const vaACerrar = !esNuevo && datos.estado === ESTADO_CERRADO && proyecto.estado !== ESTADO_CERRADO;
 
-  // Aceptado (el guardado o el elegido en Datos): el fee es de solo lectura y sus honorarios son el
-  // importe del proyecto (el servidor los iguala al guardar y cada vez que cambie el importe)
-  const feeBloqueado = !esNuevo && exigeFee && ESTADOS_CON_FEE.includes(datos.estado);
+  // Aceptado (el guardado o el elegido en Datos): los honorarios del fee de cada año son su importe (el
+  // servidor los iguala al guardar y cada vez que cambie el importe); horas y costes se siguen editando
+  const honorariosFijos = !esNuevo && exigeFee && ESTADOS_CON_FEE.includes(datos.estado);
   const avisoFee = cerrado
     ? "Proyecto cerrado: el fee estimate se puede consultar, pero no modificar."
-    : feeBloqueado
+    : honorariosFijos
       ? proyecto.estado === datos.estado
-        ? "Proyecto aceptado: el fee estimate es de solo lectura. "
-        : "Al guardar, el proyecto pasa a aceptado: el fee estimate queda en solo lectura y sus honorarios pasan a ser el importe del proyecto."
+        ? "Proyecto aceptado: los honorarios de cada año son su importe y cambian con él. "
+        : "Al guardar, el proyecto pasa a aceptado: los honorarios de cada año pasarán a ser su importe."
       : null;
 
   const hayCambios =
@@ -872,7 +872,8 @@ export default function FichaProyecto({
             <Propuesta
               key={reinicioFee}
               proyecto={proyecto.name}
-              soloLectura={cerrado || !editando || feeBloqueado}
+              soloLectura={cerrado || !editando}
+              honorariosFijos={honorariosFijos}
               aviso={avisoFee}
               onCambio={setFee}
             />

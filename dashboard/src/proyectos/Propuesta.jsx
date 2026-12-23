@@ -203,12 +203,14 @@ function SelectorAnio({ anios, valor, onCambiar, cambiados }) {
 // «Guardar»: la ficha guarda a la vez los datos del proyecto y los fees de los años cambiados
 // (prototipo.api.proyectos.guardar_ficha). Para descartar, la ficha la monta de nuevo (key).
 // Los cálculos de aquí son solo para verlos en vivo: al guardar, los rehace el servidor.
-// soloLectura: sin pulsar «Editar», o con el proyecto aceptado o cerrado. aviso: por qué no se puede
-// cambiar (proyecto aceptado o cerrado), arriba de la pestaña.
+// Se editan los fees del año en curso y los futuros; los de años pasados y Total son de solo lectura.
+// soloLectura: todo en solo lectura (sin pulsar «Editar», o con el proyecto cerrado).
+// honorariosFijos: proyecto aceptado, los honorarios de cada año son su importe (no se editan).
+// aviso: texto arriba de la pestaña (proyecto aceptado o cerrado).
 // En solo lectura se ven los valores como texto, igual que en la pestaña Datos (sin cajas).
 // onCambio({hayCambios, datos, bloqueo}): datos = {año: fee} de los años cambiados y, si no se puede
 // guardar, por qué.
-export default function Propuesta({ proyecto, soloLectura = false, aviso = null, onCambio }) {
+export default function Propuesta({ proyecto, soloLectura = false, honorariosFijos = false, aviso = null, onCambio }) {
   // Cada vez que se abre, los fees se piden al servidor, sin usar la caché: tras guardar, la ficha se
   // monta de nuevo y la copia en caché aún tendría los de antes. (La clave propia de cada apertura lo consigue.)
   const [apertura] = useState(() => `${Date.now()}-${Math.random()}`);
@@ -270,8 +272,9 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
 
   const { posiciones } = info;
   const esTotal = vista === TOTAL;
-  // En Total no se edita: es la suma de los años
-  const lectura = soloLectura || esTotal;
+  // En Total no se edita (es la suma de los años), ni en los años ya pasados
+  const anioPasado = !esTotal && vista < info.anio_actual;
+  const lectura = soloLectura || esTotal || anioPasado;
   const r = esTotal ? sumarAnios(porAnio.map((a) => a.r), posiciones) : porAnio.find((a) => a.anio === vista).r;
   const actuales = esTotal ? null : valores[vista];
   const cambiar = (campo, valor) => setValores((v) => ({ ...v, [vista]: { ...v[vista], [campo]: valor } }));
@@ -293,9 +296,10 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
       <div className="flex flex-wrap items-center gap-3">
         <SelectorAnio anios={info.anios} valor={vista} onCambiar={setVista} cambiados={cambiados.map((a) => a.anio)} />
         {esTotal && <p className="text-xs text-salvia-950/50">Suma de todos los años (solo para consultar).</p>}
+        {anioPasado && <p className="text-xs text-salvia-950/50">Año ya pasado: solo para consultar.</p>}
       </div>
 
-      {lectura ? (
+      {lectura || honorariosFijos ? (
         <div>
           <span className={clases.etiqueta}>Honorarios (sin IVA)</span>
           <p className="text-sm text-salvia-950">{r.honorarios ? formatearImporte(r.honorarios) : "—"}</p>

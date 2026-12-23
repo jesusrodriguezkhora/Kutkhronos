@@ -223,8 +223,9 @@ def importes_para_fee(proyecto):
 	return {getdate(proyecto.fecha_alta or proyecto.creation or nowdate()).year: flt(proyecto.importe, 2)}
 
 
-def fee_en_solo_lectura(tipo, estado):
-	"""Un proyecto aceptado tiene el fee en solo lectura: sus honorarios son el importe del proyecto."""
+def honorarios_fijos(tipo, estado):
+	"""En un proyecto aceptado, los honorarios del fee de cada año son el importe de ese año: no se
+	cambian a mano (las horas y los costes, sí)."""
 	return tipo in TIPOS_CON_FEE and estado in ESTADOS_CON_FEE
 
 
@@ -661,7 +662,7 @@ class Proyecto(Document):
 
 		# Aceptado: los honorarios del fee de cada año son el importe de ese año (al aceptarlo y cada vez
 		# que cambie el importe). Import aquí dentro: propuesta.py ya importa de este módulo.
-		if fee_en_solo_lectura(self.tipo, self.estado) and (
+		if honorarios_fijos(self.tipo, self.estado) and (
 			self.has_value_changed("estado") or self.importes_fee_cambiados()
 		):
 			from prototipo.prototipo.doctype.propuesta.propuesta import (

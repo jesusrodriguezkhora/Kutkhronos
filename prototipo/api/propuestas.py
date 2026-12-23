@@ -65,7 +65,8 @@ def obtener_fees(proyecto):
 	Solo para los roles de gestión.
 	- anios: los años con fee (ver anios_fee); anio: el que se abre primero (ver anio_del_fee)
 	- fees: {año: fee guardado, o None si ese año aún no tiene}
-	- coste_hora: {año: {posición: coste/hora}} con el que se calcula el fee de cada año al guardarlo"""
+	- coste_hora: {año: {posición: coste/hora}} con el que se calcula el fee de cada año al guardarlo
+	- anio_actual: los fees de los años anteriores son de solo lectura"""
 	exigir_rol(*ROLES_GESTION)
 	comprobar_proyecto(proyecto)
 	anios = anios_fee(proyecto)
@@ -75,6 +76,7 @@ def obtener_fees(proyecto):
 	return {
 		"anios": anios,
 		"anio": anio_del_fee(proyecto),
+		"anio_actual": anio_actual(),
 		"posiciones": POSICIONES,
 		"porcentaje_indirectos": PORCENTAJE_INDIRECTOS,
 		"margen_bruto_objetivo": MARGEN_BRUTO_OBJETIVO,
