@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Pestanas from "../componentes/Pestanas";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
 const th = "pb-2 text-xs font-semibold uppercase tracking-wider text-salvia-950/60";
@@ -157,22 +158,7 @@ export default function TablaGastos({ gastos: g }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Ver en" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-1">
-          {MODOS.map(([clave, etiqueta]) => (
-            <button
-              key={clave}
-              type="button"
-              role="tab"
-              aria-selected={modo === clave}
-              onClick={() => setModo(clave)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                modo === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-              }`}
-            >
-              {etiqueta}
-            </button>
-          ))}
-        </div>
+        <Pestanas tamano="pequeno" etiqueta="Ver en" valor={modo} onCambiar={setModo} opciones={MODOS} />
         {enHoras && (
           <p className="text-xs text-salvia-950/50">
             Solo personal: los costes directos e indirectos no tienen horas (están en Euros).

@@ -4,6 +4,7 @@ import { useFrappeGetCall } from "frappe-react-sdk";
 import TablaGastos from "./TablaGastos";
 import FacturasProyecto from "./FacturasProyecto";
 import TarjetaKPI from "../componentes/TarjetaKPI";
+import Pestanas from "../componentes/Pestanas";
 import { IconoAceptado, IconoDocumento, IconoFacturacion, IconoReloj } from "../componentes/Iconos";
 import { GraficoCoste, GraficoHoras } from "./GraficosMensuales";
 import { useMiga } from "../layout/Migas";
@@ -18,25 +19,13 @@ const TOTAL = "total";
 
 // Selector de periodo de los costes y márgenes: un botón por año y «Total» (el proyecto entero)
 function SelectorPeriodo({ anios, valor, onCambiar }) {
-  const opcion = (clave, texto) => (
-    <button
-      key={clave}
-      type="button"
-      role="tab"
-      aria-selected={valor === clave}
-      onClick={() => onCambiar(clave)}
-      className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-        valor === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-      }`}
-    >
-      {texto}
-    </button>
-  );
   return (
-    <div role="tablist" aria-label="Periodo de costes y márgenes" className="inline-flex flex-wrap rounded-full border border-salvia-900/15 bg-white p-1">
-      {anios.map((a) => opcion(a, String(a)))}
-      {opcion(TOTAL, "Total")}
-    </div>
+    <Pestanas
+      etiqueta="Periodo de costes y márgenes"
+      valor={valor}
+      onCambiar={onCambiar}
+      opciones={[...anios.map((a) => [a, String(a)]), [TOTAL, "Total"]]}
+    />
   );
 }
 

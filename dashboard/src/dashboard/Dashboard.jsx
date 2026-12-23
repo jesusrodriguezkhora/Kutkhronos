@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usePerfil } from "../hooks/usePerfil";
+import Pestanas from "../componentes/Pestanas";
 import DashboardCEO from "./DashboardCEO";
 import DashboardAdministracion from "./DashboardAdministracion";
 import DashboardCoordinacion from "./DashboardCoordinacion";
@@ -15,29 +16,6 @@ const DASHBOARDS = {
   [PERFIL_GENERAL]: DashboardGeneral,
 };
 
-// Pestañas bajo el saludo para pasar del dashboard propio al del CEO
-function Pestanas({ vista, onCambiar }) {
-  const opcion = (valor, texto) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={vista === valor}
-      onClick={() => onCambiar(valor)}
-      className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-        vista === valor ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-      }`}
-    >
-      {texto}
-    </button>
-  );
-  return (
-    <div role="tablist" aria-label="Dashboard" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-1">
-      {opcion("propio", "Mi dashboard")}
-      {opcion("ceo", "Dashboard CEO")}
-    </div>
-  );
-}
-
 // Página "Dashboard": empieza en el dashboard del usuario autenticado. Todos los perfiles pueden ver
 // también el del CEO con las pestañas de arriba (el CEO no las ve: el suyo ya es ese).
 export default function Dashboard() {
@@ -47,7 +25,20 @@ export default function Dashboard() {
   if (perfil.dashboard === PERFIL_CEO) return <DashboardCEO />;
   const DashboardDelPerfil = vista === "ceo" ? DashboardCEO : (DASHBOARDS[perfil.dashboard] ?? DashboardGeneral);
   return (
-    <SelectorDashboard.Provider value={<Pestanas vista={vista} onCambiar={setVista} />}>
+    <SelectorDashboard.Provider
+      value={
+        <Pestanas
+          tamano="grande"
+          etiqueta="Dashboard"
+          valor={vista}
+          onCambiar={setVista}
+          opciones={[
+            ["propio", "Mi dashboard"],
+            ["ceo", "Dashboard CEO"],
+          ]}
+        />
+      }
+    >
       <DashboardDelPerfil />
     </SelectorDashboard.Provider>
   );

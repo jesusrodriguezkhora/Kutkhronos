@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import BarraGrupos from "../componentes/grupos/BarraGrupos";
+import Pestanas from "../componentes/Pestanas";
 import EditorSemana from "./EditorSemana";
 import ResumenHoras, { SelectorPeriodo } from "./ResumenHoras";
 import ComparativaHoras, { SelectorComparacion } from "./ComparativaHoras";
@@ -115,22 +116,7 @@ export default function Planificacion() {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">Planificación</h1>
-        <div role="tablist" aria-label="Vista" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-1">
-          {VISTAS.map(([clave, etiqueta]) => (
-            <button
-              key={clave}
-              type="button"
-              role="tab"
-              aria-selected={vista === clave}
-              onClick={() => cambiarVista(clave)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-                vista === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-              }`}
-            >
-              {etiqueta}
-            </button>
-          ))}
-        </div>
+        <Pestanas tamano="grande" etiqueta="Vista" valor={vista} onCambiar={cambiarVista} opciones={VISTAS} />
       </div>
 
       {vista !== "semana" && (

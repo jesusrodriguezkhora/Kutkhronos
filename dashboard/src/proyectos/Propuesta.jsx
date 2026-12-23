@@ -4,6 +4,7 @@ import { ESTILOS } from "../lib/estilos";
 import { mensajeDeError } from "../lib/errores";
 import { formatearCosteHora, formatearFecha, formatearImporte, formatearPorcentajeValor } from "../lib/formato";
 import CampoImporte from "../componentes/CampoImporte";
+import Pestanas from "../componentes/Pestanas";
 
 const clases = ESTILOS.claro;
 
@@ -169,32 +170,18 @@ function sumarAnios(resultados, posiciones) {
 
 const TOTAL = "total";
 
-// Selector de la pestaña: un botón por año y «Total»
+// Selector de la pestaña: un botón por año y «Total» (este, solo con varios años). Los años con cambios
+// sin guardar llevan un punto.
 function SelectorAnio({ anios, valor, onCambiar, cambiados }) {
-  const opcion = (clave, texto, marcado) => (
-    <button
-      key={clave}
-      type="button"
-      role="tab"
-      aria-selected={valor === clave}
-      onClick={() => onCambiar(clave)}
-      className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-        valor === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-      }`}
-    >
-      {texto}
-      {marcado && (
-        <span aria-label=" (con cambios sin guardar)" title="Con cambios sin guardar">
-          {" "}•
-        </span>
-      )}
-    </button>
-  );
+  const opciones = anios.map((a) => [a, String(a)]);
   return (
-    <div role="tablist" aria-label="Año del fee estimate" className="inline-flex flex-wrap rounded-full border border-salvia-900/15 bg-white p-1">
-      {anios.map((a) => opcion(a, String(a), cambiados.includes(a)))}
-      {anios.length > 1 && opcion(TOTAL, "Total", false)}
-    </div>
+    <Pestanas
+      etiqueta="Año del fee estimate"
+      valor={valor}
+      onCambiar={onCambiar}
+      opciones={anios.length > 1 ? [...opciones, [TOTAL, "Total"]] : opciones}
+      marcadas={cambiados}
+    />
   );
 }
 

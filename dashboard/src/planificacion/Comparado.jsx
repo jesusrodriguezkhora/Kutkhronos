@@ -1,6 +1,7 @@
 import { formatearPorcentajeValor } from "../lib/formato";
 import { horasCortas } from "./calculo";
 import Ayuda from "./Ayuda";
+import Pestanas from "../componentes/Pestanas";
 
 // Horas cargadas frente a planificadas (semanas con la carga cerrada). Lo usan la vista Semana y los
 // resúmenes del mes y del año.
@@ -106,23 +107,16 @@ export function LeyendaComparado({ children, conBarra = false }) {
 
 // Selector "Mis proyectos / Todos" (lo cargado de los proyectos que se coordinan, o de todos)
 export function SelectorAlcance({ soloMios, onCambiar }) {
-  const opcion = (valor, texto) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={soloMios === valor}
-      onClick={() => onCambiar(valor)}
-      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-        soloMios === valor ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-      }`}
-    >
-      {texto}
-    </button>
-  );
   return (
-    <div role="tablist" aria-label="Proyectos" className="inline-flex rounded-full border border-salvia-900/15 bg-white p-0.5">
-      {opcion(true, "Mis proyectos")}
-      {opcion(false, "Todos")}
-    </div>
+    <Pestanas
+      tamano="pequeno"
+      etiqueta="Proyectos"
+      valor={soloMios}
+      onCambiar={onCambiar}
+      opciones={[
+        [true, "Mis proyectos"],
+        [false, "Todos"],
+      ]}
+    />
   );
 }

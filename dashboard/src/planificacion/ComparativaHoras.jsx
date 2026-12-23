@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import { mensajeDeError } from "../lib/errores";
 import BarraGrupos from "../componentes/grupos/BarraGrupos";
+import Pestanas from "../componentes/Pestanas";
 import { LeyendaComparado, ValorComparado } from "./Comparado";
 import FiltrosResumen, { filtroDeProyectos } from "./FiltrosResumen";
 
@@ -17,32 +18,11 @@ const CELDA = "px-3 py-2";
 
 const VACIO = { cargado: 0, planificado: 0 };
 
-// Pestañas pequeñas (mismo estilo que el selector de vista de la página)
-function Pestanas({ opciones, valor, onCambiar, etiqueta }) {
-  return (
-    <div role="tablist" aria-label={etiqueta} className="inline-flex rounded-full border border-salvia-900/15 bg-white p-0.5">
-      {opciones.map(([clave, texto]) => (
-        <button
-          key={clave}
-          type="button"
-          role="tab"
-          aria-selected={valor === clave}
-          onClick={() => onCambiar(clave)}
-          className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-            valor === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
-          }`}
-        >
-          {texto}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // Selector de lo que se compara en Mes y Año (lo usa Planificacion.jsx)
 export function SelectorComparacion({ valor, onCambiar }) {
   return (
     <Pestanas
+      tamano="pequeno"
       etiqueta="Qué se compara"
       valor={valor}
       onCambiar={onCambiar}
@@ -356,6 +336,7 @@ export default function ComparativaHoras({
         )}
         <div className="ml-auto flex items-center gap-3">
           <Pestanas
+            tamano="pequeno"
             etiqueta="Agrupar"
             valor={agrupacion}
             onCambiar={setAgrupacion}
