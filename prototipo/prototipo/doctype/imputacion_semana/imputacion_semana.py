@@ -11,7 +11,7 @@ from prototipo.imputacion.reglas import (
 	planificado_de,
 )
 from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia
-from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
+from prototipo.proyectos.consultas import proyectos_cerrados
 from prototipo.utilidades import texto_horas
 
 # Campos de Teletrabajo Anual, en el orden de WEEKDAY() de MariaDB (0 = lunes)

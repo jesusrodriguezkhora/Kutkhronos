@@ -18,10 +18,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_BRUTO_OBJETIVO,
 	MARGEN_NETO_OBJETIVO,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	coordinadores_de,
-	filtro_busqueda,
-)
+from prototipo.proyectos.consultas import coordinadores_de, filtro_busqueda
 from prototipo.reglas_proyecto import ESTADO_CERRADO, ESTADOS_CON_GASTOS
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
 from prototipo.utilidades import porcentaje, sin_tildes

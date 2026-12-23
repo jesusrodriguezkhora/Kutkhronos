@@ -1,14 +1,27 @@
-import math
-import re
-from datetime import timedelta
-
 import frappe
 from frappe.model.document import Document
-from frappe.model.naming import getseries, make_autoname
-from frappe.model.rename_doc import rename_doc as renombrar
+from frappe.model.naming import getseries
 from frappe.utils import add_months, cint, flt, fmt_money, getdate, nowdate
 
 from prototipo.api.responsables import responsables_posibles
+from prototipo.prototipo.doctype.propuesta.propuesta import igualar_honorarios
+from prototipo.proyectos.codigos import PREFIJOS, nuevo_codigo
+from prototipo.proyectos.consultas import (
+	actualizar_saldo,
+	calcular_consumido,
+	coordinadores_de,
+)
+from prototipo.proyectos.fechas import (
+	a_meses,
+	anios_del_proyecto,
+	meses_entre,
+	repartir_importe,
+)
+from prototipo.proyectos.fee import (
+	honorarios_fijos,
+	importes_para_fee,
+	tiene_fee_relleno,
+)
 from prototipo.reglas_proyecto import (
 	ESTADO_ACEPTADO,
 	ESTADO_CERRADO,
@@ -20,24 +33,11 @@ from prototipo.reglas_proyecto import (
 	ESTADOS_CON_FEE,
 	TIPO_ACUERDO_MARCO,
 	TIPO_CONTRATO_BASADO,
-	TIPO_CONTRATO_MENOR,
-	TIPO_CONTRATO_PRIVADO,
-	TIPO_LICITACION,
 	TIPO_SUBVENCION,
 	TIPOS_CON_FEE,
 )
 
-# Prefijos de los proyectos que se crean sueltos.
-# Los contratos basados no tienen prefijo propio: su código deriva del acuerdo marco.
-# Los proyectos que ya tienen código CON- lo conservan; los nuevos usan LIC- o CM-.
-PREFIJOS = {
-	TIPO_LICITACION: "LIC",
-	TIPO_CONTRATO_MENOR: "CM",
-	TIPO_ACUERDO_MARCO: "AM",
-	TIPO_SUBVENCION: "SUB",
-	TIPO_CONTRATO_PRIVADO: "CP",
-}
-
+# Las subvenciones no llevan IVA
 IVA_SUBVENCION = 0
 
 # Campos que el contrato basado hereda de su acuerdo marco
@@ -51,281 +51,6 @@ CAMPOS_SUBVENCION = ("lider_proyecto", "miembros_consorcio", "subtipo")
 IVA_POR_DEFECTO = 21
 IVA_CANARIAS = 0
 
-# El código de un proyecto suelto: PREFIJO-AA-NNN (también los antiguos con el año en cuatro cifras)
-PATRON_CODIGO = re.compile(r"^[A-Z]+-(\d{2}|\d{4})-\d+$")
-
-
-def esta_cerrado(proyecto):
-	"""¿Está cerrado el proyecto? (en la base de datos)"""
-	return bool(proyecto) and frappe.db.get_value("Proyecto", proyecto, "estado") == ESTADO_CERRADO
-
-
-def proyectos_cerrados(proyectos):
-	"""De una lista de códigos, los de proyectos cerrados."""
-	proyectos = [p for p in set(proyectos or []) if p]
-	if not proyectos:
-		return []
-	return frappe.get_all("Proyecto", filters={"name": ["in", proyectos], "estado": ESTADO_CERRADO}, pluck="name")
-
-
-def comprobar_no_cerrado(proyecto, accion="modificar"):
-	"""Error claro si el proyecto está cerrado. accion completa la frase: «no se puede {accion}»."""
-	if esta_cerrado(proyecto):
-		frappe.throw(
-			f"El proyecto {proyecto} está cerrado: no se puede {accion}. "
-			"Si se cerró por error, CEO o Administración pueden reabrirlo desde el Pipeline."
-		)
-
-
-def anio_del_codigo(codigo, por_defecto=None):
-	"""Año (cuatro cifras) que lleva el código de un proyecto suelto: SUB-25-004 -> 2025."""
-	m = PATRON_CODIGO.match(codigo or "")
-	if not m:
-		return por_defecto
-	anio = m.group(1)
-	return int(anio) if len(anio) == 4 else 2000 + int(anio)
-
-
-def serie_de(prefijo, anio):
-	return f"{prefijo}-{str(anio)[2:]}-"
-
-
-def proximo_codigo(prefijo, anio):
-	"""Código que tendría el próximo proyecto de esa serie, SIN consumir el contador (para avisar antes)."""
-	serie = serie_de(prefijo, anio)
-	actual = frappe.db.sql("select current from `tabSeries` where name = %s", serie)
-	if not actual:
-		actual = frappe.db.sql("select current from `tabSeries` where name = %s", f"{prefijo}-{anio}-")
-	numero = cint(actual[0][0]) if actual else 0
-	while True:
-		numero += 1
-		codigo = f"{serie}{numero:03d}"
-		if not frappe.db.exists("Proyecto", codigo):
-			return codigo
-
-
-def nuevo_codigo(prefijo, anio):
-	"""Consume el contador de la serie y devuelve un código libre (salta los que ya existan)."""
-	continuar_serie(serie_de(prefijo, anio), f"{prefijo}-{anio}-")
-	while True:
-		codigo = make_autoname(f"{serie_de(prefijo, anio)}.###")
-		if not frappe.db.exists("Proyecto", codigo):
-			return codigo
-
-
-def comprobar_cambio_tipo(doc, tipo_nuevo):
-	"""Reglas para cambiar el tipo de un proyecto (y con él su código). Devuelve (prefijo, año) de la
-	serie del código nuevo: el año es el del código actual (SUB-25-004 -> LIC-25-0XX)."""
-	if tipo_nuevo not in PREFIJOS:
-		frappe.throw(f"«{tipo_nuevo}» no es un tipo al que se pueda cambiar un proyecto.")
-	if doc.acuerdo_marco or doc.tipo == TIPO_CONTRATO_BASADO:
-		frappe.throw("Un contrato basado no puede cambiar de tipo: su código depende del acuerdo marco.")
-	if doc.tipo == tipo_nuevo:
-		frappe.throw(f"El proyecto ya es de tipo {tipo_nuevo}.")
-	if doc.estado == ESTADO_CERRADO:
-		frappe.throw(f"El proyecto {doc.name} está cerrado: no se puede cambiar su tipo.")
-	if doc.tipo == TIPO_ACUERDO_MARCO:
-		basados = frappe.db.count("Proyecto", {"acuerdo_marco": doc.name})
-		if basados:
-			frappe.throw(
-				f"No se puede cambiar el tipo de un acuerdo marco con {basados} "
-				f"{'contrato basado' if basados == 1 else 'contratos basados'}. Elimínalos antes."
-			)
-	anio = anio_del_codigo(doc.name) or getdate(doc.fecha_alta or nowdate()).year
-	return PREFIJOS[tipo_nuevo], anio
-
-
-def cambiar_tipo(proyecto, tipo_nuevo):
-	"""Cambia el tipo de un proyecto y le da el código de la serie del tipo nuevo, sin borrarlo ni crear
-	otro: frappe.rename_doc actualiza todos los Link (horas imputadas y planificadas, facturas, gastos,
-	plan de facturación, contratos, vistas…), los comentarios, el historial y los adjuntos. Además se
-	renombran los documentos que se llaman como el proyecto (fee estimate y plan de facturación de cada
-	año). Todo en una transacción: si algo falla, no queda ningún cambio a medias. Devuelve el código nuevo."""
-	doc = frappe.get_doc("Proyecto", proyecto)
-	tipo_anterior = doc.tipo
-	prefijo, anio = comprobar_cambio_tipo(doc, tipo_nuevo)
-
-	punto = f"cambio_tipo_{frappe.generate_hash(length=8)}"
-	frappe.db.savepoint(punto)
-	try:
-		nuevo = nuevo_codigo(prefijo, anio)
-		renombrar(
-			"Proyecto", proyecto, nuevo, force=True, ignore_permissions=True, show_alert=False, rebuild_search=False
-		)
-		# Documentos cuyo nombre lleva el código del proyecto: los fees y los planes de facturación de cada año
-		for fee in frappe.get_all("Propuesta", filters={"proyecto": nuevo}, fields=["name", "anio"]):
-			if fee.name == f"{proyecto}-{fee.anio}":
-				renombrar(
-					"Propuesta", fee.name, f"{nuevo}-{fee.anio}",
-					force=True, ignore_permissions=True, show_alert=False, rebuild_search=False,
-				)
-		for plan in frappe.get_all("Facturacion Anual", filters={"proyecto": nuevo}, fields=["name", "anio"]):
-			if plan.name == f"{proyecto}-{plan.anio}":
-				renombrar(
-					"Facturacion Anual", plan.name, f"{nuevo}-{plan.anio}",
-					force=True, ignore_permissions=True, show_alert=False, rebuild_search=False,
-				)
-
-		doc = frappe.get_doc("Proyecto", nuevo)
-		doc.flags.cambiando_tipo = True
-		doc.tipo = tipo_nuevo
-		anteriores = [c for c in (doc.codigos_anteriores or "").split("\n") if c.strip()]
-		doc.codigos_anteriores = "\n".join([*anteriores, proyecto])
-		doc.save(ignore_permissions=True)
-		doc.add_comment(
-			"Info",
-			f"Cambio de tipo: {tipo_anterior} → {tipo_nuevo}. El código {proyecto} pasa a ser {nuevo} "
-			f"(el código {proyecto} deja de estar vigente).",
-		)
-	except Exception:
-		frappe.db.rollback(save_point=punto)
-		raise
-	return nuevo
-
-
-def con_fee_relleno(proyectos, anio=None):
-	"""De esos proyectos, los que tienen algún fee estimate relleno (de `anio`, o de cualquier año sin
-	él): con horas o costes directos guardados. Los honorarios no cuentan: al aceptar los pone el importe
-	de cada año."""
-	if not proyectos:
-		return set()
-	return set(
-		frappe.db.sql_list(
-			f"""select distinct p.proyecto from `tabPropuesta` p
-			where p.proyecto in %(proyectos)s {"and p.anio = %(anio)s" if anio else ""} and (
-				p.viajes > 0 or p.otros_costes_directos > 0 or p.subcontratacion > 0
-				or exists (
-					select 1 from `tabLinea Propuesta` l
-					where l.parenttype = 'Propuesta' and l.parent = p.name and l.horas > 0
-				)
-			)""",
-			{"proyectos": tuple(proyectos), "anio": cint(anio)},
-		)
-	)
-
-
-def tiene_fee_relleno(proyecto):
-	"""¿Tiene el proyecto algún fee estimate relleno, de cualquier año? (ver con_fee_relleno)"""
-	return proyecto in con_fee_relleno([proyecto])
-
-
-def importes_para_fee(proyecto):
-	"""{año: importe} de los años que tienen fee estimate: los de su importe por año (de la fecha de
-	inicio a la de fin) o, sin fechas, solo el año de alta con todo el importe. `proyecto`: el documento."""
-	if proyecto.importes_anuales:
-		return {cint(f.anio): flt(f.importe, 2) for f in proyecto.importes_anuales}
-	return {getdate(proyecto.fecha_alta or proyecto.creation or nowdate()).year: flt(proyecto.importe, 2)}
-
-
-def honorarios_fijos(tipo, estado):
-	"""En un proyecto aceptado, los honorarios del fee de cada año son el importe de ese año: no se
-	cambian a mano (las horas y los costes, sí)."""
-	return tipo in TIPOS_CON_FEE and estado in ESTADOS_CON_FEE
-
-
-def coordinadores_de(proyecto):
-	"""Usuarios coordinadores de un proyecto, en orden."""
-	return frappe.get_all(
-		"Coordinador Proyecto",
-		filters={"parent": proyecto, "parenttype": "Proyecto", "parentfield": "coordinadores"},
-		pluck="usuario",
-		order_by="idx asc",
-	)
-
-
-def filtro_busqueda(texto):
-	"""Condiciones "o" (or_filters) de los buscadores de proyectos: el texto aparece en el código (también
-	uno anterior a un cambio de tipo), el nombre, la descripción o el cliente. La base de datos ya ignora
-	mayúsculas y tildes. Sin texto, None (sin condiciones)."""
-	texto = (texto or "").strip()
-	if not texto:
-		return None
-	patron = f"%{texto}%"
-	return [
-		["name", "like", patron],
-		["codigos_anteriores", "like", patron],
-		["nombre", "like", patron],
-		["descripcion", "like", patron],
-		["cliente", "like", patron],
-	]
-
-
-def proyectos_de_coordinador(usuario):
-	"""Códigos de los proyectos en los que el usuario es (uno de los) coordinador(es)."""
-	return frappe.get_all(
-		"Coordinador Proyecto",
-		filters={"usuario": usuario, "parenttype": "Proyecto", "parentfield": "coordinadores"},
-		pluck="parent",
-		distinct=True,
-	)
-
-
-def calcular_consumido(acuerdo, excluir=None):
-	"""Suma el importe de los contratos basados computables de un acuerdo marco."""
-	filtros = {"acuerdo_marco": acuerdo, "estado": ["in", ESTADOS_COMPUTABLES]}
-	if excluir:
-		filtros["name"] = ["!=", excluir]
-	importes = frappe.get_all("Proyecto", filters=filtros, pluck="importe")
-	return sum(flt(i) for i in importes)
-
-
-def actualizar_saldo(acuerdo, excluir=None):
-	"""Recalcula y guarda el consumido y el disponible de un acuerdo marco."""
-	importe = flt(frappe.db.get_value("Proyecto", acuerdo, "importe"))
-	consumido = calcular_consumido(acuerdo, excluir)
-	frappe.db.set_value(
-		"Proyecto",
-		acuerdo,
-		{"importe_consumido": consumido, "importe_disponible": importe - consumido},
-	)
-
-
-def continuar_serie(nueva, anterior):
-	"""Crea el contador de la serie nueva con el valor del de la anterior, si la nueva aún no existe."""
-	if frappe.db.sql("select 1 from `tabSeries` where name = %s", nueva):
-		return
-	actual = frappe.db.sql("select current from `tabSeries` where name = %s", anterior)
-	if actual:
-		frappe.db.sql("insert into `tabSeries` (name, current) values (%s, %s)", (nueva, actual[0][0]))
-
-CALCULO_POR_DURACION = "Por duración"
-
-
-def meses_entre(inicio, fin):
-	"""Meses de inicio a fin, redondeando siempre al siguiente mes entero (15/01 -> 10/07 = 6;
-	01/01/2026 -> 01/01/2027 = 12)."""
-	inicio, fin = getdate(inicio), getdate(fin)
-	meses = (fin.year - inicio.year) * 12 + fin.month - inicio.month
-	if getdate(add_months(inicio, meses)) > fin:
-		meses -= 1
-	if getdate(add_months(inicio, meses)) < fin:
-		meses += 1
-	return max(meses, 0)
-
-
-def a_meses(duracion, unidad):
-	"""Duración en meses enteros (1,5 años = 18 meses), redondeando hacia arriba si no sale exacto."""
-	meses = flt(duracion) * (12 if unidad == "Años" else 1)
-	return math.ceil(meses - 1e-9)
-
-
-def anios_del_proyecto(inicio, fin):
-	"""Años naturales que toca el proyecto. La fecha de fin no cuenta como día trabajado (un
-	proyecto de 12 meses del 01/01/2026 al 01/01/2027 es solo de 2026). Sin fechas: []."""
-	if not inicio or not fin or getdate(fin) < getdate(inicio):
-		return []
-	inicio, fin = getdate(inicio), getdate(fin)
-	ultimo = fin - timedelta(days=1) if fin > inicio else fin
-	return list(range(inicio.year, ultimo.year + 1))
-
-
-def repartir_importe(importe, anios):
-	"""Reparto por defecto: importe / número de años, en céntimos; la diferencia del redondeo va al
-	último año, para que la suma sea exactamente el importe. [(año, importe), …]"""
-	centimos = round(flt(importe) * 100)
-	base = centimos // len(anios)
-	resto = centimos - base * len(anios)
-	return [(a, (base + (resto if i == len(anios) - 1 else 0)) / 100) for i, a in enumerate(anios)]
 
 class Proyecto(Document):
 	# begin: auto-generated types
@@ -672,14 +397,10 @@ class Proyecto(Document):
 			actualizar_saldo(self.acuerdo_marco)
 
 		# Aceptado: los honorarios del fee de cada año son el importe de ese año (al aceptarlo y cada vez
-		# que cambie el importe). Import aquí dentro: propuesta.py ya importa de este módulo.
+		# que cambie el importe)
 		if honorarios_fijos(self.tipo, self.estado) and (
 			self.has_value_changed("estado") or self.importes_fee_cambiados()
 		):
-			from prototipo.prototipo.doctype.propuesta.propuesta import (
-				igualar_honorarios,
-			)
-
 			igualar_honorarios(self.name, importes_para_fee(self))
 
 		if self.tipo == TIPO_ACUERDO_MARCO:

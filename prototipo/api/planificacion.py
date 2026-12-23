@@ -28,10 +28,7 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTOS_SEMANALES,
 	planificacion_de,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	filtro_busqueda,
-	proyectos_de_coordinador,
-)
+from prototipo.proyectos.consultas import filtro_busqueda, proyectos_de_coordinador
 from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import (
 	ROL_ADMINISTRACION,

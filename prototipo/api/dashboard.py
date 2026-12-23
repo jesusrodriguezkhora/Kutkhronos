@@ -18,7 +18,7 @@ from prototipo.prototipo.doctype.factura.factura import facturacion_real
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.proyectos.consultas import proyectos_de_coordinador
 from prototipo.reglas_proyecto import (
 	ESTADO_OPORTUNIDAD,
 	ESTADO_PROPUESTA,

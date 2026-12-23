@@ -11,7 +11,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	coste_hora_del_anio,
 	nombre_fee,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import importes_para_fee
+from prototipo.proyectos.fee import importes_para_fee
 from prototipo.roles import ROLES_GESTION, exigir_rol
 
 # Campos que calcula el controlador al guardar

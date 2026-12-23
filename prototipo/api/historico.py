@@ -18,10 +18,7 @@ from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
 	anio_editable,
 	marca_emitidas,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	filtro_busqueda,
-	proyectos_de_coordinador,
-)
+from prototipo.proyectos.consultas import filtro_busqueda, proyectos_de_coordinador
 from prototipo.reglas_proyecto import (
 	ESTADOS_FACTURABLES,
 	TIPO_NO_FACTURABLE,

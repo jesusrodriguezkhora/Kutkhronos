@@ -9,7 +9,7 @@ from prototipo.planificacion.semanas import (
 	jornada_del_dia,
 	plantilla,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
+from prototipo.proyectos.consultas import proyectos_cerrados
 from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
 from prototipo.utilidades import texto_horas

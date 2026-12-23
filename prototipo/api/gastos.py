@@ -12,6 +12,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	PORCENTAJE_INDIRECTOS,
 	POSICIONES,
 )
+from prototipo.proyectos.fee import importes_para_fee
 from prototipo.reglas_proyecto import (
 	ESTADOS_CON_GASTOS,
 	ESTADOS_GASTOS_EDITABLES,
@@ -120,8 +121,6 @@ def fees(proyectos, anio=None):
 
 def anios_con_gastos(proyectos):
 	"""Años en los que esos proyectos tienen fee estimate, importe, horas cargadas o gastos directos."""
-	from prototipo.prototipo.doctype.proyecto.proyecto import importes_para_fee
-
 	anios = set()
 	for p in proyectos:
 		anios |= set(importes_para_fee(frappe.get_doc("Proyecto", p)))

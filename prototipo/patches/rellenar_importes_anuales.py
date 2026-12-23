@@ -1,9 +1,6 @@
 import frappe
 
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	anios_del_proyecto,
-	repartir_importe,
-)
+from prototipo.proyectos.fechas import anios_del_proyecto, repartir_importe
 
 
 def execute():

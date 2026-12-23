@@ -2,15 +2,14 @@ import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
 from prototipo.api.propuestas import guardar_fee
-from prototipo.prototipo.doctype.proyecto.proyecto import (
+from prototipo.proyectos.codigos import (
 	cambiar_tipo,
 	comprobar_cambio_tipo,
-	con_fee_relleno,
-	filtro_busqueda,
 	proximo_codigo,
-	proyectos_de_coordinador,
 	serie_de,
 )
+from prototipo.proyectos.consultas import filtro_busqueda, proyectos_de_coordinador
+from prototipo.proyectos.fee import con_fee_relleno
 from prototipo.reglas_proyecto import (
 	ESTADO_ACEPTADO,
 	ESTADO_CERRADO,

@@ -6,11 +6,8 @@ from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import 
 	AVISO_CONFIGURAR,
 	costes_hora,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	comprobar_no_cerrado,
-	honorarios_fijos,
-	importes_para_fee,
-)
+from prototipo.proyectos.consultas import comprobar_no_cerrado
+from prototipo.proyectos.fee import honorarios_fijos, importes_para_fee
 from prototipo.utilidades import porcentaje
 
 # Categorías de personal de la propuesta, en el orden de la tabla. Son posiciones de Datos Laborales:

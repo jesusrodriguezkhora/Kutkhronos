@@ -1,0 +1,1 @@
+"""Lógica de los proyectos que no es del DocType Proyecto: la usan su controlador, la API y otros DocTypes."""
