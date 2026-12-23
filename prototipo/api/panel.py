@@ -1,19 +1,31 @@
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo.reglas_proyecto import (
+	ESTADO_ACEPTADO,
+	ESTADO_CERRADO,
+	ESTADO_OPORTUNIDAD,
+	ESTADO_PROPUESTA,
+	ESTADO_RECHAZADO,
+	ESTADOS_GANADOS,
+	TIPO_ACUERDO_MARCO,
+	TIPO_CONTRATO_MENOR,
+	TIPO_CONTRATO_PRIVADO,
+	TIPO_LICITACION,
+	TIPO_SUBVENCION,
+)
 from prototipo.roles import ROLES_APP, ROLES_DIRECCION, exigir_rol, tiene_rol
 
-# Lo conseguido en un año: lo aceptado, siga abierto o ya esté cerrado
-ESTADOS_GANADOS = ("Aceptado", "Cerrado")
-# Cartera de un año: lo ganado más lo que aún puede llegar (propuestas y oportunidades)
-ESTADOS_CARTERA = (*ESTADOS_GANADOS, "Propuesta", "Oportunidad")
+# Cartera de un año: lo ganado (ESTADOS_GANADOS) más lo que aún puede llegar (propuestas y oportunidades)
+ESTADOS_CARTERA = (*ESTADOS_GANADOS, ESTADO_PROPUESTA, ESTADO_OPORTUNIDAD)
 
 # Columnas del pipeline, en orden. Los cerrados cuentan en la de aceptados (se ganaron).
-PIPELINE = ("Aceptado", "Propuesta", "Oportunidad", "Rechazado")
-COLUMNA_DE_ESTADO = {"Aceptado": "Aceptado", "Cerrado": "Aceptado"}
+PIPELINE = (ESTADO_ACEPTADO, ESTADO_PROPUESTA, ESTADO_OPORTUNIDAD, ESTADO_RECHAZADO)
+COLUMNA_DE_ESTADO = {ESTADO_CERRADO: ESTADO_ACEPTADO}
 
-# Tipos del reparto por tipo, siempre en este orden (aunque no tengan importe)
-TIPOS = ("Subvención", "Acuerdo marco", "Licitación", "Contrato menor", "Contrato privado")
+# Tipos del reparto por tipo, siempre en este orden (aunque no tengan importe). Los contratos basados
+# cuentan dentro de su acuerdo marco.
+TIPOS = (TIPO_SUBVENCION, TIPO_ACUERDO_MARCO, TIPO_LICITACION, TIPO_CONTRATO_MENOR, TIPO_CONTRATO_PRIVADO)
 
 CAMPOS = ["name", "cliente", "tipo", "estado", "importe", "fecha_alta"]
 

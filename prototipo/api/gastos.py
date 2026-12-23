@@ -5,7 +5,6 @@ directos por su fecha, las planificadas por su semana y el fee, el de ese año."
 import frappe
 from frappe.utils import cint, flt, getdate, today
 
-from prototipo.gastos import ESTADOS_CON_GASTOS, ESTADOS_GASTOS_EDITABLES
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
 )
@@ -13,6 +12,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	PORCENTAJE_INDIRECTOS,
 	POSICIONES,
 )
+from prototipo.reglas_proyecto import ESTADOS_CON_GASTOS, ESTADOS_GASTOS_EDITABLES
 
 SIN_POSICION = "Sin posición"
 

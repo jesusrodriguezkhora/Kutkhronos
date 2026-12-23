@@ -9,37 +9,33 @@ from frappe.model.rename_doc import rename_doc as renombrar
 from frappe.utils import add_months, cint, flt, fmt_money, getdate, nowdate
 
 from prototipo.api.responsables import responsables_posibles
+from prototipo.reglas_proyecto import (
+	ESTADO_ACEPTADO,
+	ESTADO_CERRADO,
+	ESTADOS_ACUERDO_ADMITE_BASADOS,
+	ESTADOS_ACUERDO_CON_BASADOS,
+	ESTADOS_BASADO_TERMINADO,
+	ESTADOS_COMPUTABLES,
+	ESTADOS_CON_FEE,
+	TIPO_ACUERDO_MARCO,
+	TIPO_CONTRATO_MENOR,
+	TIPO_CONTRATO_PRIVADO,
+	TIPO_LICITACION,
+	TIPO_SUBVENCION,
+	TIPOS_CON_FEE,
+)
 
 # Prefijos de los proyectos que se crean sueltos.
 # Los contratos basados no tienen prefijo propio: su código deriva del acuerdo marco.
 # Los proyectos que ya tienen código CON- lo conservan; los nuevos usan LIC- o CM-.
 PREFIJOS = {
-	"Licitación": "LIC",
-	"Contrato menor": "CM",
-	"Acuerdo marco": "AM",
-	"Subvención": "SUB",
-	"Contrato privado": "CP",
+	TIPO_LICITACION: "LIC",
+	TIPO_CONTRATO_MENOR: "CM",
+	TIPO_ACUERDO_MARCO: "AM",
+	TIPO_SUBVENCION: "SUB",
+	TIPO_CONTRATO_PRIVADO: "CP",
 }
 
-# Un proyecto cerrado ya no admite cambios ni horas (imputadas o planificadas), pero sigue contando en
-# los históricos e indicadores. Solo CEO y Administración lo pueden reabrir (vuelve a Aceptado).
-ESTADO_CERRADO = "Cerrado"
-ESTADO_ACEPTADO = "Aceptado"
-# Estados de un proyecto ganado: los que cuentan en indicadores, gastos, facturación, etc.
-ESTADOS_GANADOS = (ESTADO_ACEPTADO, ESTADO_CERRADO)
-
-# Estados de un contrato basado que consumen presupuesto del acuerdo marco
-ESTADOS_COMPUTABLES = ESTADOS_GANADOS
-
-# Estados en los que un acuerdo marco admite contratos basados nuevos (ya ha sido aceptado y sigue abierto)
-ESTADOS_ACUERDO_ADMITE_BASADOS = (ESTADO_ACEPTADO,)
-# Estados en los que puede estar un acuerdo marco que tiene contratos basados
-ESTADOS_ACUERDO_CON_BASADOS = ESTADOS_GANADOS
-# Un acuerdo marco solo se cierra cuando todos sus contratos basados están en uno de estos estados
-ESTADOS_BASADO_TERMINADO = (ESTADO_CERRADO, "Rechazado")
-
-# Las subvenciones no llevan IVA
-TIPO_SUBVENCION = "Subvención"
 IVA_SUBVENCION = 0
 
 # Campos que el contrato basado hereda de su acuerdo marco
@@ -51,11 +47,6 @@ CAMPOS_SUBVENCION = ("lider_proyecto", "miembros_consorcio", "subtipo")
 # IVA del proyecto para Facturación › Histórico: 21 % de partida y 0 % en Canarias (no lleva impuesto)
 IVA_POR_DEFECTO = 21
 IVA_CANARIAS = 0
-
-# Para pasar a estos estados, los proyectos de estos tipos necesitan un fee estimate (Propuesta)
-# guardado con honorarios
-ESTADOS_CON_FEE = ("Aceptado",)
-TIPOS_CON_FEE = ("Licitación", "Contrato menor", "Contrato privado", "Contrato basado", "Subvención")
 
 # El código de un proyecto suelto: PREFIJO-AA-NNN (también los antiguos con el año en cuatro cifras)
 PATRON_CODIGO = re.compile(r"^[A-Z]+-(\d{2}|\d{4})-\d+$")

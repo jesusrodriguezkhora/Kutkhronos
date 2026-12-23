@@ -10,6 +10,7 @@ from prototipo.planificacion.semanas import (
 	plantilla,
 )
 from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
+from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
 
 CONCEPTO_PROYECTO = "Proyecto"
@@ -27,10 +28,6 @@ CONCEPTOS = (*CONCEPTOS_SEMANALES, CONCEPTO_VACACIONES)
 # Administración): se guardan aunque la semana esté cerrada o la persona supere su máximo (lo ajusta
 # después quien planifica), pero con las mismas reglas de día y jornada completa.
 FLAG_VACACIONES_ACEPTADAS = "vacaciones_aceptadas"
-
-# Estados en los que un proyecto se puede añadir a la planificación (los acuerdos marco nunca:
-# se planifican sus contratos basados)
-ESTADOS_PLANIFICABLES = ("Aceptado",)
 
 # Longitud máxima del comentario de una celda (indicaciones para quien hace el trabajo)
 LONGITUD_MAXIMA_COMENTARIO = 500

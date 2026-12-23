@@ -5,9 +5,9 @@ from prototipo.api.panel import ingresos_previstos
 from prototipo.prototipo.doctype.factura.factura import (
 	CAMPOS_DEL_ANIO,
 	CAMPOS_SIEMPRE_EDITABLES,
-	ESTADOS_PROYECTO_FACTURABLES,
 	anio_editable,
 )
+from prototipo.reglas_proyecto import ESTADOS_FACTURABLES
 from prototipo.roles import (
 	ROLES_CEO_ADMINISTRACION,
 	exigir_rol,
@@ -197,7 +197,7 @@ def proyectos_de_cliente(cliente=None, todos=0):
 	exigir_rol(*ROLES_VEN_FACTURAS)
 	if not cliente and not cint(todos):
 		return []
-	filtros = {"estado": ["in", ESTADOS_PROYECTO_FACTURABLES]}
+	filtros = {"estado": ["in", ESTADOS_FACTURABLES]}
 	if not cint(todos):
 		filtros["cliente"] = cliente
 	return frappe.get_all(

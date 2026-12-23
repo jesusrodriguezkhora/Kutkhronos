@@ -4,16 +4,26 @@ import frappe
 from frappe.utils import cint, flt, get_fullname, getdate, nowdate
 
 from prototipo.api.panel import ingresos_previstos
-from prototipo.api.proyectos import coordinadores_por_proyecto, importes_del_anio, nombres_de_usuarios
+from prototipo.api.proyectos import (
+	coordinadores_por_proyecto,
+	importes_del_anio,
+	nombres_de_usuarios,
+)
+from prototipo.prototipo.doctype.factura.factura import (
+	ESTADOS_FACTURACION_REAL,
+	facturacion_real,
+)
 from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
-	ESTADOS_FACTURABLES,
 	MESES,
-	TIPO_NO_FACTURABLE,
 	anio_editable,
 	marca_emitidas,
 )
-from prototipo.prototipo.doctype.factura.factura import ESTADOS_FACTURACION_REAL, facturacion_real
-from prototipo.prototipo.doctype.proyecto.proyecto import TIPO_SUBVENCION, proyectos_de_coordinador
+from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.reglas_proyecto import (
+	ESTADOS_FACTURABLES,
+	TIPO_NO_FACTURABLE,
+	TIPO_SUBVENCION,
+)
 from prototipo.roles import (
 	ROLES_CEO_ADMINISTRACION,
 	ROLES_GESTION,

@@ -11,7 +11,6 @@ from frappe.utils import flt, get_fullname
 
 from prototipo.api.facturas import ROLES_EDITAN_FACTURAS
 from prototipo.api.gastos import calcular_gastos
-from prototipo.gastos import ESTADOS_CON_GASTOS
 from prototipo.prototipo.doctype.factura.factura import ESTADO_COBRADA
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_PROYECTO,
@@ -20,10 +19,8 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_BRUTO_OBJETIVO,
 	MARGEN_NETO_OBJETIVO,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import (
-	ESTADO_CERRADO,
-	coordinadores_de,
-)
+from prototipo.prototipo.doctype.proyecto.proyecto import coordinadores_de
+from prototipo.reglas_proyecto import ESTADO_CERRADO, ESTADOS_CON_GASTOS
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
 
 # Situación de cada factura en el estado del proyecto

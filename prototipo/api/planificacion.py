@@ -24,9 +24,9 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTO_VACACIONES,
 	CONCEPTOS,
 	CONCEPTOS_SEMANALES,
-	ESTADOS_PLANIFICABLES,
 )
 from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import (
 	ROL_ADMINISTRACION,
 	ROL_CEO,
@@ -47,7 +47,7 @@ NOMBRES_DIA = ("lunes", "martes", "miércoles", "jueves", "viernes")
 ROLES_VISTA_COMPLETA = (ROL_CEO, ROL_ADMINISTRACION)
 
 # Proyectos que se pueden añadir a una semana (mismas reglas que el controlador)
-FILTRO_PLANIFICABLES = {"estado": ["in", ESTADOS_PLANIFICABLES], "tipo": ["!=", "Acuerdo marco"]}
+FILTRO_PLANIFICABLES = {"estado": ["in", ESTADOS_PLANIFICABLES], "tipo": ["!=", TIPO_ACUERDO_MARCO]}
 
 
 # --- Utilidades ---------------------------------------------------------------

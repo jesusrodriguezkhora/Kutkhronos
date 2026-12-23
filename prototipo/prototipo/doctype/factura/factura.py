@@ -2,10 +2,9 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo.reglas_proyecto import ESTADOS_FACTURABLES
+
 ESTADO_COBRADA = "Cobrada"
-# Proyectos a los que se puede asignar una factura: los aceptados y los cerrados (un proyecto se
-# puede cerrar con la facturación todavía pendiente)
-ESTADOS_PROYECTO_FACTURABLES = ("Aceptado", "Cerrado")
 
 # Facturación real: las facturas emitidas que siguen vigentes (enviadas o ya cobradas). Las anuladas y
 # las abonadas no cuentan. Se suma la base (sin IVA), como el resto de importes de la aplicación.
@@ -141,7 +140,7 @@ class Factura(Document):
 		proyecto = frappe.db.get_value("Proyecto", self.proyecto, ["estado", "cliente"], as_dict=True)
 		if not proyecto:
 			frappe.throw(f"El proyecto {self.proyecto} no existe.")
-		if proyecto.estado not in ESTADOS_PROYECTO_FACTURABLES:
+		if proyecto.estado not in ESTADOS_FACTURABLES:
 			frappe.throw(f"El proyecto {self.proyecto} no está aceptado ni cerrado.")
 		# Las importadas traen el cliente escrito como en el Excel ("Ayto Mogán 33"), no el de la lista
 		# de clientes: no se puede comparar

@@ -8,16 +8,24 @@ from frappe.utils import cint, flt, getdate, nowdate
 
 from prototipo import vacaciones
 from prototipo.api.panel import repartir_por_anio
-from prototipo.planificacion.semanas import horas_maximas, indices_laborables, lunes_de, plantilla
+from prototipo.planificacion.semanas import (
+	horas_maximas,
+	indices_laborables,
+	lunes_de,
+	plantilla,
+)
 from prototipo.prototipo.doctype.factura.factura import facturacion_real
-from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import CONCEPTO_PROYECTO
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_GANADOS, proyectos_de_coordinador
+from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
+	CONCEPTO_PROYECTO,
+)
+from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.reglas_proyecto import (
+	ESTADO_OPORTUNIDAD,
+	ESTADO_PROPUESTA,
+	ESTADOS_GANADOS,
+	TIPO_ACUERDO_MARCO,
+)
 from prototipo.roles import ROL_COORDINADOR, ROL_EMPLEADO, exigir_rol
-
-ESTADO_ACEPTADO = "Aceptado"
-ESTADO_PROPUESTA = "Propuesta"
-ESTADO_OPORTUNIDAD = "Oportunidad"
-TIPO_ACUERDO_MARCO = "Acuerdo marco"
 
 # Campos de cada proyecto que recibe el dashboard de coordinación (tarjetas y su detalle)
 CAMPOS_PROYECTO = [

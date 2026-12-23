@@ -1,15 +1,9 @@
 """Gastos de los proyectos: lo que comparten la carga de horas, Gasto Directo y la API de gastos."""
 import frappe
-from frappe.utils import flt
 
-from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import coste_hora
-from prototipo.prototipo.doctype.proyecto.proyecto import ESTADOS_GANADOS
-
-# Estados en los que un proyecto muestra su pestaña Gastos (también los cerrados, en solo lectura)
-ESTADOS_CON_GASTOS = ESTADOS_GANADOS
-
-# Estados en los que se pueden registrar o cambiar gastos directos
-ESTADOS_GASTOS_EDITABLES = ("Aceptado",)
+from prototipo.prototipo.doctype.coste_hora_posicion.coste_hora_posicion import (
+	coste_hora,
+)
 
 
 def posicion_de(empleado):

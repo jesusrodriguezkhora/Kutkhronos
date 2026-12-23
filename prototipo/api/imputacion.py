@@ -14,7 +14,6 @@ from prototipo.api.planificacion import (
 from prototipo.imputacion.reglas import (
 	CONCEPTO_PROYECTO,
 	CONCEPTOS_IMPUTABLES,
-	ESTADOS_IMPUTABLES,
 	cierre,
 	conflicto_de,
 	dias_editables,
@@ -24,6 +23,7 @@ from prototipo.imputacion.reglas import (
 )
 from prototipo.planificacion.festivos import festivos_detalle
 from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia, lunes_de
+from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES
 from prototipo.roles import ROL_EMPLEADO, ROLES_GESTION, exigir_rol, tiene_rol
 
 # Todo es siempre de la persona de la sesión: no hay forma de pedir la imputación de otra

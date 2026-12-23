@@ -3,17 +3,19 @@ from frappe.utils import cint, flt, getdate, nowdate
 
 from prototipo.api.propuestas import guardar_fee
 from prototipo.prototipo.doctype.proyecto.proyecto import (
-	ESTADO_ACEPTADO,
-	ESTADO_CERRADO,
-	ESTADOS_COMPUTABLES,
-	ESTADOS_CON_FEE,
-	TIPOS_CON_FEE,
 	cambiar_tipo,
 	comprobar_cambio_tipo,
 	con_fee_relleno,
 	proximo_codigo,
 	proyectos_de_coordinador,
 	serie_de,
+)
+from prototipo.reglas_proyecto import (
+	ESTADO_ACEPTADO,
+	ESTADO_CERRADO,
+	ESTADOS_COMPUTABLES,
+	ESTADOS_CON_FEE,
+	TIPOS_CON_FEE,
 )
 from prototipo.roles import ROLES_CEO_ADMINISTRACION, ROLES_GESTION, exigir_rol
 

@@ -2,13 +2,9 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo.reglas_proyecto import ESTADOS_FACTURABLES, TIPO_NO_FACTURABLE
 from prototipo.roles import ROLES_CEO_ADMINISTRACION, tiene_rol
 
-# Proyectos con plan de facturación: los aceptados y los cerrados (se puede cerrar un proyecto con la
-# facturación pendiente)
-ESTADOS_FACTURABLES = ("Aceptado", "Cerrado")
-# Los acuerdos marco no se facturan: se facturan sus contratos basados
-TIPO_NO_FACTURABLE = "Acuerdo marco"
 MESES = range(1, 13)
 # Solo CEO y Administración marcan o desmarcan «Factura emitida». Coordinación edita los importes y ve la
 # marca en solo lectura.

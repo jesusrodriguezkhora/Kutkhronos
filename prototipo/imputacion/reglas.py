@@ -16,16 +16,11 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTO_PROYECTO,
 	CONCEPTO_VACACIONES,
 	CONCEPTOS_SEMANALES,
-	ESTADOS_PLANIFICABLES,
 )
+from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES
 
 # Filas fijas de la imputación (salen siempre). Las vacaciones no se imputan: se leen de la planificación.
 CONCEPTOS_IMPUTABLES = CONCEPTOS_SEMANALES
-
-# Estados de los proyectos a los que se pueden imputar horas sin tenerlos planificados: los aceptados y
-# las propuestas (las horas de preparar una propuesta se imputan a su proyecto, aunque luego no salga)
-ESTADO_PROPUESTA = "Propuesta"
-ESTADOS_IMPUTABLES = (*ESTADOS_PLANIFICABLES, ESTADO_PROPUESTA)
 
 def jornada_de(empleado):
 	"""[lunes, …, viernes]: horas de trabajo de cada día según los datos laborales de la persona, que

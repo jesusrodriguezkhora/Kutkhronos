@@ -2,7 +2,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from prototipo.gastos import ESTADOS_GASTOS_EDITABLES
+from prototipo.reglas_proyecto import ESTADOS_GASTOS_EDITABLES
 
 
 def comprobar_proyecto(proyecto):
