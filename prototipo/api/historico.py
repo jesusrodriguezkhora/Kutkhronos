@@ -18,7 +18,10 @@ from prototipo.prototipo.doctype.facturacion_anual.facturacion_anual import (
 	anio_editable,
 	marca_emitidas,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	filtro_busqueda,
+	proyectos_de_coordinador,
+)
 from prototipo.reglas_proyecto import (
 	ESTADOS_FACTURABLES,
 	TIPO_NO_FACTURABLE,
@@ -280,22 +283,12 @@ def guardar_historico(anio, filas):
 @frappe.whitelist()
 def buscar_proyectos_plan(texto=None):
 	"""Proyectos que se pueden añadir a la vista del plan (aceptados o cerrados, no acuerdos marco), por
-	código (también uno anterior), nombre o cliente. Cada uno con `en_vista` si ya se ve."""
+	código (también uno anterior), nombre, descripción o cliente. Cada uno con `en_vista` si ya se ve."""
 	exigir_rol(*ROLES_GESTION)
-	texto = (texto or "").strip()
-	o_filtros = None
-	if texto:
-		patron = f"%{texto}%"
-		o_filtros = [
-			["name", "like", patron],
-			["codigos_anteriores", "like", patron],
-			["nombre", "like", patron],
-			["cliente", "like", patron],
-		]
 	proyectos = frappe.get_all(
 		"Proyecto",
 		filters={"estado": ["in", ESTADOS_FACTURABLES], "tipo": ["!=", TIPO_NO_FACTURABLE]},
-		or_filters=o_filtros,
+		or_filters=filtro_busqueda(texto),
 		fields=["name", "nombre", "cliente", "estado"],
 		order_by="name desc",
 		limit_page_length=30,

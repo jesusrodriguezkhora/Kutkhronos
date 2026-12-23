@@ -1,8 +1,9 @@
 """Semanas, festivos y plantilla: lo que comparten el controlador de Planificacion Semana y la API."""
-from datetime import timedelta
+import calendar
+from datetime import date, timedelta
 
 import frappe
-from frappe.utils import flt, getdate, today
+from frappe.utils import cint, flt, getdate, today
 
 from prototipo.planificacion.festivos import festivos_entre
 from prototipo.roles import ROL_COORDINADOR, ROL_EMPLEADO
@@ -17,6 +18,35 @@ DIAS_SEMANA = 5
 def lunes_de(fecha):
 	fecha = getdate(fecha)
 	return fecha - timedelta(days=fecha.weekday())
+
+
+def lunes_entre(inicio, fin):
+	"""Lunes de las semanas que empiezan entre dos fechas (ambas incluidas): una semana es del mes (y
+	del año) de su lunes."""
+	lunes = inicio + timedelta(days=(7 - inicio.weekday()) % 7)
+	resultado = []
+	while lunes <= fin:
+		resultado.append(lunes)
+		lunes += timedelta(days=7)
+	return resultado
+
+
+def limites_periodo(anio, mes=None):
+	"""(primer día, último día) de un mes o, sin mes, de un año. Error si el periodo no es válido."""
+	anio, mes = cint(anio), cint(mes) or None
+	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):
+		frappe.throw("Periodo no válido.")
+	if mes:
+		return date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
+	return date(anio, 1, 1), date(anio, 12, 31)
+
+
+def lunes_del_mes(anio, mes):
+	"""Lunes de las semanas de un mes (las que tienen su lunes en él)."""
+	if not 1 <= cint(mes) <= 12:
+		frappe.throw("Mes no válido.")
+	return lunes_entre(*limites_periodo(anio, mes))
+
 
 def es_pasada(semana):
 	"""Una semana se cierra (solo lectura) el martes a las 00:00 de esa misma semana: solo se puede

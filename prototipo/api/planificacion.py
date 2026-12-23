@@ -1,5 +1,4 @@
-import calendar
-from datetime import date, timedelta
+from datetime import timedelta
 
 import frappe
 from frappe.utils import cint, flt, get_fullname, getdate, today
@@ -16,7 +15,10 @@ from prototipo.planificacion.semanas import (
 	es_pasada,
 	horas_maximas,
 	indices_laborables,
+	limites_periodo,
 	lunes_de,
+	lunes_del_mes,
+	lunes_entre,
 	plantilla,
 )
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
@@ -24,8 +26,12 @@ from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana impor
 	CONCEPTO_VACACIONES,
 	CONCEPTOS,
 	CONCEPTOS_SEMANALES,
+	planificacion_de,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_de_coordinador
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	filtro_busqueda,
+	proyectos_de_coordinador,
+)
 from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import (
 	ROL_ADMINISTRACION,
@@ -93,11 +99,6 @@ def info_semana(lunes):
 	}
 
 
-def planificacion_de(lunes):
-	nombre = frappe.db.get_value("Planificacion Semana", {"semana": lunes})
-	return frappe.get_doc("Planificacion Semana", nombre) if nombre else None
-
-
 def datos_proyectos(nombres):
 	"""Datos para mostrar las filas de proyecto, en el orden recibido."""
 	if not nombres:
@@ -134,19 +135,10 @@ def celdas_de(doc, filtro=None):
 def semanas_del_mes(anio, mes):
 	"""Semanas de un mes: las que tienen su lunes en ese mes. Solo para los roles de gestión."""
 	exigir_rol(*ROLES_GESTION)
-	anio, mes = int(anio), int(mes)
-	if not 1 <= mes <= 12:
-		frappe.throw("Mes no válido.")
-
-	primero = date(anio, mes, 1)
-	lunes = primero + timedelta(days=(7 - primero.weekday()) % 7)
-	semanas = []
-	while lunes.month == mes:
-		semanas.append(
-			{**info_semana(lunes), "planificada": bool(frappe.db.exists("Planificacion Semana", {"semana": lunes}))}
-		)
-		lunes += timedelta(days=7)
-
+	semanas = [
+		{**info_semana(lunes), "planificada": bool(frappe.db.exists("Planificacion Semana", {"semana": lunes}))}
+		for lunes in lunes_del_mes(anio, mes)
+	]
 	return {"semanas": semanas, "semana_actual": lunes_de(today())}
 
 
@@ -277,21 +269,10 @@ def consultar_proyectos(texto=None, estados=ESTADOS_PLANIFICABLES):
 	"""Proyectos en alguno de los `estados` (por defecto, los planificables: aceptados), sin acuerdos
 	marco, que coinciden con el texto en código (también uno anterior), nombre, descripción o cliente. Máximo 20. La usan los
 	buscadores de planificación e imputación."""
-	o_filtros = None
-	texto = (texto or "").strip()
-	if texto:
-		patron = f"%{texto}%"
-		o_filtros = [
-			["name", "like", patron],
-			["codigos_anteriores", "like", patron],
-			["nombre", "like", patron],
-			["descripcion", "like", patron],
-			["cliente", "like", patron],
-		]
 	return frappe.get_all(
 		"Proyecto",
 		filters={**FILTRO_PLANIFICABLES, "estado": ["in", estados]},
-		or_filters=o_filtros,
+		or_filters=filtro_busqueda(texto),
 		fields=["name", "nombre", "descripcion", "cliente", "estado"],
 		order_by="name asc",
 		limit_page_length=20,
@@ -340,17 +321,6 @@ def filas_de_semana(doc):
 
 # --- Resumen mensual y anual --------------------------------------------------
 
-def lunes_entre(inicio, fin):
-	"""Lunes de las semanas que empiezan entre dos fechas (ambas incluidas). Como en semanas_del_mes,
-	una semana es del mes de su lunes."""
-	lunes = inicio + timedelta(days=(7 - inicio.weekday()) % 7)
-	resultado = []
-	while lunes <= fin:
-		resultado.append(lunes)
-		lunes += timedelta(days=7)
-	return resultado
-
-
 def etiqueta_corta(lunes):
 	"""'7-11 dic' o '29 sep-3 oct'."""
 	viernes = lunes + timedelta(days=DIAS_SEMANA - 1)
@@ -378,14 +348,7 @@ def resumen_horas(anio, mes=None):
 	exigir_rol(*ROLES_GESTION)
 	anio = cint(anio)
 	mes = cint(mes) or None
-	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):
-		frappe.throw("Periodo no válido.")
-
-	if mes:
-		inicio, fin = date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
-	else:
-		inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
-	semanas = lunes_entre(inicio, fin)
+	semanas = lunes_entre(*limites_periodo(anio, mes))
 	if mes:
 		columnas = [{"clave": str(l), "etiqueta": etiqueta_corta(l), "lunes": l} for l in semanas]
 		columna_de = {l: str(l) for l in semanas}
@@ -530,14 +493,7 @@ def comparativa_horas(anio, mes=None):
 	exigir_rol(*ROLES_GESTION)
 	anio = cint(anio)
 	mes = cint(mes) or None
-	if not 2000 <= anio <= 2100 or (mes is not None and not 1 <= mes <= 12):
-		frappe.throw("Periodo no válido.")
-
-	if mes:
-		inicio, fin = date(anio, mes, 1), date(anio, mes, calendar.monthrange(anio, mes)[1])
-	else:
-		inicio, fin = date(anio, 1, 1), date(anio, 12, 31)
-	semanas = lunes_entre(inicio, fin)
+	semanas = lunes_entre(*limites_periodo(anio, mes))
 	cerradas = [l for l in semanas if esta_cerrada(l)]
 
 	if mes:

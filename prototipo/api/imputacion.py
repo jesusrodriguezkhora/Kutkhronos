@@ -1,5 +1,3 @@
-from datetime import date, timedelta
-
 import frappe
 from frappe.utils import flt, today
 
@@ -21,7 +19,12 @@ from prototipo.imputacion.reglas import (
 	planificado_de,
 )
 from prototipo.planificacion.festivos import festivos_detalle
-from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia, lunes_de
+from prototipo.planificacion.semanas import (
+	dias_de_semana,
+	jornada_del_dia,
+	lunes_de,
+	lunes_del_mes,
+)
 from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES
 from prototipo.roles import ROL_EMPLEADO, ROLES_GESTION, exigir_rol, tiene_rol
 from prototipo.utilidades import sin_tildes
@@ -44,14 +47,8 @@ def semanas_del_mes(anio, mes):
 	empleado = frappe.session.user
 	# CEO y Administración no imputan: ninguna semana es editable para ellos
 	imputa = tiene_rol(ROL_EMPLEADO)
-	anio, mes = int(anio), int(mes)
-	if not 1 <= mes <= 12:
-		frappe.throw("Mes no válido.")
-
-	primero = date(anio, mes, 1)
-	lunes = primero + timedelta(days=(7 - primero.weekday()) % 7)
 	semanas = []
-	while lunes.month == mes:
+	for lunes in lunes_del_mes(anio, mes):
 		dias = dias_de_semana(lunes)
 		semanas.append(
 			{
@@ -62,8 +59,6 @@ def semanas_del_mes(anio, mes):
 				"imputada": imputa and bool(frappe.db.exists("Imputacion Semana", {"empleado": empleado, "semana": lunes})),
 			}
 		)
-		lunes += timedelta(days=7)
-
 	return {"semanas": semanas, "semana_actual": lunes_de(today())}
 
 

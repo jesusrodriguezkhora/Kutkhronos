@@ -233,6 +233,23 @@ def coordinadores_de(proyecto):
 	)
 
 
+def filtro_busqueda(texto):
+	"""Condiciones "o" (or_filters) de los buscadores de proyectos: el texto aparece en el código (también
+	uno anterior a un cambio de tipo), el nombre, la descripción o el cliente. La base de datos ya ignora
+	mayúsculas y tildes. Sin texto, None (sin condiciones)."""
+	texto = (texto or "").strip()
+	if not texto:
+		return None
+	patron = f"%{texto}%"
+	return [
+		["name", "like", patron],
+		["codigos_anteriores", "like", patron],
+		["nombre", "like", patron],
+		["descripcion", "like", patron],
+		["cliente", "like", patron],
+	]
+
+
 def proyectos_de_coordinador(usuario):
 	"""Códigos de los proyectos en los que el usuario es (uno de los) coordinador(es)."""
 	return frappe.get_all(

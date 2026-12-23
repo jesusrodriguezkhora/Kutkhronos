@@ -36,7 +36,15 @@ from collections import Counter
 from datetime import date, timedelta
 
 import frappe
-from frappe.utils import cint, escape_html, flt, get_fullname, getdate, now_datetime, today
+from frappe.utils import (
+	cint,
+	escape_html,
+	flt,
+	get_fullname,
+	getdate,
+	now_datetime,
+	today,
+)
 
 from prototipo.correo import enviar_correo
 from prototipo.hooks import app_title
@@ -53,8 +61,12 @@ from prototipo.planificacion.semanas import (
 from prototipo.prototipo.doctype.planificacion_semana.planificacion_semana import (
 	CONCEPTO_VACACIONES,
 	FLAG_VACACIONES_ACEPTADAS,
+	planificacion_de,
 )
-from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import TIPO_CIERRE, TIPOS_EN_VENTANA
+from prototipo.prototipo.doctype.ventana_vacaciones.ventana_vacaciones import (
+	TIPO_CIERRE,
+	TIPOS_EN_VENTANA,
+)
 
 CUPO_ANUAL = 23
 # Primer año con cómputo de vacaciones: lo anterior lo llevaba Administración a mano
@@ -608,15 +620,6 @@ def anular_solicitud(nombre, empleado):
 
 # --- Aceptar, rechazar y asignar ----------------------------------------------
 
-def planificacion_de(lunes):
-	nombre = frappe.db.get_value("Planificacion Semana", {"semana": lunes})
-	if nombre:
-		return frappe.get_doc("Planificacion Semana", nombre)
-	doc = frappe.new_doc("Planificacion Semana")
-	doc.semana = lunes
-	return doc
-
-
 def pasar_a_planificacion(quien, dias):
 	"""Añade los días de vacaciones a la planificación de sus semanas, con la jornada completa de la
 	persona ese día. Devuelve avisos de las semanas en que, con ellas, supera su máximo de horas."""
@@ -628,7 +631,7 @@ def pasar_a_planificacion(quien, dias):
 
 	avisos = []
 	for lunes, dias_semana in sorted(por_semana.items()):
-		doc = planificacion_de(lunes)
+		doc = planificacion_de(lunes, crear=True)
 		for d in dias_semana:
 			doc.append(
 				"asignaciones",

@@ -6,6 +6,7 @@ from prototipo.prototipo.doctype.proyecto.proyecto import (
 	cambiar_tipo,
 	comprobar_cambio_tipo,
 	con_fee_relleno,
+	filtro_busqueda,
 	proximo_codigo,
 	proyectos_de_coordinador,
 	serie_de,
@@ -88,17 +89,7 @@ def condiciones_busqueda(filtros):
 	"""Búsqueda de texto libre: el proyecto cumple si el texto aparece en el nombre, la descripción, el
 	código (también uno anterior a un cambio de tipo) o el cliente. Son condiciones "o" (or_filters). La comparación de la base de datos ya ignora
 	mayúsculas y tildes."""
-	texto = (filtros.get("busqueda") or "").strip()
-	if not texto:
-		return None
-	patron = f"%{texto}%"
-	return [
-		["nombre", "like", patron],
-		["descripcion", "like", patron],
-		["name", "like", patron],
-		["codigos_anteriores", "like", patron],
-		["cliente", "like", patron],
-	]
+	return filtro_busqueda(filtros.get("busqueda"))
 
 
 def listar(condiciones, o_condiciones=None, order_by="creation desc"):

@@ -18,7 +18,10 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 	MARGEN_BRUTO_OBJETIVO,
 	MARGEN_NETO_OBJETIVO,
 )
-from prototipo.prototipo.doctype.proyecto.proyecto import coordinadores_de
+from prototipo.prototipo.doctype.proyecto.proyecto import (
+	coordinadores_de,
+	filtro_busqueda,
+)
 from prototipo.reglas_proyecto import ESTADO_CERRADO, ESTADOS_CON_GASTOS
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
 from prototipo.utilidades import porcentaje, sin_tildes
@@ -232,21 +235,10 @@ def buscar_proyectos(texto=None):
 	contienen el texto (máximo 20).
 	Sin texto, los últimos modificados."""
 	exigir_rol(*ROLES_GESTION)
-	texto = (texto or "").strip()
-	o_filtros = None
-	if texto:
-		patron = f"%{texto}%"
-		o_filtros = [
-			["name", "like", patron],
-			["codigos_anteriores", "like", patron],
-			["nombre", "like", patron],
-			["descripcion", "like", patron],
-			["cliente", "like", patron],
-		]
 	return frappe.get_all(
 		"Proyecto",
 		filters={"estado": ["in", ESTADOS_CON_GASTOS]},
-		or_filters=o_filtros,
+		or_filters=filtro_busqueda(texto),
 		fields=["name", "nombre", "descripcion", "cliente", "tipo", "estado", "acuerdo_marco"],
 		order_by="modified desc",
 		limit_page_length=20,

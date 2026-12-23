@@ -49,6 +49,18 @@ def celdas(doc):
 	return {clave(a): flt(a.horas) for a in doc.asignaciones} if doc else {}
 
 
+def planificacion_de(lunes, crear=False):
+	"""La Planificacion Semana de una semana. Si aún no existe: None o, con `crear`, una nueva sin guardar."""
+	nombre = frappe.db.get_value("Planificacion Semana", {"semana": lunes})
+	if nombre:
+		return frappe.get_doc("Planificacion Semana", nombre)
+	if not crear:
+		return None
+	doc = frappe.new_doc("Planificacion Semana")
+	doc.semana = lunes
+	return doc
+
+
 def recalcular_horas_planificadas(proyectos):
 	"""Acumulado de horas planificadas de cada proyecto, en todas las semanas."""
 	for proyecto in filter(None, set(proyectos)):
