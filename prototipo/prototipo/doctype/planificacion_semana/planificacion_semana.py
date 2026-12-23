@@ -12,6 +12,7 @@ from prototipo.planificacion.semanas import (
 from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
 from prototipo.reglas_proyecto import ESTADOS_PLANIFICABLES, TIPO_ACUERDO_MARCO
 from prototipo.roles import ROL_ADMINISTRACION, tiene_rol
+from prototipo.utilidades import texto_horas
 
 CONCEPTO_PROYECTO = "Proyecto"
 
@@ -46,11 +47,6 @@ def clave(asignacion):
 def celdas(doc):
 	"""{(concepto, proyecto, empleado, fecha): horas} de una planificación ({} si no hay documento)."""
 	return {clave(a): flt(a.horas) for a in doc.asignaciones} if doc else {}
-
-
-def horas(valor):
-	"""12.0 -> "12", 7.5 -> "7,5" (para los mensajes)."""
-	return f"{flt(valor):g}".replace(".", ",")
 
 
 def recalcular_horas_planificadas(proyectos):
@@ -118,7 +114,7 @@ class PlanificacionSemana(Document):
 				frappe.throw("Las horas no pueden ser negativas.")
 			# Las vacaciones valen la jornada diaria, que no tiene por qué ser múltiplo de media hora
 			if a.concepto != CONCEPTO_VACACIONES and abs(h * 2 - round(h * 2)) > 1e-9:
-				frappe.throw(f"Las horas van en medias horas (0,5 · 1 · 1,5…): {horas(h)} no es válido.")
+				frappe.throw(f"Las horas van en medias horas (0,5 · 1 · 1,5…): {texto_horas(h)} no es válido.")
 
 			if a.concepto == CONCEPTO_PROYECTO:
 				if not a.proyecto:
@@ -219,7 +215,7 @@ class PlanificacionSemana(Document):
 			if abs(h - jornada) > 1e-9:
 				errores.append(
 					f"{equipo[empleado]['nombre']}: las vacaciones del {fecha.strftime('%d/%m')} deben ser de "
-					f"jornada completa ({horas(jornada)} h)."
+					f"jornada completa ({texto_horas(jornada)} h)."
 				)
 
 		if errores:

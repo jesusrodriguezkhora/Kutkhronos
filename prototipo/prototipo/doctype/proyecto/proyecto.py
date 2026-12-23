@@ -46,7 +46,8 @@ CAMPOS_HEREDADOS = ("cliente",)
 # Campos exclusivos de las subvenciones
 CAMPOS_SUBVENCION = ("lider_proyecto", "miembros_consorcio", "subtipo")
 
-# IVA del proyecto para Facturación › Histórico: 21 % de partida y 0 % en Canarias (no lleva impuesto)
+# IVA de partida de los proyectos (para Facturación › Plan de facturación) y de las facturas: 21 %.
+# 0 % en Canarias (no lleva impuesto)
 IVA_POR_DEFECTO = 21
 IVA_CANARIAS = 0
 

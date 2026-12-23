@@ -19,16 +19,15 @@ Formato: una hoja por año (se leen todas) con una fila de cabecera y una factur
 Las facturas se guardan sin proyecto (importada = 1): se enlazan después desde Proyectos > Estado."""
 import io
 import re
-import unicodedata
 from datetime import date, datetime
 
 import frappe
 from frappe.utils import flt
 
-from prototipo.prototipo.doctype.factura.factura import FLAG_IMPORTANDO
+from prototipo.prototipo.doctype.factura.factura import ESTADO_COBRADA, FLAG_IMPORTANDO
+from prototipo.utilidades import sin_tildes
 
 ESTADO_ENVIADA = "Enviada"
-ESTADO_COBRADA = "Cobrada"
 ESTADO_ANULADA = "Anulada"
 ESTADO_ABONO = "Abono"
 
@@ -58,8 +57,7 @@ TOLERANCIA_TOTAL = 0.05
 
 def normalizar(texto):
 	"""Sin tildes, en minúsculas y con un solo espacio: "Número  de factura" -> "numero de factura"."""
-	texto = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode()
-	texto = re.sub(r"[^a-z0-9]+", " ", texto.lower())
+	texto = re.sub(r"[^a-z0-9]+", " ", sin_tildes(texto))
 	return texto.strip()
 
 

@@ -4,7 +4,6 @@ márgenes frente al fee y evolución mes a mes). Para coordinación, CEO y Admin
 Desde aquí se enlazan al proyecto las facturas que no tienen ninguno (p. ej., las importadas del Excel
 de facturación, que llegan sin proyecto)."""
 import re
-import unicodedata
 
 import frappe
 from frappe.utils import flt, get_fullname
@@ -22,6 +21,7 @@ from prototipo.prototipo.doctype.propuesta.propuesta import (
 from prototipo.prototipo.doctype.proyecto.proyecto import coordinadores_de
 from prototipo.reglas_proyecto import ESTADO_CERRADO, ESTADOS_CON_GASTOS
 from prototipo.roles import ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.utilidades import porcentaje, sin_tildes
 
 # Situación de cada factura en el estado del proyecto
 SITUACION_COBRADA = "cobrada"
@@ -40,10 +40,6 @@ CAMPOS_FACTURA = [
 	"name", "numero", "fecha_emision", "cliente", "proyecto", "concepto", "base", "iva", "total", "estado",
 	"fecha_pago", "comentario", "importada",
 ]
-
-
-def porcentaje(valor, base):
-	return flt(valor) / flt(base) * 100 if base else None
 
 
 def margenes(ingresos, bruto, neto):
@@ -170,8 +166,7 @@ def facturas_de(proyectos, importe):
 
 def palabras(texto):
 	"""Palabras que identifican a un cliente: "Ayto Mogán 33" -> {"mogan"}."""
-	texto = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
-	return {p for p in re.findall(r"[a-z]+", texto) if len(p) > 2 and p not in PALABRAS_VACIAS}
+	return {p for p in re.findall(r"[a-z]+", sin_tildes(texto)) if len(p) > 2 and p not in PALABRAS_VACIAS}
 
 
 @frappe.whitelist()

@@ -12,6 +12,7 @@ from prototipo.imputacion.reglas import (
 )
 from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia
 from prototipo.prototipo.doctype.proyecto.proyecto import proyectos_cerrados
+from prototipo.utilidades import texto_horas
 
 # Campos de Teletrabajo Anual, en el orden de WEEKDAY() de MariaDB (0 = lunes)
 CAMPOS_DIA = ("lunes", "martes", "miercoles", "jueves", "viernes")
@@ -26,11 +27,6 @@ def clave(linea):
 def celdas(doc):
 	"""{(concepto, proyecto, fecha): horas} de una imputación ({} si no hay documento)."""
 	return {clave(l): flt(l.horas) for l in doc.lineas} if doc else {}
-
-
-def horas(valor):
-	"""12.0 -> "12", 7.5 -> "7,5" (para los mensajes)."""
-	return f"{flt(valor):g}".replace(".", ",")
 
 
 def dia(fecha):
@@ -113,7 +109,7 @@ class ImputacionSemana(Document):
 			if h < 0:
 				frappe.throw("Las horas no pueden ser negativas.")
 			if abs(h * 2 - round(h * 2)) > 1e-9:
-				frappe.throw(f"Las horas van en medias horas (0,5 · 1 · 1,5…): {horas(h)} no es válido.")
+				frappe.throw(f"Las horas van en medias horas (0,5 · 1 · 1,5…): {texto_horas(h)} no es válido.")
 			if l.concepto == CONCEPTO_PROYECTO and not l.proyecto:
 				frappe.throw("Falta el proyecto en una de las horas imputadas.")
 			if not l.fecha or getdate(l.fecha) not in dias:
@@ -229,7 +225,7 @@ class ImputacionSemana(Document):
 		]
 		if excedidos:
 			lineas = [
-				f"El {dia(f)} suma {horas(por_dia[f])} h: tu jornada ese día es de {horas(jornada_del_dia(horas_dia, f))} h."
+				f"El {dia(f)} suma {texto_horas(por_dia[f])} h: tu jornada ese día es de {texto_horas(jornada_del_dia(horas_dia, f))} h."
 				for f in excedidos
 			]
 			lineas.append("Si tienes más horas planificadas, consulta con tu coordinador cuáles cargar.")

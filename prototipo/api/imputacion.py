@@ -1,4 +1,3 @@
-import unicodedata
 from datetime import date, timedelta
 
 import frappe
@@ -25,6 +24,7 @@ from prototipo.planificacion.festivos import festivos_detalle
 from prototipo.planificacion.semanas import dias_de_semana, jornada_del_dia, lunes_de
 from prototipo.reglas_proyecto import ESTADOS_IMPUTABLES
 from prototipo.roles import ROL_EMPLEADO, ROLES_GESTION, exigir_rol, tiene_rol
+from prototipo.utilidades import sin_tildes
 
 # Todo es siempre de la persona de la sesión: no hay forma de pedir la imputación de otra
 
@@ -164,11 +164,6 @@ def guardar_semana(lunes, celdas, teletrabajo=None):
 	)
 	doc.save(ignore_permissions=True)
 	return obtener_semana(lunes)
-
-
-def sin_tildes(texto):
-	"""Minúsculas y sin tildes, para buscar "formacion" y encontrar "Formación"."""
-	return unicodedata.normalize("NFD", texto or "").encode("ascii", "ignore").decode().lower()
 
 
 @frappe.whitelist()

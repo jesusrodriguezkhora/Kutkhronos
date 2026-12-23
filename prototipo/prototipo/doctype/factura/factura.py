@@ -2,6 +2,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt, getdate, nowdate
 
+from prototipo.prototipo.doctype.proyecto.proyecto import IVA_POR_DEFECTO
 from prototipo.reglas_proyecto import ESTADOS_FACTURABLES
 
 ESTADO_COBRADA = "Cobrada"
@@ -12,7 +13,6 @@ ESTADO_COBRADA = "Cobrada"
 # (abonos y rectificativas del Excel). Una rectificativa guardada como Enviada o Cobrada con base negativa
 # resta.
 ESTADOS_FACTURACION_REAL = ("Enviada", ESTADO_COBRADA)
-IVA_POR_DEFECTO = 21
 
 # Campos que se pueden cambiar aunque el año de la factura ya esté cerrado (cobros tardíos y el
 # proyecto, para enlazar las facturas antiguas importadas del Excel)

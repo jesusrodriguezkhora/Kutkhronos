@@ -11,6 +11,7 @@ from prototipo.prototipo.doctype.proyecto.proyecto import (
 	honorarios_fijos,
 	importes_para_fee,
 )
+from prototipo.utilidades import porcentaje
 
 # Categorías de personal de la propuesta, en el orden de la tabla. Son posiciones de Datos Laborales:
 # de ellas sale el coste/hora medio. Director existe como posición de los empleados, pero no entra
@@ -40,9 +41,6 @@ def coste_hora_del_anio(anio):
 	"""{posición: coste/hora} para el fee de un año: el de ese año y, en las posiciones que aún no lo
 	tienen configurado (p. ej., años futuros), el del año en curso."""
 	return {**coste_hora_actual(), **costes_hora(anio)}
-
-def porcentaje(valor, base):
-	return flt(valor) / flt(base) * 100 if flt(base) else 0
 
 def nombre_fee(proyecto, anio):
 	"""Nombre del fee estimate de un proyecto y un año (el autoname de Propuesta)."""

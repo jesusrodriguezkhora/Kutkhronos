@@ -1,9 +1,8 @@
-import unicodedata
-
 import frappe
 from frappe.model.rename_doc import rename_doc
 
 from prototipo.roles import ROLES_GESTION, exigir_rol
+from prototipo.utilidades import sin_tildes
 
 # Los clientes son el DocType Customer de ERPNext (el mismo que enlazan los proyectos).
 # La descripción se guarda en su campo customer_details.
@@ -12,8 +11,7 @@ CAMPOS_CLIENTE = ["name", "customer_name", "customer_details", "creation"]
 
 def normalizar(texto):
 	"""Minúsculas, sin tildes y sin espacios repetidos: "García  S.L." y "garcia s.l." son iguales."""
-	sin_tildes = unicodedata.normalize("NFD", texto or "").encode("ascii", "ignore").decode()
-	return " ".join(sin_tildes.lower().split())
+	return " ".join(sin_tildes(texto).split())
 
 
 def comprobar_duplicado(nombre, excepto=None):
