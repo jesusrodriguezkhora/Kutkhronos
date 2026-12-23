@@ -59,6 +59,21 @@ def margenes(ingresos, bruto, neto):
 	}
 
 
+def margenes_de(gastos):
+	"""Márgenes real y previsto (los del fee) sobre los honorarios del fee, frente al objetivo.
+	`gastos`: el resultado de calcular_gastos (de un año o del proyecto entero)."""
+	ingresos = gastos["honorarios"]
+	real_bruto = ingresos - gastos["personal"]["coste"] - gastos["directos"]["coste"]
+	real_neto = real_bruto - gastos["indirectos"]["coste"]
+	return {
+		"ingresos": ingresos,
+		# Sin fee no hay ingresos con los que calcular márgenes
+		"real": margenes(ingresos, real_bruto, real_neto) if ingresos else None,
+		"previsto": margenes(ingresos, gastos["fee_margen_bruto"], gastos["fee_margen_neto"]) if ingresos else None,
+		"objetivo": {"bruto_pct": MARGEN_BRUTO_OBJETIVO, "neto_pct": MARGEN_NETO_OBJETIVO},
+	}
+
+
 def siguiente_mes(mes):
 	"""'2026-12' -> '2027-01'"""
 	anio, m = map(int, mes.split("-"))
@@ -268,21 +283,13 @@ def obtener_estado(proyecto, anio=None):
 	# Un proyecto cerrado se consulta en solo lectura (las facturas sí se pueden seguir enlazando)
 	cabecera["cerrado"] = cabecera.estado == ESTADO_CERRADO
 
-	ingresos = gastos["honorarios"]
-	real_bruto = ingresos - gastos["personal"]["coste"] - gastos["directos"]["coste"]
-	real_neto = real_bruto - gastos["indirectos"]["coste"]
-
 	proyectos = gastos["basados"] if gastos["acuerdo_marco"] else [proyecto]
 	return {
 		"proyecto": cabecera,
 		"gastos": gastos,
-		"margenes": {
-			"ingresos": ingresos,
-			# Sin fee no hay ingresos con los que calcular márgenes
-			"real": margenes(ingresos, real_bruto, real_neto) if ingresos else None,
-			"previsto": margenes(ingresos, gastos["fee_margen_bruto"], gastos["fee_margen_neto"]) if ingresos else None,
-			"objetivo": {"bruto_pct": MARGEN_BRUTO_OBJETIVO, "neto_pct": MARGEN_NETO_OBJETIVO},
-		},
+		"margenes": margenes_de(gastos),
+		# Los del proyecto entero, para los indicadores de arriba (que no cambian con el año)
+		"margenes_total": margenes_de(calcular_gastos(proyecto)) if gastos["anio"] else None,
 		"mensual": evolucion_mensual(proyectos),
 		# Las del propio proyecto y, en un acuerdo marco, también las de sus basados
 		"facturas": facturas_de([proyecto, *gastos["basados"]], cabecera.importe),

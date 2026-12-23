@@ -75,7 +75,7 @@ function FilaDirectos({ directos, mostrarProyecto, sinFee }) {
             className="inline-flex items-center gap-1.5 font-medium text-salvia-950 hover:text-salvia-700"
           >
             <Flecha abierta={abierta} />
-            Costes directos
+            Total costes directos
           </button>
           <div className="pl-5 text-xs text-salvia-950/50">
             {n === 0 ? "Sin costes registrados" : `${n} ${n === 1 ? "coste registrado" : "costes registrados"}`}
@@ -224,9 +224,28 @@ export default function TablaGastos({ gastos: g }) {
 
           {!enHoras && (
             <>
-              <FilaDirectos directos={g.directos} mostrarProyecto={g.acuerdo_marco} sinFee={sinFee} />
+              {/* Subtotal del personal y, separados, los demás costes */}
+              <tr className="border-t-2 border-salvia-900/15">
+                <td className="py-2 pr-3 font-semibold text-salvia-950">Total coste/hora</td>
+                <td className="py-2 px-2 text-center font-semibold tabular-nums text-salvia-950/50">
+                  {formatearImporte(g.personal.coste_previsto)}
+                </td>
+                <td className="py-2 px-2 text-center font-semibold tabular-nums">{formatearImporte(g.personal.coste)}</td>
+                <td className="py-2 px-2 text-center tabular-nums">
+                  <Diferencia
+                    real={g.personal.coste}
+                    fee={g.personal.coste_previsto}
+                    formato={formatearImporte}
+                    negrita
+                    sinFee={sinFee}
+                  />
+                </td>
+              </tr>
+              <tr aria-hidden="true">
+                <td colSpan={4} className="h-4" />
+              </tr>
               <Fila
-                categoria="Costes indirectos"
+                categoria="Total costes indirectos"
                 detalle={`${formatearPorcentajeValor(g.indirectos.porcentaje)} de los honorarios del fee`}
                 columnas={[
                   { valor: formatearImporte(g.indirectos.coste), className: "text-salvia-950/50" },
@@ -234,6 +253,7 @@ export default function TablaGastos({ gastos: g }) {
                   { valor: <Diferencia real={g.indirectos.coste} fee={g.indirectos.coste} formato={formatearImporte} sinFee={sinFee} /> },
                 ]}
               />
+              <FilaDirectos directos={g.directos} mostrarProyecto={g.acuerdo_marco} sinFee={sinFee} />
             </>
           )}
         </tbody>

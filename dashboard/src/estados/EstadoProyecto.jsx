@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFrappeGetCall } from "frappe-react-sdk";
 import TablaGastos from "./TablaGastos";
@@ -10,6 +11,34 @@ import { mensajeDeError } from "../lib/errores";
 import { formatearFecha, formatearImporte, formatearNumero, formatearPorcentajeValor } from "../lib/formato";
 
 const pct = formatearPorcentajeValor;
+
+// Valor del selector de periodo para el proyecto entero
+const TOTAL = "total";
+
+// Selector de periodo de los costes y márgenes: un botón por año y «Total» (el proyecto entero)
+function SelectorPeriodo({ anios, valor, onCambiar }) {
+  const opcion = (clave, texto) => (
+    <button
+      key={clave}
+      type="button"
+      role="tab"
+      aria-selected={valor === clave}
+      onClick={() => onCambiar(clave)}
+      className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+        valor === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
+      }`}
+    >
+      {texto}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Periodo de costes y márgenes" className="inline-flex flex-wrap rounded-full border border-salvia-900/15 bg-white p-1">
+      {anios.map((a) => opcion(a, String(a)))}
+      {opcion(TOTAL, "Total")}
+    </div>
+  );
+}
+
 const conSigno = (v, texto) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${texto}`;
 
 function Tarjeta({ titulo, subtitulo, className = "", children }) {
@@ -27,7 +56,7 @@ function Margenes({ margenes }) {
   if (!margenes.real) {
     return (
       <p className="rounded-lg bg-salvia-900/[0.03] px-3 py-3 text-sm text-salvia-950/60">
-        Sin fee estimate: no hay honorarios con los que calcular los márgenes.
+        Sin fee estimate en este periodo: no hay honorarios con los que calcular los márgenes.
       </p>
     );
   }
@@ -85,11 +114,13 @@ function Margenes({ margenes }) {
   );
 }
 
-// Lo esencial de un vistazo: importe, facturado, cobrado y margen bruto real
+// Lo esencial de un vistazo: importe, facturado, cobrado y margen bruto real, del proyecto entero
+// (margenes_total llega cuando los costes y márgenes de abajo son de un año)
 function Indicadores({ estado }) {
   const r = estado.facturas.resumen;
-  const real = estado.margenes.real;
-  const objetivo = estado.margenes.objetivo.bruto_pct;
+  const margenes = estado.margenes_total ?? estado.margenes;
+  const real = margenes.real;
+  const objetivo = margenes.objetivo.bruto_pct;
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <TarjetaKPI
@@ -127,12 +158,30 @@ function Indicadores({ estado }) {
 }
 
 // Estado de un proyecto (/estados/<código>): cabecera, indicadores, facturas, costes, márgenes y
-// evolución mensual
+// evolución mensual. Los costes y los márgenes son del año elegido arriba de ellos o del proyecto entero
+// (Total); lo demás, siempre del proyecto entero.
 export default function EstadoProyecto() {
   const { codigo } = useParams();
-  const { data, error, isLoading, mutate } = useFrappeGetCall("prototipo.api.estados.obtener_estado", { proyecto: codigo });
+  // Año de los costes y márgenes, o TOTAL. null: aún sin elegir (la primera carga es la del total)
+  const [anio, setAnio] = useState(null);
+  const { data, error, isLoading, mutate } = useFrappeGetCall(
+    "prototipo.api.estados.obtener_estado",
+    { proyecto: codigo, ...(anio && anio !== TOTAL ? { anio } : {}) },
+    undefined,
+    // Al cambiar de año se siguen viendo los datos anteriores mientras llegan los nuevos
+    { keepPreviousData: true }
+  );
   const estado = data?.message;
   const p = estado?.proyecto;
+
+  // Al abrir: el año en curso, si el proyecto tiene algo ese año; si no, el total
+  useEffect(() => {
+    if (estado && anio === null) {
+      const actual = new Date().getFullYear();
+      setAnio(estado.gastos.anios.includes(actual) ? actual : TOTAL);
+    }
+  }, [estado, anio]);
+  const periodo = anio ?? TOTAL;
   // Barra superior: Proyectos › Estado › <nombre del proyecto>
   useMiga(p ? p.nombre || p.descripcion || p.name : codigo);
 
@@ -142,7 +191,7 @@ export default function EstadoProyecto() {
         ← Volver al buscador
       </Link>
 
-      {isLoading && <p className="text-sm text-salvia-950/50">Cargando estado…</p>}
+      {isLoading && !estado && <p className="text-sm text-salvia-950/50">Cargando estado…</p>}
       {error && <p className="text-sm text-red-600">{mensajeDeError(error)}</p>}
 
       {estado && (
@@ -185,17 +234,21 @@ export default function EstadoProyecto() {
             onCambiado={() => mutate()}
           />
 
-          {/* Costes y márgenes */}
-          <div className="grid gap-6 lg:grid-cols-5">
+          {/* Costes y márgenes, del año elegido o del proyecto entero */}
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-bold">Costes y márgenes</h2>
+            <SelectorPeriodo anios={estado.gastos.anios} valor={periodo} onCambiar={setAnio} />
+          </div>
+          <div className={`grid gap-6 lg:grid-cols-5 ${isLoading ? "opacity-60" : ""}`}>
             <Tarjeta
-              titulo="Costes"
+              titulo={periodo === TOTAL ? "Costes" : `Costes ${periodo}`}
               subtitulo="Personal: horas de la carga de horas × el coste/hora de su posición en el año de cada hora (congelado al cargarlas)."
               className="lg:col-span-3"
             >
               <TablaGastos gastos={estado.gastos} />
             </Tarjeta>
             <Tarjeta
-              titulo="Márgenes"
+              titulo={periodo === TOTAL ? "Márgenes" : `Márgenes ${periodo}`}
               subtitulo={
                 estado.margenes.real
                   ? `Sobre los honorarios del fee (sin IVA): ${formatearImporte(estado.margenes.ingresos)}`
