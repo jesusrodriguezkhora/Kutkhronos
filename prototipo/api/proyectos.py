@@ -263,10 +263,11 @@ def guardar_ficha(proyecto, datos=None, fee=None):
 	Si algo falla, Frappe deshace la petición entera y no se guarda ninguna de las dos cosas.
 	Solo para los roles de gestión (y, para los datos, con permiso de escritura en el proyecto).
 	- datos: los campos del proyecto, como los manda la ficha (None si no han cambiado)
-	- fee: como en propuestas.guardar_fee (None si no ha cambiado)
-	El orden importa: para pasar a Aceptado hace falta el fee guardado con honorarios, y un proyecto
-	cerrado ya no admite cambios en su fee. Por eso, si el proyecto queda aceptado o cerrado, primero se
-	guarda el fee; si no (p. ej., vuelve a oportunidad y se le quitan los honorarios), primero los datos."""
+	- fee: {año: datos del fee de ese año, como en propuestas.guardar_fee}, solo los años que han
+	  cambiado (None si no ha cambiado ninguno)
+	El orden importa: para pasar a Aceptado hace falta un fee relleno, y con el proyecto aceptado o
+	cerrado el fee ya no admite cambios. Por eso, si el proyecto queda aceptado o cerrado, primero se
+	guarda el fee; si no (p. ej., vuelve a oportunidad), primero los datos."""
 	exigir_rol(*ROLES_GESTION)
 	datos = frappe.parse_json(datos) if datos else None
 	fee = frappe.parse_json(fee) if fee else None
@@ -277,8 +278,8 @@ def guardar_ficha(proyecto, datos=None, fee=None):
 	pasos = []
 	if datos:
 		pasos.append(doc.save)
-	if fee:
-		pasos.append(lambda: guardar_fee(proyecto, fee))
+	for anio, datos_anio in (fee or {}).items():
+		pasos.append(lambda anio=anio, datos_anio=datos_anio: guardar_fee(proyecto, {**datos_anio, "anio": anio}))
 	if doc.estado in (*ESTADOS_CON_FEE, ESTADO_CERRADO):
 		pasos.reverse()
 	for paso in pasos:

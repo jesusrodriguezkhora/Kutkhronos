@@ -32,8 +32,10 @@ def comprobar_proyecto(proyecto):
 
 
 def anios_fee(proyecto):
-	"""Años en los que el proyecto tiene fee estimate (ver proyecto.importes_para_fee)."""
-	return sorted(importes_para_fee(frappe.get_doc("Proyecto", proyecto)))
+	"""Años en los que el proyecto tiene fee estimate: los de su importe (ver proyecto.importes_para_fee)
+	y los que ya tengan un fee guardado (p. ej., si después se acortaron las fechas)."""
+	guardados = frappe.get_all("Propuesta", filters={"proyecto": proyecto}, pluck="anio")
+	return sorted(set(importes_para_fee(frappe.get_doc("Proyecto", proyecto))) | {cint(a) for a in guardados})
 
 
 def anio_del_fee(proyecto, anio=None):
@@ -44,40 +46,42 @@ def anio_del_fee(proyecto, anio=None):
 	return anio_actual() if anio_actual() in anios else anios[0]
 
 
+def datos_fee(doc):
+	"""Lo que la pestaña Fee Estimate necesita de un fee guardado."""
+	return {
+		**{campo: flt(doc.get(campo)) for campo in (*IMPORTES, *RESULTADOS)},
+		"lineas": [
+			{"categoria": l.categoria, "horas": l.horas, "coste_hora": l.coste_hora, "coste": l.coste}
+			for l in doc.lineas
+		],
+		"modificado": doc.modified,
+		"modificado_por": get_fullname(doc.modified_by),
+	}
+
+
 @frappe.whitelist()
-def obtener_propuesta(proyecto, anio=None):
-	"""Fee estimate de un proyecto en un año (por defecto, ver anio_del_fee); "propuesta" es None si
-	ese año aún no tiene. Con los datos para calcularlo en vivo al editar. Solo para los roles de gestión.
-	- anio: el año del fee; anios: los años del proyecto que tienen fee estimate
-	- coste_hora_actual: el coste/hora con el que se calcula el fee de ese año (ver coste_hora_del_anio)"""
+def obtener_fees(proyecto):
+	"""Fee estimates de un proyecto, uno por año, con los datos para calcularlos en vivo al editar.
+	Solo para los roles de gestión.
+	- anios: los años con fee (ver anios_fee); anio: el que se abre primero (ver anio_del_fee)
+	- fees: {año: fee guardado, o None si ese año aún no tiene}
+	- coste_hora: {año: {posición: coste/hora}} con el que se calcula el fee de cada año al guardarlo"""
 	exigir_rol(*ROLES_GESTION)
 	comprobar_proyecto(proyecto)
-	anio = anio_del_fee(proyecto, anio)
-
-	respuesta = {
-		"anio": anio,
-		"anios": anios_fee(proyecto),
+	anios = anios_fee(proyecto)
+	guardados = {
+		cint(f.anio): f.name for f in frappe.get_all("Propuesta", filters={"proyecto": proyecto}, fields=["name", "anio"])
+	}
+	return {
+		"anios": anios,
+		"anio": anio_del_fee(proyecto),
 		"posiciones": POSICIONES,
-		"coste_hora_actual": coste_hora_del_anio(anio),
 		"porcentaje_indirectos": PORCENTAJE_INDIRECTOS,
 		"margen_bruto_objetivo": MARGEN_BRUTO_OBJETIVO,
 		"margen_neto_objetivo": MARGEN_NETO_OBJETIVO,
-		"propuesta": None,
+		"coste_hora": {a: coste_hora_del_anio(a) for a in anios},
+		"fees": {a: datos_fee(frappe.get_doc("Propuesta", guardados[a])) if a in guardados else None for a in anios},
 	}
-
-	if frappe.db.exists("Propuesta", nombre_fee(proyecto, anio)):
-		doc = frappe.get_doc("Propuesta", nombre_fee(proyecto, anio))
-		respuesta["propuesta"] = {
-			**{campo: flt(doc.get(campo)) for campo in (*IMPORTES, *RESULTADOS)},
-			"lineas": [
-				{"categoria": l.categoria, "horas": l.horas, "coste_hora": l.coste_hora, "coste": l.coste}
-				for l in doc.lineas
-			],
-			"modificado": doc.modified,
-			"modificado_por": get_fullname(doc.modified_by),
-		}
-
-	return respuesta
 
 
 def guardar_fee(proyecto, datos):

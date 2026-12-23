@@ -61,8 +61,8 @@ function calcular(valores, posiciones, costeHora, porcentajeIndirectos) {
 }
 
 // "2026-10-19 12:18:33.123" -> "Última edición el 19/10/2026 a las 12:18 por Ana García"
-function textoUltimaEdicion(propuesta) {
-  if (!propuesta) return "Este proyecto todavía no tiene fee estimate guardado.";
+function textoUltimaEdicion(propuesta, anio) {
+  if (!propuesta) return `Todavía no hay fee estimate guardado para ${anio}.`;
   const [fecha, hora] = propuesta.modificado.split(" ");
   return `Última edición el ${formatearFecha(fecha)} a las ${hora.slice(0, 5)} por ${propuesta.modificado_por}.`;
 }
@@ -141,56 +141,125 @@ function datosParaGuardar(valores, posiciones) {
   };
 }
 
-// Pestaña Fee Estimate de la ficha del proyecto. No tiene su propio «Guardar»: la ficha guarda a la vez
-// los datos del proyecto y el fee (prototipo.api.proyectos.guardar_ficha). Para descartar, la ficha la
-// monta de nuevo (key).
+// Suma de los cálculos de todos los años (vista Total): horas y costes se suman; los márgenes en % se
+// recalculan sobre los honorarios totales
+function sumarAnios(resultados, posiciones) {
+  const suma = (f) => resultados.reduce((t, r) => t + f(r), 0);
+  const honorarios = suma((r) => r.honorarios);
+  const margenBruto = suma((r) => r.margenBruto);
+  const margenNeto = suma((r) => r.margenNeto);
+  const pct = (valor) => (honorarios ? (valor / honorarios) * 100 : 0);
+  return {
+    lineas: posiciones.map((categoria) => ({
+      categoria,
+      horas: suma((r) => r.lineas.find((l) => l.categoria === categoria).horas),
+      coste: suma((r) => r.lineas.find((l) => l.categoria === categoria).coste),
+      sinCoste: false,
+    })),
+    directos: Object.fromEntries(DIRECTOS.map(({ campo }) => [campo, suma((r) => r.directos[campo])])),
+    honorarios,
+    indirectos: suma((r) => r.indirectos),
+    costeTotal: suma((r) => r.costeTotal),
+    margenBruto,
+    margenBrutoPct: pct(margenBruto),
+    margenNeto,
+    margenNetoPct: pct(margenNeto),
+  };
+}
+
+const TOTAL = "total";
+
+// Selector de la pestaña: un botón por año y «Total»
+function SelectorAnio({ anios, valor, onCambiar, cambiados }) {
+  const opcion = (clave, texto, marcado) => (
+    <button
+      key={clave}
+      type="button"
+      role="tab"
+      aria-selected={valor === clave}
+      onClick={() => onCambiar(clave)}
+      className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+        valor === clave ? "bg-salvia-900 text-salvia-200" : "text-salvia-950/70 hover:bg-salvia"
+      }`}
+    >
+      {texto}
+      {marcado && (
+        <span aria-label=" (con cambios sin guardar)" title="Con cambios sin guardar">
+          {" "}•
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div role="tablist" aria-label="Año del fee estimate" className="inline-flex flex-wrap rounded-full border border-salvia-900/15 bg-white p-1">
+      {anios.map((a) => opcion(a, String(a), cambiados.includes(a)))}
+      {anios.length > 1 && opcion(TOTAL, "Total", false)}
+    </div>
+  );
+}
+
+// Pestaña Fee Estimate de la ficha del proyecto: un fee por año (los años de su importe), con un
+// selector de año y «Total» (la suma de todos los años, solo para consultar). No tiene su propio
+// «Guardar»: la ficha guarda a la vez los datos del proyecto y los fees de los años cambiados
+// (prototipo.api.proyectos.guardar_ficha). Para descartar, la ficha la monta de nuevo (key).
 // Los cálculos de aquí son solo para verlos en vivo: al guardar, los rehace el servidor.
 // soloLectura: sin pulsar «Editar», o con el proyecto aceptado o cerrado. aviso: por qué no se puede
 // cambiar (proyecto aceptado o cerrado), arriba de la pestaña.
 // En solo lectura se ven los valores como texto, igual que en la pestaña Datos (sin cajas).
-// onCambio({hayCambios, datos, bloqueo}): lo que hay que guardar y, si no se puede, por qué.
+// onCambio({hayCambios, datos, bloqueo}): datos = {año: fee} de los años cambiados y, si no se puede
+// guardar, por qué.
 export default function Propuesta({ proyecto, soloLectura = false, aviso = null, onCambio }) {
-  // Cada vez que se abre, el fee se pide al servidor, sin usar la caché: tras guardar, la ficha se monta de
-  // nuevo y la copia en caché aún tendría el fee de antes. (La clave propia de cada apertura lo consigue.)
+  // Cada vez que se abre, los fees se piden al servidor, sin usar la caché: tras guardar, la ficha se
+  // monta de nuevo y la copia en caché aún tendría los de antes. (La clave propia de cada apertura lo consigue.)
   const [apertura] = useState(() => `${Date.now()}-${Math.random()}`);
   const { data, error: errorCarga, isLoading } = useFrappeGetCall(
-    "prototipo.api.propuestas.obtener_propuesta",
+    "prototipo.api.propuestas.obtener_fees",
     { proyecto },
-    `obtener_propuesta|${proyecto}|${apertura}`
+    `obtener_fees|${proyecto}|${apertura}`
   );
 
   const info = data?.message;
+  // {año: valores del formulario}
   const [valores, setValores] = useState(null);
+  const [vista, setVista] = useState(null);
 
-  // Rellenar el formulario cuando llega la propuesta
+  // Rellenar el formulario cuando llegan los fees
   useEffect(() => {
-    if (info && valores === null) setValores(valoresIniciales(info.posiciones, info.propuesta));
+    if (info && valores === null) {
+      setValores(Object.fromEntries(info.anios.map((a) => [a, valoresIniciales(info.posiciones, info.fees[a])])));
+      setVista(info.anio);
+    }
   }, [info, valores]);
 
   const listo = !!info && !!valores;
-  const hayCambios =
-    listo && JSON.stringify(valores) !== JSON.stringify(valoresIniciales(info.posiciones, info.propuesta));
 
-  // Sin cambios se ven los costes/hora congelados de la propuesta guardada; al editar, los de hoy
-  // (que son los que usará el servidor al guardar)
-  const costeHora = !listo
-    ? {}
-    : info.propuesta && !hayCambios
-      ? Object.fromEntries(info.propuesta.lineas.map((l) => [l.categoria, l.coste_hora]))
-      : info.coste_hora_actual;
-  const r = listo ? calcular(valores, info.posiciones, costeHora, info.porcentaje_indirectos) : null;
-  const faltanCostes = !!r && r.lineas.some((l) => l.sinCoste);
+  // Por año: si ha cambiado y su cálculo. Sin cambios se ven los costes/hora congelados del fee
+  // guardado; al editar, los del año (que son los que usará el servidor al guardar)
+  const porAnio = !listo
+    ? []
+    : info.anios.map((anio) => {
+        const guardado = info.fees[anio];
+        const cambiado = JSON.stringify(valores[anio]) !== JSON.stringify(valoresIniciales(info.posiciones, guardado));
+        const costeHora =
+          guardado && !cambiado
+            ? Object.fromEntries(guardado.lineas.map((l) => [l.categoria, l.coste_hora]))
+            : info.coste_hora[anio];
+        const r = calcular(valores[anio], info.posiciones, costeHora, info.porcentaje_indirectos);
+        r.directos = Object.fromEntries(DIRECTOS.map(({ campo }) => [campo, numero(valores[anio][campo])]));
+        return { anio, cambiado, r, faltanCostes: r.lineas.some((l) => l.sinCoste) };
+      });
+  const cambiados = porAnio.filter((a) => a.cambiado);
 
   // Contar a la ficha qué hay que guardar
-  const datos = hayCambios ? datosParaGuardar(valores, info.posiciones) : null;
+  const datos = cambiados.length
+    ? Object.fromEntries(cambiados.map((a) => [a.anio, datosParaGuardar(valores[a.anio], info.posiciones)]))
+    : null;
   const firma = JSON.stringify(datos);
+  const sinCoste = cambiados.filter((a) => a.faltanCostes).map((a) => a.anio);
+  const bloqueo = sinCoste.length ? `Fee estimate ${sinCoste.join(", ")}: hay horas en posiciones sin coste/hora.` : null;
   useEffect(() => {
-    onCambio?.({
-      hayCambios,
-      datos: firma === "null" ? null : JSON.parse(firma),
-      bloqueo: hayCambios && faltanCostes ? "Fee estimate: hay horas en posiciones sin coste/hora." : null,
-    });
-  }, [hayCambios, firma, faltanCostes, onCambio]);
+    onCambio?.({ hayCambios: firma !== "null", datos: firma === "null" ? null : JSON.parse(firma), bloqueo });
+  }, [firma, bloqueo, onCambio]);
 
   if (isLoading || (info && !valores)) {
     return <p className="p-6 text-sm text-salvia-950/50">Cargando fee estimate…</p>;
@@ -199,29 +268,42 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
     return <p className="p-6 text-sm text-red-600">{mensajeDeError(errorCarga)}</p>;
   }
 
-  const { posiciones, propuesta } = info;
-  const cambiar = (campo, valor) => setValores((v) => ({ ...v, [campo]: valor }));
+  const { posiciones } = info;
+  const esTotal = vista === TOTAL;
+  // En Total no se edita: es la suma de los años
+  const lectura = soloLectura || esTotal;
+  const r = esTotal ? sumarAnios(porAnio.map((a) => a.r), posiciones) : porAnio.find((a) => a.anio === vista).r;
+  const actuales = esTotal ? null : valores[vista];
+  const cambiar = (campo, valor) => setValores((v) => ({ ...v, [vista]: { ...v[vista], [campo]: valor } }));
   const cambiarHoras = (categoria, valor) =>
-    setValores((v) => ({ ...v, horas: { ...v.horas, [categoria]: valor } }));
+    setValores((v) => ({ ...v, [vista]: { ...v[vista], horas: { ...v[vista].horas, [categoria]: valor } } }));
 
   const th = "pb-2 text-xs font-semibold uppercase tracking-wider text-salvia-950/60";
 
   return (
-    <fieldset disabled={soloLectura} className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+    // Sin <fieldset disabled>: el selector de año tiene que poder usarse también en solo lectura (y en
+    // solo lectura no hay campos que desactivar: los valores se ven como texto)
+    <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
       {aviso && (
         <p className="rounded-lg bg-salvia-900/5 px-3 py-2 text-xs text-salvia-950/70 ring-1 ring-salvia-900/10">
           {aviso}
         </p>
       )}
-      {soloLectura ? (
+
+      <div className="flex flex-wrap items-center gap-3">
+        <SelectorAnio anios={info.anios} valor={vista} onCambiar={setVista} cambiados={cambiados.map((a) => a.anio)} />
+        {esTotal && <p className="text-xs text-salvia-950/50">Suma de todos los años (solo para consultar).</p>}
+      </div>
+
+      {lectura ? (
         <div>
           <span className={clases.etiqueta}>Honorarios (sin IVA)</span>
           <p className="text-sm text-salvia-950">{r.honorarios ? formatearImporte(r.honorarios) : "—"}</p>
         </div>
       ) : (
         <CampoImporte
-          etiqueta="Honorarios (sin IVA)"
-          valor={valores.honorarios}
+          etiqueta={`Honorarios ${vista} (sin IVA)`}
+          valor={actuales.honorarios}
           onChange={(v) => cambiar("honorarios", v)}
           clases={clases}
         />
@@ -243,12 +325,12 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
               categoria={l.categoria}
               avisar={l.sinCoste}
               horas={
-                soloLectura ? (
+                lectura ? (
                   l.horas ? <span className="block text-right tabular-nums">{miles.format(l.horas)}</span> : null
                 ) : (
                   <Entrada
                     etiqueta={`Horas de ${l.categoria}`}
-                    valor={valores.horas[l.categoria]}
+                    valor={actuales.horas[l.categoria]}
                     onChange={(v) => cambiarHoras(l.categoria, v)}
                   />
                 )
@@ -262,10 +344,10 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
               key={campo}
               categoria={etiqueta}
               coste={
-                soloLectura ? (
-                  formatearImporte(numero(valores[campo]))
+                lectura ? (
+                  formatearImporte(r.directos[campo])
                 ) : (
-                  <Entrada etiqueta={etiqueta} valor={valores[campo]} onChange={(v) => cambiar(campo, v)} sufijo="€" />
+                  <Entrada etiqueta={etiqueta} valor={actuales[campo]} onChange={(v) => cambiar(campo, v)} sufijo="€" />
                 )
               }
             />
@@ -306,7 +388,7 @@ export default function Propuesta({ proyecto, soloLectura = false, aviso = null,
         />
       </div>
 
-      <p className="text-xs text-salvia-950/50">{textoUltimaEdicion(propuesta)}</p>
-    </fieldset>
+      {!esTotal && <p className="text-xs text-salvia-950/50">{textoUltimaEdicion(info.fees[vista], vista)}</p>}
+    </div>
   );
 }
